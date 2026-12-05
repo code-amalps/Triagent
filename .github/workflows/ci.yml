@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*", "p*-done"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-dotnet:
+    name: .NET (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore
+        run: dotnet restore TokenGate.sln
+      - name: Format check
+        if: runner.os == 'Linux'
+        run: dotnet format TokenGate.sln --verify-no-changes --no-restore
+      - name: Build
+        run: dotnet build TokenGate.sln -c Release --no-restore
+      - name: Test
+        run: dotnet test TokenGate.sln -c Release --no-build --logger "trx;LogFileName=test-results.trx" --collect "XPlat Code Coverage"
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.os }}
+          path: "**/TestResults/**"
+          if-no-files-found: ignore
+      - name: Dependency vulnerability check
+        if: runner.os == 'Linux'
+        run: |
+          dotnet list TokenGate.sln package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then exit 1; fi

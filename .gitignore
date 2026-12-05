@@ -1,0 +1,41 @@
+# Build output
+bin/
+obj/
+artifacts/
+TestResults/
+coverage*.xml
+coverage*.json
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+web/**/.cache/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+appsettings.Development.local.json
+*.pfx
+
+# Data
+*.db
+*.db-shm
+*.db-wal
+src/TokenGate.Api/App_Data/
+
+# Benchmark output
+docs/benchmark/raw/*.csv
+!docs/benchmark/raw/.gitkeep
+
+# OS
+.DS_Store
+Thumbs.db

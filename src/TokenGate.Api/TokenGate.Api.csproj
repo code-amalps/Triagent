@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\TokenGate.Core\TokenGate.Core.csproj" />
+    <ProjectReference Include="..\TokenGate.Providers\TokenGate.Providers.csproj" />
+    <ProjectReference Include="..\TokenGate.Cache\TokenGate.Cache.csproj" />
+    <ProjectReference Include="..\TokenGate.Persistence\TokenGate.Persistence.csproj" />
+    <ProjectReference Include="..\TokenGate.Workers\TokenGate.Workers.csproj" />
+    <ProjectReference Include="..\TokenGate.Evaluation\TokenGate.Evaluation.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>
