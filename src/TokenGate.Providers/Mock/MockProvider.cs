@@ -1,0 +1,194 @@
+using Microsoft.Extensions.Options;
+using TokenGate.Core.Models;
+using TokenGate.Core.Providers;
+using TokenGate.Core.Tokens;
+using TokenGate.Core;
+
+namespace TokenGate.Providers.Mock;
+
+/// <summary>Configuration for the deterministic mock provider.</summary>
+public sealed class MockProviderOptions
+{
+    public int DefaultLatencyMs { get; set; } = 20;
+
+    public double TokenPerWord { get; set; } = TokenEstimator.DefaultTokensPerWord;
+
+    public int StreamChunkDelayMs { get; set; }
+
+    public int StreamChunkWords { get; set; } = 6;
+}
+
+/// <summary>
+/// A deterministic provider for development, tests and benchmarks. It supports latency,
+/// token counts, streaming and error injection through gateway headers.
+/// </summary>
+public sealed class MockProvider : IProvider
+{
+    public const string Type = "mock";
+
+    private readonly MockProviderOptions _options;
+    private long _callCount;
+
+    public MockProvider(IOptions<MockProviderOptions> options)
+    {
+        _options = options.Value;
+    }
+
+    public string ProviderType => Type;
+
+    /// <summary>Number of calls served since process start. Used by tests and benchmarks.</summary>
+    public long CallCount => Interlocked.Read(ref _callCount);
+
+    public async Task<ChatCompletionResponse> CompleteAsync(ProviderCall call, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref _callCount);
+        await ApplyLatencyAsync(call, cancellationToken);
+        ThrowIfInjected(call);
+
+        var answer = BuildAnswer(call);
+        var promptTokens = TokenEstimator.EstimatePrompt(call.Request, _options.TokenPerWord);
+        var completionTokens = TokenEstimator.Estimate(answer, _options.TokenPerWord);
+
+        return new ChatCompletionResponse
+        {
+            Id = "chatcmpl-" + Ulid.NewUlid(),
+            Created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            Model = call.Deployment.Model ?? call.Request.Model,
+            Choices =
+            [
+                new ChatChoice
+                {
+                    Index = 0,
+                    Message = ChatMessage.Text("assistant", answer),
+                    FinishReason = "stop"
+                }
+            ],
+            Usage = new Usage
+            {
+                PromptTokens = promptTokens,
+                CompletionTokens = completionTokens,
+                TotalTokens = promptTokens + completionTokens
+            },
+            SystemFingerprint = "mock-fp"
+        };
+    }
+
+    public async IAsyncEnumerable<ChatCompletionChunk> StreamAsync(
+        ProviderCall call,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref _callCount);
+        await ApplyLatencyAsync(call, cancellationToken);
+        ThrowIfInjected(call);
+
+        var answer = BuildAnswer(call);
+        var id = "chatcmpl-" + Ulid.NewUlid();
+        var created = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var model = call.Deployment.Model ?? call.Request.Model;
+
+        yield return new ChatCompletionChunk
+        {
+            Id = id,
+            Created = created,
+            Model = model,
+            Choices = [new ChunkChoice { Index = 0, Delta = new ChatDelta { Role = "assistant" } }]
+        };
+
+        var words = answer.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var chunkWords = Math.Max(1, _options.StreamChunkWords);
+        for (var offset = 0; offset < words.Length; offset += chunkWords)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_options.StreamChunkDelayMs > 0)
+            {
+                await Task.Delay(_options.StreamChunkDelayMs, cancellationToken);
+            }
+
+            var content = string.Join(' ', words.Skip(offset).Take(chunkWords));
+            if (offset + chunkWords < words.Length)
+            {
+                content += " ";
+            }
+
+            yield return new ChatCompletionChunk
+            {
+                Id = id,
+                Created = created,
+                Model = model,
+                Choices = [new ChunkChoice { Index = 0, Delta = new ChatDelta { Content = content } }]
+            };
+        }
+
+        var promptTokens = TokenEstimator.EstimatePrompt(call.Request, _options.TokenPerWord);
+        var completionTokens = TokenEstimator.Estimate(answer, _options.TokenPerWord);
+        var includeUsage = call.Request.StreamOptions?.IncludeUsage == true;
+
+        yield return new ChatCompletionChunk
+        {
+            Id = id,
+            Created = created,
+            Model = model,
+            Choices = [new ChunkChoice { Index = 0, Delta = new ChatDelta(), FinishReason = "stop" }],
+            Usage = includeUsage
+                ? new Usage
+                {
+                    PromptTokens = promptTokens,
+                    CompletionTokens = completionTokens,
+                    TotalTokens = promptTokens + completionTokens
+                }
+                : null
+        };
+    }
+
+    private string BuildAnswer(ProviderCall call)
+    {
+        if (call.GatewayHeaders.TryGetValue("x-tg-mock-answer", out var custom) && !string.IsNullOrWhiteSpace(custom))
+        {
+            return custom;
+        }
+
+        var prompt = call.Request.GetLastUserText().Trim();
+        if (prompt.Length == 0)
+        {
+            return $"Mock response from {call.Deployment.Model ?? call.Deployment.Deployment ?? "mock"}.";
+        }
+
+        if (prompt.Length > 160)
+        {
+            prompt = prompt[..160] + "...";
+        }
+
+        return $"Mock answer from {call.Deployment.Model ?? call.Deployment.Deployment ?? "mock"}: {prompt}";
+    }
+
+    private async Task ApplyLatencyAsync(ProviderCall call, CancellationToken cancellationToken)
+    {
+        var delay = _options.DefaultLatencyMs;
+        if (call.GatewayHeaders.TryGetValue("x-tg-mock-delay-ms", out var raw) &&
+            int.TryParse(raw, out var injected) &&
+            injected >= 0)
+        {
+            delay = injected;
+        }
+
+        if (delay > 0)
+        {
+            await Task.Delay(delay, cancellationToken);
+        }
+    }
+
+    private static void ThrowIfInjected(ProviderCall call)
+    {
+        if (!call.GatewayHeaders.TryGetValue("x-tg-mock-status", out var raw) ||
+            !int.TryParse(raw, out var status) ||
+            status < 400)
+        {
+            return;
+        }
+
+        throw new Core.Errors.ProviderException(
+            $"Mock provider injected error {status}.",
+            status,
+            status == 429 ? "rate_limit_exceeded" : "mock_error");
+    }
+}

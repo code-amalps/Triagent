@@ -25,4 +25,8 @@
     <ProjectReference Include="..\..\src\TokenGate.Api\TokenGate.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
