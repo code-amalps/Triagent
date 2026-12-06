@@ -1,26 +1,81 @@
 namespace TokenGate.Core.Configuration;
 
-/// <summary>Root routing configuration: aliases, policies and deployments.</summary>
+/// <summary>Root routing configuration: aliases, policies, experiments and deployments.</summary>
 public sealed class RoutingOptions
 {
     public Dictionary<string, AliasConfig> Aliases { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public Dictionary<string, PolicyConfig> Policies { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    public Dictionary<string, ExperimentConfig> Experiments { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public Dictionary<string, DeploymentConfig> Deployments { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Default model used when a request names an unknown bare model.</summary>
     public string? DefaultDeployment { get; set; }
+
+    /// <summary>Retry, timeout and circuit-breaker tuning for provider calls.</summary>
+    public ResilienceOptions Resilience { get; set; } = new();
+
+    /// <summary>
+    /// Restores case-insensitive comparers after JSON binding, which replaces dictionary
+    /// properties with default-comparer instances.
+    /// </summary>
+    public void NormalizeComparers()
+    {
+        Aliases = new Dictionary<string, AliasConfig>(Aliases, StringComparer.OrdinalIgnoreCase);
+        Policies = new Dictionary<string, PolicyConfig>(Policies, StringComparer.OrdinalIgnoreCase);
+        Experiments = new Dictionary<string, ExperimentConfig>(Experiments, StringComparer.OrdinalIgnoreCase);
+        Deployments = new Dictionary<string, DeploymentConfig>(Deployments, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var experiment in Experiments.Values)
+        {
+            experiment.Variants = new Dictionary<string, int>(
+                experiment.Variants,
+                StringComparer.OrdinalIgnoreCase);
+        }
+    }
 }
 
-/// <summary>A virtual model alias, resolved to a fallback chain or a policy.</summary>
+/// <summary>A virtual model alias, resolved to a fallback chain, a policy or an experiment.</summary>
 public sealed class AliasConfig
 {
     public List<string> Chain { get; set; } = [];
 
     public string? Policy { get; set; }
 
+    public string? Experiment { get; set; }
+
     public bool Enabled { get; set; } = true;
+}
+
+/// <summary>A weighted A/B split with a sticky assignment key.</summary>
+public sealed class ExperimentConfig
+{
+    /// <summary>Variant name mapped to its weight. Variant names resolve like routing targets.</summary>
+    public Dictionary<string, int> Variants { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Header used for stickiness. Defaults to <c>x-tg-user</c>.</summary>
+    public string? StickyHeader { get; set; }
+
+    public bool Enabled { get; set; } = true;
+}
+
+/// <summary>Resilience tuning for provider calls (retry, circuit breaker).</summary>
+public sealed class ResilienceOptions
+{
+    /// <summary>Number of retries for transient failures before moving down the chain.</summary>
+    public int RetryCount { get; set; } = 1;
+
+    public int RetryBaseDelayMs { get; set; } = 100;
+
+    public int RetryMaxDelayMs { get; set; } = 1_000;
+
+    /// <summary>Consecutive failures before a deployment's circuit opens.</summary>
+    public int CircuitFailureThreshold { get; set; } = 5;
+
+    /// <summary>Seconds a circuit stays open before a trial request is allowed.</summary>
+    public int CircuitBreakSeconds { get; set; } = 30;
 }
 
 /// <summary>A routing policy: ordered rules plus a default target.</summary>

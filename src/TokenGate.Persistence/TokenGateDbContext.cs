@@ -24,6 +24,8 @@ public sealed class TokenGateDbContext : DbContext
 
     public DbSet<PriceEntity> Prices => Set<PriceEntity>();
 
+    public DbSet<ConfigVersion> ConfigVersions => Set<ConfigVersion>();
+
     public DbSet<RequestRecord> Requests => Set<RequestRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -67,6 +69,16 @@ public sealed class TokenGateDbContext : DbContext
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Deployment).HasMaxLength(100).IsRequired();
             entity.HasIndex(x => new { x.Deployment, x.EffectiveFrom });
+        });
+
+        modelBuilder.Entity<ConfigVersion>(entity =>
+        {
+            entity.ToTable("ConfigVersions");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.Version).IsUnique();
+            entity.Property(x => x.ConfigJson).IsRequired();
+            entity.Property(x => x.CreatedBy).HasMaxLength(64);
+            entity.Property(x => x.Comment).HasMaxLength(400);
         });
 
         modelBuilder.Entity<RequestRecord>(entity =>
@@ -131,6 +143,7 @@ public sealed class TokenGateDbContext : DbContext
             modelBuilder.Entity<PriceEntity>().Property(x => x.OutPer1MUsd).HasConversion(priceConverter);
             modelBuilder.Entity<PriceEntity>().Property(x => x.CachedInPer1MUsd).HasConversion(nullablePriceConverter);
             modelBuilder.Entity<Tenant>().Property(x => x.CreatedAt).HasConversion(dateConverter);
+            modelBuilder.Entity<ConfigVersion>().Property(x => x.CreatedAt).HasConversion(dateConverter);
             modelBuilder.Entity<ApiKeyEntity>().Property(x => x.CreatedAt).HasConversion(dateConverter);
             modelBuilder.Entity<ApiKeyEntity>().Property(x => x.RevokedAt).HasConversion(nullableDateConverter);
         }

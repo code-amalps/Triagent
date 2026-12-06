@@ -105,3 +105,36 @@ still succeed; the facade unit test also flips a healthy store into failure afte
 savings) plus store entries and approximate bytes. `POST /admin/v1/cache/purge` removes all
 entries or one tenant's entries via `?tenant=`. Both require an admin key; tenant keys cannot
 reach them through the existing `/admin` authentication rule.
+
+## D016 - Resilience is a small in-core layer instead of Polly
+
+Provider calls need per-deployment timeouts, jittered retries, a circuit breaker and fallback
+across the route's candidates. Polly is not in the local NuGet cache and would add a dependency
+to `TokenGate.Core`; the gateway already owns the call loop. A small `TokenGate.Core.Resilience`
+layer keeps Core dependency-free and takes an injectable `TimeProvider`, so the circuit-breaker
+cool-down is tested deterministically instead of with real waits.
+
+## D017 - Only transient failures fall back
+
+Fallback walks the ordered candidates for 408, 429, 5xx, connection errors and timeouts.
+A non-transient provider error (for example a 400 from upstream) is returned immediately rather
+than retried on another model, because repeating a malformed request usually wastes spend and
+can hide a client bug. Retries are per deployment and respect `Routing:Resilience:RetryCount`;
+429 skips further retries on that deployment and moves to the next candidate. Streaming falls
+back only before the first chunk is written; after bytes reach the client the error is surfaced.
+
+## D018 - Routing configuration is versioned and hot reloadable
+
+`RoutingConfigStore` serves the live configuration. File changes hot-reload through
+`IOptionsMonitor<RoutingOptions>` and bump the in-memory version. `PUT /admin/v1/routing`
+normalizes dictionary comparers, validates targets, cycles and experiment weights, persists the
+JSON in `ConfigVersions`, then applies it and returns the new version. An invalid configuration
+is rejected without changing the live version. `GET /admin/v1/routing/versions` lists history and
+`GET /admin/v1/routing/versions/{version}` returns the stored JSON.
+
+## D019 - Experiments use sticky hashing over a stable key
+
+Variant selection is `SHA256(stickyKey) mod totalWeight`, walking variants in ordinal name order.
+The sticky key is the configured header (default `x-tg-user`), then the request's `user` field,
+then `model + last user text`, then `anonymous`, so a user keeps the same variant without a
+cookie. A 50/50 split is tested at 2,000 synthetic users and must stay within 45-55%.

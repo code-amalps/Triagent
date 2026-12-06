@@ -3,12 +3,15 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TokenGate.Api.Middleware;
+using TokenGate.Api.Routing;
 using TokenGate.Core;
 using TokenGate.Core.Auth;
 using TokenGate.Core.Caching;
 using TokenGate.Core.Configuration;
 using TokenGate.Core.Metering;
+using TokenGate.Core.Models;
 using TokenGate.Core.Pricing;
+using TokenGate.Core.Routing;
 using TokenGate.Persistence;
 using TokenGate.Persistence.Admin;
 using TokenGate.Persistence.Auth;
@@ -35,6 +38,10 @@ public static class AdminEndpoints
         admin.MapDelete("/keys/{id}", RevokeKeyAsync);
         admin.MapGet("/pricing", ListPricesAsync);
         admin.MapPost("/pricing", CreatePriceAsync);
+        admin.MapGet("/routing", GetRoutingAsync);
+        admin.MapPut("/routing", UpdateRoutingAsync);
+        admin.MapGet("/routing/versions", ListRoutingVersionsAsync);
+        admin.MapGet("/routing/versions/{version:long}", GetRoutingVersionAsync);
         admin.MapGet("/cache/stats", GetCacheStatsAsync);
         admin.MapPost("/cache/purge", PurgeCacheAsync);
         admin.MapGet("/metering/stats", GetMeteringStats);
@@ -358,6 +365,96 @@ public static class AdminEndpoints
             outPer1MUsd = entity.OutPer1MUsd,
             cachedInPer1MUsd = entity.CachedInPer1MUsd,
             effectiveFrom = entity.EffectiveFrom
+        });
+    }
+
+    private static IResult GetRoutingAsync(RoutingConfigStore store) =>
+        Results.Ok(new
+        {
+            version = store.Version,
+            config = store.Current
+        });
+
+    private static async Task<IResult> UpdateRoutingAsync(
+        HttpContext context,
+        RoutingOptions config,
+        RoutingConfigStore store,
+        TokenGateDbContext db,
+        CancellationToken cancellationToken)
+    {
+        config.NormalizeComparers();
+        var errors = RoutingConfigValidator.Validate(config);
+        if (errors.Count > 0)
+        {
+            return Results.BadRequest(new { error = "invalid_routing_config", errors });
+        }
+
+        var principal = GetPrincipal(context);
+        var maxPersisted = await db.ConfigVersions.MaxAsync(x => (long?)x.Version, cancellationToken) ?? 0L;
+        var version = Math.Max(store.Version, maxPersisted) + 1;
+
+        var entity = new ConfigVersion
+        {
+            Version = version,
+            ConfigJson = JsonSerializer.Serialize(config, JsonDefaults.Api),
+            CreatedAt = DateTimeOffset.UtcNow,
+            CreatedBy = principal.KeyId,
+            Comment = EmptyToNull(context.Request.Query["comment"])
+        };
+
+        db.ConfigVersions.Add(entity);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var applied = store.Apply(config, version);
+        return Results.Ok(new
+        {
+            version = applied,
+            config = store.Current
+        });
+    }
+
+    private static async Task<IResult> ListRoutingVersionsAsync(
+        TokenGateDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var rows = await db.ConfigVersions
+            .AsNoTracking()
+            .OrderByDescending(x => x.Version)
+            .Take(50)
+            .Select(x => new
+            {
+                id = x.Id,
+                version = x.Version,
+                createdAt = x.CreatedAt,
+                createdBy = x.CreatedBy,
+                comment = x.Comment
+            })
+            .ToListAsync(cancellationToken);
+
+        return Results.Ok(new { data = rows });
+    }
+
+    private static async Task<IResult> GetRoutingVersionAsync(
+        long version,
+        TokenGateDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var row = await db.ConfigVersions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Version == version, cancellationToken);
+
+        if (row is null)
+        {
+            return Results.NotFound(new { error = "version_not_found" });
+        }
+
+        return Results.Ok(new
+        {
+            version = row.Version,
+            createdAt = row.CreatedAt,
+            createdBy = row.CreatedBy,
+            comment = row.Comment,
+            config = JsonSerializer.Deserialize<RoutingOptions>(row.ConfigJson, JsonDefaults.Api)
         });
     }
 

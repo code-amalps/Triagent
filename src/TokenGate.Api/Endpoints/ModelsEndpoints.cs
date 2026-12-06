@@ -1,5 +1,4 @@
-using Microsoft.Extensions.Options;
-using TokenGate.Core.Configuration;
+using TokenGate.Api.Routing;
 using TokenGate.Core.Models;
 
 namespace TokenGate.Api.Endpoints;
@@ -9,12 +8,12 @@ public static class ModelsEndpoints
 {
     public static IEndpointRouteBuilder MapModelsEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/v1/models", (IOptionsMonitor<RoutingOptions> routing) =>
+        app.MapGet("/v1/models", (RoutingConfigStore routing) =>
         {
             var created = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var data = new List<Dictionary<string, object?>>();
 
-            foreach (var alias in routing.CurrentValue.Aliases)
+            foreach (var alias in routing.Current.Aliases)
             {
                 if (!alias.Value.Enabled)
                 {
@@ -24,7 +23,7 @@ public static class ModelsEndpoints
                 data.Add(Model(alias.Key, created, "tokengate"));
             }
 
-            foreach (var deployment in routing.CurrentValue.Deployments)
+            foreach (var deployment in routing.Current.Deployments)
             {
                 if (!deployment.Value.Enabled)
                 {

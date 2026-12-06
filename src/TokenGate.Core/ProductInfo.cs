@@ -36,6 +36,8 @@ public static class TokenGateHeaders
     public const string RequestId = ProductInfo.HeaderPrefix + "request-id";
     public const string ModelUsed = ProductInfo.HeaderPrefix + "model-used";
     public const string RouteReason = ProductInfo.HeaderPrefix + "route-reason";
+    public const string FallbackFrom = ProductInfo.HeaderPrefix + "fallback-from";
+    public const string Variant = ProductInfo.HeaderPrefix + "variant";
     public const string CostUsd = ProductInfo.HeaderPrefix + "cost-usd";
     public const string TokensSaved = ProductInfo.HeaderPrefix + "tokens-saved";
     public const string LatencyMs = ProductInfo.HeaderPrefix + "latency-ms";

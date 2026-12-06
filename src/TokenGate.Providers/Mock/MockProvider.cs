@@ -164,9 +164,8 @@ public sealed class MockProvider : IProvider
     private async Task ApplyLatencyAsync(ProviderCall call, CancellationToken cancellationToken)
     {
         var delay = _options.DefaultLatencyMs;
-        if (call.GatewayHeaders.TryGetValue("x-tg-mock-delay-ms", out var raw) &&
-            int.TryParse(raw, out var injected) &&
-            injected >= 0)
+        var raw = Lookup(call, "x-tg-mock-delay-ms");
+        if (raw is not null && int.TryParse(raw, out var injected) && injected >= 0)
         {
             delay = injected;
         }
@@ -179,9 +178,8 @@ public sealed class MockProvider : IProvider
 
     private static void ThrowIfInjected(ProviderCall call)
     {
-        if (!call.GatewayHeaders.TryGetValue("x-tg-mock-status", out var raw) ||
-            !int.TryParse(raw, out var status) ||
-            status < 400)
+        var raw = Lookup(call, "x-tg-mock-status");
+        if (raw is null || !int.TryParse(raw, out var status) || status < 400)
         {
             return;
         }
@@ -190,5 +188,21 @@ public sealed class MockProvider : IProvider
             $"Mock provider injected error {status}.",
             status,
             status == 429 ? "rate_limit_exceeded" : "mock_error");
+    }
+
+    /// <summary>
+    /// Reads a header, preferring the per-deployment variant. This lets a test fail only the
+    /// first deployment in a fallback chain, e.g. <c>x-tg-mock-status-mock-small: 500</c>.
+    /// </summary>
+    private static string? Lookup(ProviderCall call, string header)
+    {
+        var deployment = call.Deployment.Deployment;
+        if (!string.IsNullOrWhiteSpace(deployment) &&
+            call.GatewayHeaders.TryGetValue($"{header}-{deployment.ToLowerInvariant()}", out var specific))
+        {
+            return specific;
+        }
+
+        return call.GatewayHeaders.TryGetValue(header, out var general) ? general : null;
     }
 }

@@ -64,6 +64,8 @@ public sealed class TokenGateApiFactory : WebApplicationFactory<Program>
                 ["Cache:MaxTemperature"] = "0.2",
                 ["Cache:TtlHours"] = "24",
                 ["Cache:OperationTimeoutMs"] = "250",
+                ["Routing:Resilience:RetryCount"] = "0",
+                ["Routing:Resilience:RetryBaseDelayMs"] = "1",
                 ["Redis:Enabled"] = "false",
                 ["Providers:Mock:DefaultLatencyMs"] = "0",
                 ["Providers:Mock:StreamChunkDelayMs"] = "0",

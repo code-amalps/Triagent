@@ -44,6 +44,22 @@ public sealed class ApiKeyEntity
     public DateTimeOffset? RevokedAt { get; set; }
 }
 
+/// <summary>A persisted routing configuration version.</summary>
+public sealed class ConfigVersion
+{
+    public int Id { get; set; }
+
+    public long Version { get; set; }
+
+    public string ConfigJson { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public string? CreatedBy { get; set; }
+
+    public string? Comment { get; set; }
+}
+
 /// <summary>An effective-dated price for a deployment.</summary>
 public sealed class PriceEntity
 {

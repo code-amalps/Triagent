@@ -4,7 +4,7 @@ TokenGate is an OpenAI-compatible LLM gateway. Point an existing OpenAI SDK at i
 only the base URL and key, and get response caching, cost-aware model routing, token and cost
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
-> **Status:** active build. P0 (foundations) and P1 (core proxy) are the first milestones.
+> **Status:** active build. P0-P4 (foundations through routing, fallback and resilience) are complete.
 
 ## Why
 
