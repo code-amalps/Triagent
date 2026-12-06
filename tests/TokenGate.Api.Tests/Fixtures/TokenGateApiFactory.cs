@@ -15,14 +15,16 @@ public sealed class TokenGateApiFactory : WebApplicationFactory<Program>
     public const string TenantId = "01JDEV0000000000000000000";
 
     private readonly string _databasePath;
+    private readonly IReadOnlyDictionary<string, string?>? _overrides;
 
     public TokenGateApiFactory()
-        : this(corruptDatabase: false)
+        : this(overrides: null, corruptDatabase: false)
     {
     }
 
-    private TokenGateApiFactory(bool corruptDatabase)
+    private TokenGateApiFactory(IReadOnlyDictionary<string, string?>? overrides, bool corruptDatabase)
     {
+        _overrides = overrides;
         _databasePath = Path.Combine(
             Path.GetTempPath(),
             "tokengate-tests",
@@ -38,20 +40,31 @@ public sealed class TokenGateApiFactory : WebApplicationFactory<Program>
     public string DatabasePath => _databasePath;
 
     /// <summary>Creates a factory whose SQLite file is not a valid database.</summary>
-    public static TokenGateApiFactory CreateWithCorruptDatabase() => new(corruptDatabase: true);
+    public static TokenGateApiFactory CreateWithCorruptDatabase() =>
+        new(overrides: null, corruptDatabase: true);
+
+    /// <summary>Creates a factory with additional configuration overrides.</summary>
+    public static TokenGateApiFactory CreateWithOverrides(IReadOnlyDictionary<string, string?> overrides) =>
+        new(overrides, corruptDatabase: false);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
         builder.ConfigureAppConfiguration((_, configuration) =>
         {
-            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            var settings = new Dictionary<string, string?>
             {
                 ["Database:Provider"] = "Sqlite",
                 ["Database:ConnectionString"] = $"Data Source={_databasePath}",
                 ["Database:AutoMigrate"] = "true",
                 ["Database:WriterBatchSize"] = "200",
                 ["Database:WriterQueueCapacity"] = "10000",
+                ["Cache:Enabled"] = "true",
+                ["Cache:Provider"] = "Memory",
+                ["Cache:MaxTemperature"] = "0.2",
+                ["Cache:TtlHours"] = "24",
+                ["Cache:OperationTimeoutMs"] = "250",
+                ["Redis:Enabled"] = "false",
                 ["Providers:Mock:DefaultLatencyMs"] = "0",
                 ["Providers:Mock:StreamChunkDelayMs"] = "0",
                 ["Auth:DevTenantKey"] = TenantKey,
@@ -59,7 +72,17 @@ public sealed class TokenGateApiFactory : WebApplicationFactory<Program>
                 ["Auth:DevTenantId"] = TenantId,
                 ["Auth:DevTenantName"] = "Demo",
                 ["Auth:UserHashSecret"] = "test-secret"
-            });
+            };
+
+            if (_overrides is not null)
+            {
+                foreach (var pair in _overrides)
+                {
+                    settings[pair.Key] = pair.Value;
+                }
+            }
+
+            configuration.AddInMemoryCollection(settings);
         });
     }
 

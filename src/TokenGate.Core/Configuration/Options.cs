@@ -101,6 +101,15 @@ public sealed class CacheOptions
     public bool SemanticEnabled { get; set; }
 
     public double SemanticThreshold { get; set; } = 0.95;
+
+    /// <summary>Finish reasons that are safe to store and replay.</summary>
+    public List<string> CacheableFinishReasons { get; set; } = ["stop", "tool_calls"];
+
+    /// <summary>Upper bound for a single cache round trip before the gateway fails open.</summary>
+    public int OperationTimeoutMs { get; set; } = 250;
+
+    /// <summary>Soft cap for the in-memory store. Oldest entries are evicted first.</summary>
+    public int MemoryMaxEntries { get; set; } = 10_000;
 }
 
 /// <summary>Database configuration.</summary>

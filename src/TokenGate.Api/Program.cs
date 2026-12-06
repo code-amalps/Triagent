@@ -7,8 +7,10 @@ using TokenGate.Api.Auth;
 using TokenGate.Api.Endpoints;
 using TokenGate.Api.Middleware;
 using TokenGate.Api.Routing;
+using TokenGate.Cache;
 using TokenGate.Core;
 using TokenGate.Core.Auth;
+using TokenGate.Core.Caching;
 using TokenGate.Core.Configuration;
 using TokenGate.Core.Metering;
 using TokenGate.Core.Pricing;
@@ -52,6 +54,7 @@ builder.Services.AddSingleton<IDeploymentResolver, DeploymentResolver>();
 builder.Services.AddSingleton<IPricingService, DeploymentPricingService>();
 
 builder.Services.AddTokenGatePersistence();
+builder.Services.AddTokenGateCache();
 builder.Services.AddSingleton<IApiKeyStore, CompositeApiKeyStore>();
 
 var app = builder.Build();
@@ -73,7 +76,7 @@ app.MapGet("/healthz", () => Results.Json(new
     timestamp = DateTimeOffset.UtcNow
 }));
 
-app.MapGet("/readyz", async (TokenGateDbContext db, IRequestRecordWriter writer) =>
+app.MapGet("/readyz", async (TokenGateDbContext db, IRequestRecordWriter writer, IChatCache cache) =>
 {
     var database = "ready";
     try
@@ -97,7 +100,7 @@ app.MapGet("/readyz", async (TokenGateDbContext db, IRequestRecordWriter writer)
         checks = new
         {
             database,
-            cache = "memory",
+            cache = cache.Enabled ? cache.ProviderName : "disabled",
             providers = "mock",
             metering = new { stats.Enqueued, stats.Written, stats.Dropped, stats.Failed }
         }

@@ -12,7 +12,9 @@ small, mechanical change.
 
 The machine has .NET SDK 10.0.401. Packages from the Microsoft.Extensions family are pinned
 to 10.0.1 to stay on the same runtime band as ASP.NET Core. Microsoft.AspNetCore.Mvc.Testing
-11.x only supports net11.0, so tests use 10.0.1.
+11.x only supports net11.0, so tests use 10.0.1. StackExchange.Redis 3.5.0 pulls
+`Microsoft.Extensions.DependencyInjection.Abstractions` 10.0.13, so `TokenGate.Cache` references
+that version explicitly; the rest of the solution stays on 10.0.1.
 
 ## D003 - Docker is optional for development
 
@@ -64,3 +66,42 @@ batches in a fresh scope. A full queue or a failing database drops records and i
 `POST /admin/v1/seed` creates the demo tenant, team, configured bootstrap keys and prices from
 routing configuration. `scripts/seed.ps1` calls it. Re-running the seed does not duplicate
 keys or prices.
+
+## D011 - Exact-cache keys are canonical, tenant-scoped and version-prefixed
+
+The key is `tg:cache:{tenantId}:{sha256}` over canonical JSON containing the tenant, resolved
+deployment, messages, temperature, top_p, tools, tool_choice, response_format and seed.
+Object keys are sorted, tool definitions are sorted, and message text whitespace is collapsed,
+so field order and formatting cannot fragment the cache. `user` and `stream` are deliberately
+excluded. `ProductInfo.CacheKeyPrefix` keeps the prefix renameable with the rest of the product.
+The stability test uses 200 seeded randomized JSON layouts rather than adding FsCheck as a
+dependency; it covers field order, whitespace, tool order and message whitespace.
+
+## D012 - Missing temperature means the provider default and is not cacheable
+
+OpenAI's default temperature is 1.0. Treating an absent `temperature` as 0 would silently cache
+non-deterministic requests, so eligibility uses the provider default. Clients that want exact
+caching send `temperature <= Cache:MaxTemperature` (default 0.2). Tests and the demo seed use
+`temperature: 0` explicitly.
+
+## D013 - Only complete answers are cached
+
+Entries are written only for HTTP 200 responses whose `finish_reason` is in
+`Cache:CacheableFinishReasons` (default `stop`, `tool_calls`). `length` and `content_filter`
+responses are never replayed, matching the security plan's poisoned-cache guidance.
+
+## D014 - Cache failures fail open with a bounded wait
+
+`ChatCache` wraps every store call in `Cache:OperationTimeoutMs` (default 250 ms). A timeout or
+backend exception increments `Errors` and behaves like a miss. The Redis store connects lazily,
+uses `AbortOnConnectFail=false`, and backs off for five seconds after a failed connect, so a
+stopped Redis never blocks or fails a chat request. Docker is not installed on this machine, so
+the automated integration test points at an unreachable Redis endpoint and asserts requests
+still succeed; the facade unit test also flips a healthy store into failure after a warm hit.
+
+## D015 - Cache admin endpoints live under `/admin/v1/cache`
+
+`GET /admin/v1/cache/stats` returns process counters (hits, misses, bypasses, stores, errors,
+savings) plus store entries and approximate bytes. `POST /admin/v1/cache/purge` removes all
+entries or one tenant's entries via `?tenant=`. Both require an admin key; tenant keys cannot
+reach them through the existing `/admin` authentication rule.

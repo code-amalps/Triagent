@@ -15,6 +15,9 @@ public static class ProductInfo
     /// <summary>Prefix used by every gateway-specific HTTP header.</summary>
     public const string HeaderPrefix = "x-tg-";
 
+    /// <summary>Prefix used by every cache key. Tenant id follows immediately.</summary>
+    public const string CacheKeyPrefix = "tg:cache:";
+
     /// <summary>Virtual model aliases resolved by the router.</summary>
     public static readonly IReadOnlyList<string> VirtualAliases =
         ["tg-auto", "tg-cheap", "tg-premium"];

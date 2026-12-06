@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using TokenGate.Api.Middleware;
 using TokenGate.Core;
 using TokenGate.Core.Auth;
+using TokenGate.Core.Caching;
 using TokenGate.Core.Configuration;
 using TokenGate.Core.Metering;
 using TokenGate.Core.Pricing;
@@ -34,6 +35,8 @@ public static class AdminEndpoints
         admin.MapDelete("/keys/{id}", RevokeKeyAsync);
         admin.MapGet("/pricing", ListPricesAsync);
         admin.MapPost("/pricing", CreatePriceAsync);
+        admin.MapGet("/cache/stats", GetCacheStatsAsync);
+        admin.MapPost("/cache/purge", PurgeCacheAsync);
         admin.MapGet("/metering/stats", GetMeteringStats);
         admin.MapPost("/seed", SeedAsync);
 
@@ -360,6 +363,21 @@ public static class AdminEndpoints
 
     private static IResult GetMeteringStats(IRequestRecordWriter writer) =>
         Results.Ok(writer.GetStats());
+
+    private static async Task<IResult> GetCacheStatsAsync(
+        IChatCache cache,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await cache.GetStatsAsync(cancellationToken));
+
+    private static async Task<IResult> PurgeCacheAsync(
+        HttpContext context,
+        IChatCache cache,
+        CancellationToken cancellationToken)
+    {
+        var tenant = EmptyToNull(context.Request.Query["tenant"]);
+        var removed = await cache.PurgeAsync(tenant, cancellationToken);
+        return Results.Ok(new { purged = removed, tenant });
+    }
 
     private static async Task<IResult> SeedAsync(
         TokenGateDbContext db,

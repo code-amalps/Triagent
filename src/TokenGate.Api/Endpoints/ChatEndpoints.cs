@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using TokenGate.Api.Middleware;
 using TokenGate.Core;
 using TokenGate.Core.Auth;
+using TokenGate.Core.Caching;
 using TokenGate.Core.Configuration;
 using TokenGate.Core.Errors;
 using TokenGate.Core.Metering;
@@ -36,6 +37,7 @@ public static class ChatEndpoints
         IPricingService pricing,
         IPricingCatalog pricingCatalog,
         IRequestRecordWriter records,
+        IChatCache cache,
         IOptions<MockProviderOptions> mockOptions,
         IOptions<AuthOptions> authOptions,
         ILoggerFactory loggerFactory)
@@ -57,6 +59,18 @@ public static class ChatEndpoints
         var startedAt = DateTimeOffset.UtcNow;
         var clientWantsUsage = request.StreamOptions?.IncludeUsage == true;
 
+        var cacheDirective = headers.GetValueOrDefault(TokenGateHeaders.Cache);
+        var cacheEligible = cache.IsEligible(request, cacheDirective);
+        var cacheKey = cacheEligible
+            ? cache.BuildKey(principal.TenantId, decision.DeploymentName, request)
+            : null;
+        var refreshCache = cacheEligible && CacheEligibility.IsRefresh(cacheDirective);
+
+        if (!cacheEligible)
+        {
+            cache.RecordBypass();
+        }
+
         if (request.Stream && !clientWantsUsage)
         {
             // Ask upstream for usage even when the client did not; the gateway needs it for
@@ -65,7 +79,8 @@ public static class ChatEndpoints
         }
 
         context.Response.Headers[TokenGateHeaders.RequestId] = requestId;
-        context.Response.Headers[TokenGateHeaders.Cache] = CacheStatuses.Bypass;
+        context.Response.Headers[TokenGateHeaders.Cache] =
+            cacheEligible ? CacheStatuses.Miss : CacheStatuses.Bypass;
         context.Response.Headers[TokenGateHeaders.ModelUsed] = decision.DeploymentName;
         context.Response.Headers[TokenGateHeaders.RouteReason] = decision.Reason;
         context.Response.Headers[TokenGateHeaders.TokensSaved] = "0";
@@ -95,6 +110,10 @@ public static class ChatEndpoints
                 pricing,
                 pricingCatalog,
                 records,
+                cache,
+                cacheKey,
+                cacheEligible,
+                refreshCache,
                 mockOptions.Value,
                 decision,
                 recordContext,
@@ -104,6 +123,22 @@ public static class ChatEndpoints
             return;
         }
 
+        if (cacheKey is not null && !refreshCache)
+        {
+            var entry = await cache.GetAsync(cacheKey, context.RequestAborted);
+            if (entry is not null)
+            {
+                await WriteCacheHitAsync(
+                    context,
+                    entry,
+                    records,
+                    recordContext,
+                    stopwatch,
+                    logger);
+                return;
+            }
+        }
+
         ChatCompletionResponse response;
         try
         {
@@ -111,7 +146,11 @@ public static class ChatEndpoints
         }
         catch (ProviderException ex)
         {
-            records.TryEnqueue(recordContext.CreateError(ex.StatusCode, ex.Code, stopwatch.ElapsedMilliseconds));
+            records.TryEnqueue(recordContext.CreateError(
+                ex.StatusCode,
+                ex.Code,
+                stopwatch.ElapsedMilliseconds,
+                cacheStatus: cacheEligible ? CacheStatuses.Miss : CacheStatuses.Bypass));
             throw;
         }
 
@@ -132,10 +171,23 @@ public static class ChatEndpoints
             streamed: false,
             latencyMs: stopwatch.ElapsedMilliseconds,
             ttfbMs: null,
-            finishReason: response.Choices.FirstOrDefault()?.FinishReason));
+            finishReason: response.Choices.FirstOrDefault()?.FinishReason,
+            cacheStatus: cacheEligible ? CacheStatuses.Miss : CacheStatuses.Bypass));
+
+        if (cacheKey is not null && cache.IsStorable(response.Choices.FirstOrDefault()?.FinishReason))
+        {
+            await StoreResponseAsync(
+                cache,
+                cacheKey,
+                principal.TenantId,
+                decision.DeploymentName,
+                response,
+                cost,
+                context.RequestAborted);
+        }
 
         logger.LogInformation(
-            "chat.completion tenant={TenantId} request={RequestId} deployment={Deployment} route={Route} promptTokens={PromptTokens} completionTokens={CompletionTokens} costUsd={CostUsd} latencyMs={LatencyMs}",
+            "chat.completion tenant={TenantId} request={RequestId} deployment={Deployment} route={Route} promptTokens={PromptTokens} completionTokens={CompletionTokens} costUsd={CostUsd} latencyMs={LatencyMs} cache={Cache}",
             principal.TenantId,
             requestId,
             decision.DeploymentName,
@@ -143,7 +195,8 @@ public static class ChatEndpoints
             response.Usage.PromptTokens,
             response.Usage.CompletionTokens,
             cost,
-            stopwatch.ElapsedMilliseconds);
+            stopwatch.ElapsedMilliseconds,
+            context.Response.Headers[TokenGateHeaders.Cache].ToString());
 
         await context.Response.WriteAsJsonAsync(response, JsonDefaults.Api, context.RequestAborted);
     }
@@ -156,6 +209,10 @@ public static class ChatEndpoints
         IPricingService pricing,
         IPricingCatalog pricingCatalog,
         IRequestRecordWriter records,
+        IChatCache cache,
+        string? cacheKey,
+        bool cacheEligible,
+        bool refreshCache,
         MockProviderOptions mockOptions,
         RouteDecision decision,
         RecordContext recordContext,
@@ -163,6 +220,23 @@ public static class ChatEndpoints
         Stopwatch stopwatch,
         ILogger logger)
     {
+        if (cacheKey is not null && !refreshCache)
+        {
+            var entry = await cache.GetAsync(cacheKey, context.RequestAborted);
+            if (entry is not null)
+            {
+                await WriteStreamingCacheHitAsync(
+                    context,
+                    entry,
+                    records,
+                    recordContext,
+                    clientWantsUsage,
+                    stopwatch,
+                    logger);
+                return;
+            }
+        }
+
         var estimatedUsage = new Usage
         {
             PromptTokens = TokenEstimator.EstimatePrompt(request, mockOptions.TokenPerWord),
@@ -185,6 +259,7 @@ public static class ChatEndpoints
         int? ttfbMs = null;
         string? finishReason = null;
         var content = new StringBuilder();
+        List<JsonElement>? toolCalls = null;
 
         try
         {
@@ -208,6 +283,12 @@ public static class ChatEndpoints
                     if (choice.Delta.Content is { Length: > 0 } delta)
                     {
                         content.Append(delta);
+                    }
+
+                    if (choice.Delta.ToolCalls is { Count: > 0 })
+                    {
+                        toolCalls ??= [];
+                        toolCalls.AddRange(choice.Delta.ToolCalls.Select(toolCall => toolCall.Clone()));
                     }
 
                     if (choice.FinishReason is not null)
@@ -235,7 +316,8 @@ public static class ChatEndpoints
                 streamed: true,
                 latencyMs: stopwatch.ElapsedMilliseconds,
                 ttfbMs: ttfbMs,
-                finishReason: finishReason));
+                finishReason: finishReason,
+                cacheStatus: cacheEligible ? CacheStatuses.Miss : CacheStatuses.Bypass));
 
             logger.LogInformation(
                 "chat.stream tenant={TenantId} request={RequestId} deployment={Deployment} promptTokens={PromptTokens} completionTokens={CompletionTokens} costUsd={CostUsd} estimated={Estimated}",
@@ -249,16 +331,57 @@ public static class ChatEndpoints
 
             await context.Response.WriteAsync("data: [DONE]\n\n", context.RequestAborted);
             await context.Response.Body.FlushAsync(context.RequestAborted);
+
+            if (cacheKey is not null &&
+                cache.IsStorable(finishReason) &&
+                (content.Length > 0 || toolCalls is { Count: > 0 }))
+            {
+                var cachedResponse = new ChatCompletionResponse
+                {
+                    Id = "chatcmpl-" + Ulid.NewUlid(),
+                    Created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                    Model = decision.Deployment.Model ?? request.Model,
+                    Choices =
+                    [
+                        new ChatChoice
+                        {
+                            Index = 0,
+                            Message = BuildAssistantMessage(content.ToString(), toolCalls),
+                            FinishReason = finishReason
+                        }
+                    ],
+                    Usage = usage
+                };
+
+                await StoreResponseAsync(
+                    cache,
+                    cacheKey,
+                    recordContext.Principal.TenantId,
+                    decision.DeploymentName,
+                    cachedResponse,
+                    cost,
+                    CancellationToken.None);
+            }
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
-            records.TryEnqueue(recordContext.CreateError(499, "client_disconnected", stopwatch.ElapsedMilliseconds, usage));
+            records.TryEnqueue(recordContext.CreateError(
+                499,
+                "client_disconnected",
+                stopwatch.ElapsedMilliseconds,
+                usage,
+                cacheEligible ? CacheStatuses.Miss : CacheStatuses.Bypass));
         }
         catch (Exception ex) when (ex is ProviderException or GatewayException)
         {
             var status = ex is GatewayException gateway ? gateway.StatusCode : ((ProviderException)ex).StatusCode;
             var code = ex is GatewayException g ? g.Code : ((ProviderException)ex).Code;
-            records.TryEnqueue(recordContext.CreateError(status, code, stopwatch.ElapsedMilliseconds, usage));
+            records.TryEnqueue(recordContext.CreateError(
+                status,
+                code,
+                stopwatch.ElapsedMilliseconds,
+                usage,
+                cacheEligible ? CacheStatuses.Miss : CacheStatuses.Bypass));
 
             logger.LogWarning(ex, "Streaming failed after headers were sent for request {RequestId}.", recordContext.RequestId);
             var envelope = ex is GatewayException gatewayException
@@ -269,6 +392,211 @@ public static class ChatEndpoints
             await context.Response.WriteAsync("data: [DONE]\n\n", CancellationToken.None);
             await context.Response.Body.FlushAsync(CancellationToken.None);
         }
+    }
+
+    private static async Task WriteCacheHitAsync(
+        HttpContext context,
+        CacheEntry entry,
+        IRequestRecordWriter records,
+        RecordContext recordContext,
+        Stopwatch stopwatch,
+        ILogger logger)
+    {
+        context.Response.Headers[TokenGateHeaders.Cache] = CacheStatuses.HitExact;
+        context.Response.Headers[TokenGateHeaders.CostUsd] = FormatCost(0m);
+        context.Response.Headers[TokenGateHeaders.TokensSaved] =
+            entry.TokensSaved.ToString(CultureInfo.InvariantCulture);
+
+        var usage = entry.Response.Usage ?? new Usage();
+        records.TryEnqueue(recordContext.CreateSuccess(
+            usage,
+            estimated: false,
+            costUsd: 0m,
+            streamed: false,
+            latencyMs: stopwatch.ElapsedMilliseconds,
+            ttfbMs: null,
+            finishReason: entry.Response.Choices.FirstOrDefault()?.FinishReason,
+            cacheStatus: CacheStatuses.HitExact,
+            tokensSaved: entry.TokensSaved,
+            costAvoidedUsd: entry.CostAvoidedUsd));
+
+        logger.LogInformation(
+            "chat.cache.hit tenant={TenantId} request={RequestId} deployment={Deployment} tokensSaved={TokensSaved} costAvoidedUsd={CostAvoidedUsd} latencyMs={LatencyMs}",
+            recordContext.Principal.TenantId,
+            recordContext.RequestId,
+            entry.Deployment,
+            entry.TokensSaved,
+            entry.CostAvoidedUsd,
+            stopwatch.ElapsedMilliseconds);
+
+        await context.Response.WriteAsJsonAsync(entry.Response, JsonDefaults.Api, context.RequestAborted);
+    }
+
+    private static async Task WriteStreamingCacheHitAsync(
+        HttpContext context,
+        CacheEntry entry,
+        IRequestRecordWriter records,
+        RecordContext recordContext,
+        bool clientWantsUsage,
+        Stopwatch stopwatch,
+        ILogger logger)
+    {
+        context.Response.Headers[TokenGateHeaders.Cache] = CacheStatuses.HitExact;
+        context.Response.Headers[TokenGateHeaders.CostUsd] = FormatCost(0m);
+        context.Response.Headers[TokenGateHeaders.TokensSaved] =
+            entry.TokensSaved.ToString(CultureInfo.InvariantCulture);
+        context.Response.ContentType = "text/event-stream";
+        context.Response.Headers.CacheControl = "no-cache";
+        context.Response.Headers["X-Accel-Buffering"] = "no";
+
+        try
+        {
+            await context.Response.StartAsync(context.RequestAborted);
+            var ttfbMs = (int)stopwatch.ElapsedMilliseconds;
+
+            foreach (var chunk in BuildReplayChunks(entry.Response, clientWantsUsage))
+            {
+                await WriteSseAsync(context, chunk, context.RequestAborted);
+            }
+
+            await context.Response.WriteAsync("data: [DONE]\n\n", context.RequestAborted);
+            await context.Response.Body.FlushAsync(context.RequestAborted);
+
+            var usage = entry.Response.Usage ?? new Usage();
+            records.TryEnqueue(recordContext.CreateSuccess(
+                usage,
+                estimated: false,
+                costUsd: 0m,
+                streamed: true,
+                latencyMs: stopwatch.ElapsedMilliseconds,
+                ttfbMs: ttfbMs,
+                finishReason: entry.Response.Choices.FirstOrDefault()?.FinishReason,
+                cacheStatus: CacheStatuses.HitExact,
+                tokensSaved: entry.TokensSaved,
+                costAvoidedUsd: entry.CostAvoidedUsd));
+
+            logger.LogInformation(
+                "chat.cache.stream.hit tenant={TenantId} request={RequestId} deployment={Deployment} tokensSaved={TokensSaved} costAvoidedUsd={CostAvoidedUsd} latencyMs={LatencyMs}",
+                recordContext.Principal.TenantId,
+                recordContext.RequestId,
+                entry.Deployment,
+                entry.TokensSaved,
+                entry.CostAvoidedUsd,
+                stopwatch.ElapsedMilliseconds);
+        }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            records.TryEnqueue(recordContext.CreateError(
+                499,
+                "client_disconnected",
+                stopwatch.ElapsedMilliseconds,
+                entry.Response.Usage,
+                CacheStatuses.HitExact));
+        }
+    }
+
+    private static async Task StoreResponseAsync(
+        IChatCache cache,
+        string cacheKey,
+        string tenantId,
+        string deployment,
+        ChatCompletionResponse response,
+        decimal cost,
+        CancellationToken cancellationToken)
+    {
+        var usage = response.Usage ?? new Usage();
+        var entry = new CacheEntry
+        {
+            TenantId = tenantId,
+            Deployment = deployment,
+            Response = response,
+            CreatedAt = DateTimeOffset.UtcNow,
+            TokensSaved = usage.TotalTokens > 0 ? usage.TotalTokens : usage.PromptTokens + usage.CompletionTokens,
+            CostAvoidedUsd = cost
+        };
+
+        await cache.StoreAsync(cacheKey, entry, cancellationToken);
+    }
+
+    private static ChatMessage BuildAssistantMessage(string content, List<JsonElement>? toolCalls)
+    {
+        var message = ChatMessage.Text("assistant", content);
+        if (toolCalls is { Count: > 0 })
+        {
+            message.ToolCalls = toolCalls;
+        }
+
+        return message;
+    }
+
+    private static IEnumerable<ChatCompletionChunk> BuildReplayChunks(
+        ChatCompletionResponse response,
+        bool includeUsage)
+    {
+        var choice = response.Choices.FirstOrDefault();
+        var id = "chatcmpl-" + Ulid.NewUlid();
+        var created = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var model = response.Model;
+
+        yield return new ChatCompletionChunk
+        {
+            Id = id,
+            Created = created,
+            Model = model,
+            SystemFingerprint = response.SystemFingerprint,
+            Choices = [new ChunkChoice { Index = 0, Delta = new ChatDelta { Role = "assistant" } }]
+        };
+
+        var text = choice?.Message.GetText() ?? string.Empty;
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        const int chunkWords = 6;
+        for (var offset = 0; offset < words.Length; offset += chunkWords)
+        {
+            var content = string.Join(' ', words.Skip(offset).Take(chunkWords));
+            if (offset + chunkWords < words.Length)
+            {
+                content += " ";
+            }
+
+            yield return new ChatCompletionChunk
+            {
+                Id = id,
+                Created = created,
+                Model = model,
+                SystemFingerprint = response.SystemFingerprint,
+                Choices = [new ChunkChoice { Index = 0, Delta = new ChatDelta { Content = content } }]
+            };
+        }
+
+        if (choice?.Message.ToolCalls is { Count: > 0 } toolCalls)
+        {
+            yield return new ChatCompletionChunk
+            {
+                Id = id,
+                Created = created,
+                Model = model,
+                SystemFingerprint = response.SystemFingerprint,
+                Choices = [new ChunkChoice { Index = 0, Delta = new ChatDelta { ToolCalls = toolCalls } }]
+            };
+        }
+
+        yield return new ChatCompletionChunk
+        {
+            Id = id,
+            Created = created,
+            Model = model,
+            SystemFingerprint = response.SystemFingerprint,
+            Choices =
+            [
+                new ChunkChoice
+                {
+                    Index = 0,
+                    Delta = new ChatDelta(),
+                    FinishReason = choice?.FinishReason ?? "stop"
+                }
+            ],
+            Usage = includeUsage ? response.Usage : null
+        };
     }
 
     private static async Task<decimal> CalculateCostAsync(
@@ -371,17 +699,27 @@ public static class ChatEndpoints
             bool streamed,
             long latencyMs,
             int? ttfbMs,
-            string? finishReason)
+            string? finishReason,
+            string cacheStatus = CacheStatuses.Miss,
+            int tokensSaved = 0,
+            decimal costAvoidedUsd = 0m)
         {
-            var record = CreateBase(200, null, latencyMs, usage, streamed, ttfbMs);
+            var record = CreateBase(200, null, latencyMs, usage, streamed, ttfbMs, cacheStatus);
             record.TokensEstimated = estimated;
             record.CostUsd = costUsd;
             record.FinishReason = finishReason;
+            record.TokensSaved = tokensSaved;
+            record.CostAvoidedUsd = costAvoidedUsd;
             return record;
         }
 
-        public RequestRecord CreateError(int statusCode, string? errorCode, long latencyMs, Usage? usage = null) =>
-            CreateBase(statusCode, errorCode, latencyMs, usage, streamed: Request.Stream, ttfbMs: null);
+        public RequestRecord CreateError(
+            int statusCode,
+            string? errorCode,
+            long latencyMs,
+            Usage? usage = null,
+            string cacheStatus = CacheStatuses.Miss) =>
+            CreateBase(statusCode, errorCode, latencyMs, usage, streamed: Request.Stream, ttfbMs: null, cacheStatus);
 
         private RequestRecord CreateBase(
             int statusCode,
@@ -389,7 +727,8 @@ public static class ChatEndpoints
             long latencyMs,
             Usage? usage,
             bool streamed,
-            int? ttfbMs)
+            int? ttfbMs,
+            string cacheStatus)
         {
             var app = GetHeader(TokenGateHeaders.App) ?? Principal.DefaultApp;
             var user = GetHeader(TokenGateHeaders.User);
@@ -409,7 +748,7 @@ public static class ChatEndpoints
                 ServedDeployment = Decision.DeploymentName,
                 RouteReason = Decision.Reason,
                 FallbackFrom = Decision.FallbackFrom,
-                CacheStatus = CacheStatuses.Bypass,
+                CacheStatus = cacheStatus,
                 Streamed = streamed,
                 PromptTokens = usage?.PromptTokens ?? 0,
                 CompletionTokens = usage?.CompletionTokens ?? 0,
