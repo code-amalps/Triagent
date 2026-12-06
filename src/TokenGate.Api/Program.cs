@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Encodings.Web;
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TokenGate.Api.Auth;
 using TokenGate.Api.Endpoints;
@@ -9,9 +10,11 @@ using TokenGate.Api.Routing;
 using TokenGate.Core;
 using TokenGate.Core.Auth;
 using TokenGate.Core.Configuration;
+using TokenGate.Core.Metering;
 using TokenGate.Core.Pricing;
 using TokenGate.Core.Providers;
 using TokenGate.Core.Routing;
+using TokenGate.Persistence;
 using TokenGate.Providers;
 using TokenGate.Providers.Mock;
 
@@ -44,11 +47,16 @@ builder.Services.AddSingleton<IProvider>(sp => sp.GetRequiredService<MockProvide
 builder.Services.AddSingleton<IProvider, OpenAiCompatibleProvider>();
 builder.Services.AddSingleton<IProvider, AzureOpenAiProvider>();
 builder.Services.AddSingleton<IProviderRegistry, ProviderRegistry>();
-builder.Services.AddSingleton<IApiKeyStore, ConfiguredApiKeyStore>();
+builder.Services.AddSingleton<ConfiguredApiKeyStore>();
 builder.Services.AddSingleton<IDeploymentResolver, DeploymentResolver>();
 builder.Services.AddSingleton<IPricingService, DeploymentPricingService>();
 
+builder.Services.AddTokenGatePersistence();
+builder.Services.AddSingleton<IApiKeyStore, CompositeApiKeyStore>();
+
 var app = builder.Build();
+
+await DatabaseInitializer.InitializeAsync(app.Services);
 
 app.UseMiddleware<GatewayExceptionMiddleware>();
 app.UseMiddleware<GatewayAuthenticationMiddleware>();
@@ -65,21 +73,40 @@ app.MapGet("/healthz", () => Results.Json(new
     timestamp = DateTimeOffset.UtcNow
 }));
 
-app.MapGet("/readyz", () => Results.Json(new
+app.MapGet("/readyz", async (TokenGateDbContext db, IRequestRecordWriter writer) =>
 {
-    status = "ready",
-    service = ProductInfo.Name,
-    version,
-    checks = new
+    var database = "ready";
+    try
     {
-        database = "pending",
-        cache = "pending",
-        providers = "mock"
+        if (!await db.Database.CanConnectAsync())
+        {
+            database = "unavailable";
+        }
     }
-}));
+    catch (Exception)
+    {
+        database = "unavailable";
+    }
+
+    var stats = writer.GetStats();
+    return Results.Json(new
+    {
+        status = database == "ready" ? "ready" : "degraded",
+        service = ProductInfo.Name,
+        version,
+        checks = new
+        {
+            database,
+            cache = "memory",
+            providers = "mock",
+            metering = new { stats.Enqueued, stats.Written, stats.Dropped, stats.Failed }
+        }
+    });
+});
 
 app.MapChatEndpoints();
 app.MapModelsEndpoints();
+app.MapAdminEndpoints();
 
 app.Run();
 

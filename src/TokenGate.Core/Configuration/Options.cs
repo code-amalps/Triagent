@@ -109,6 +109,15 @@ public sealed class DatabaseOptions
     public string Provider { get; set; } = "Sqlite";
 
     public string ConnectionString { get; set; } = "Data Source=App_Data/tokengate.db";
+
+    /// <summary>Apply migrations (SQLite) or create the schema (other providers) on startup.</summary>
+    public bool AutoMigrate { get; set; } = true;
+
+    /// <summary>Maximum number of request records written per database round trip.</summary>
+    public int WriterBatchSize { get; set; } = 200;
+
+    /// <summary>Bounded in-memory queue capacity for request records.</summary>
+    public int WriterQueueCapacity { get; set; } = 10_000;
 }
 
 /// <summary>Redis configuration. When disabled or unavailable the gateway fails open.</summary>

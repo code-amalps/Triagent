@@ -4,18 +4,17 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using FluentAssertions;
-using Microsoft.AspNetCore.Mvc.Testing;
+using TokenGate.Api.Tests.Fixtures;
 
 namespace TokenGate.Api.Tests;
 
-public sealed class ChatCompletionsTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ChatCompletionsTests : IClassFixture<TokenGateApiFactory>
 {
-    private const string DevKey = "tg_live_dev_only_change_me";
-    private const string AdminKey = "tg_admin_dev_only_change_me";
+    private const string DevKey = TokenGateApiFactory.TenantKey;
 
     private readonly HttpClient _client;
 
-    public ChatCompletionsTests(WebApplicationFactory<Program> factory)
+    public ChatCompletionsTests(TokenGateApiFactory factory)
     {
         _client = factory.CreateClient();
     }

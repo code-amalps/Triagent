@@ -1,15 +1,15 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
-using Microsoft.AspNetCore.Mvc.Testing;
+using TokenGate.Api.Tests.Fixtures;
 
 namespace TokenGate.Api.Tests;
 
-public sealed class ContractShapeTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ContractShapeTests : IClassFixture<TokenGateApiFactory>
 {
     private readonly HttpClient _client;
 
-    public ContractShapeTests(WebApplicationFactory<Program> factory)
+    public ContractShapeTests(TokenGateApiFactory factory)
     {
         _client = factory.CreateClient();
     }

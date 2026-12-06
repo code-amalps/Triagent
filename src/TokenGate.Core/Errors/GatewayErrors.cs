@@ -35,6 +35,9 @@ public class GatewayException : Exception
     public static GatewayException Unauthorized(string message = "Invalid or missing API key.") =>
         new(message, 401, "authentication_error", "invalid_api_key");
 
+    public static GatewayException Forbidden(string message = "This API key is not allowed to perform that action.") =>
+        new(message, 403, "permission_error", "insufficient_permissions");
+
     public static GatewayException InvalidRequest(string message, string? param = null, string? code = "invalid_request") =>
         new(message, 400, "invalid_request_error", code, param);
 

@@ -53,4 +53,23 @@ public sealed class PricingTests
     {
         _pricing.CalculateCost(new DeploymentConfig(), null).Should().Be(0m);
     }
+
+    [Fact]
+    public void Effective_price_math_uses_cached_rate_and_hand_checked_totals()
+    {
+        var quote = new PriceQuote(1.00m, 2.00m, 0.50m, DateTimeOffset.UtcNow);
+        var usage = new Usage
+        {
+            PromptTokens = 1_000_000,
+            CompletionTokens = 500_000,
+            PromptTokensDetails = new PromptTokensDetails { CachedTokens = 400_000 }
+        };
+
+        var cost = PricingMath.CalculateCost(quote, usage);
+
+        // uncached 600,000 * 1.00 / 1M = 0.60
+        // cached   400,000 * 0.50 / 1M = 0.20
+        // output   500,000 * 2.00 / 1M = 1.00
+        cost.Should().Be(1.80m);
+    }
 }

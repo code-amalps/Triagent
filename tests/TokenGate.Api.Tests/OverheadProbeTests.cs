@@ -2,9 +2,7 @@ using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FluentAssertions;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
+using TokenGate.Api.Tests.Fixtures;
 using Xunit.Abstractions;
 
 namespace TokenGate.Api.Tests;
@@ -13,16 +11,17 @@ namespace TokenGate.Api.Tests;
 /// Measures streaming time-to-first-byte in-process with zero simulated provider latency.
 /// The result is gateway plus test-host overhead, not network time.
 /// </summary>
+[Collection(OverheadCollection.Name)]
 public sealed class OverheadProbeTests : IDisposable
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly TokenGateApiFactory _factory;
     private readonly HttpClient _client;
     private readonly ITestOutputHelper _output;
 
     public OverheadProbeTests(ITestOutputHelper output)
     {
         _output = output;
-        _factory = new OverheadFactory();
+        _factory = new TokenGateApiFactory();
         _client = _factory.CreateClient();
     }
 
@@ -83,20 +82,5 @@ public sealed class OverheadProbeTests : IDisposable
     {
         _client.Dispose();
         _factory.Dispose();
-    }
-
-    private sealed class OverheadFactory : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.ConfigureAppConfiguration((_, configuration) =>
-            {
-                configuration.AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["Providers:Mock:DefaultLatencyMs"] = "0",
-                    ["Providers:Mock:StreamChunkDelayMs"] = "0"
-                });
-            });
-        }
     }
 }

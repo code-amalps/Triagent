@@ -1,0 +1,443 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using TokenGate.Api.Middleware;
+using TokenGate.Core;
+using TokenGate.Core.Auth;
+using TokenGate.Core.Configuration;
+using TokenGate.Core.Metering;
+using TokenGate.Core.Pricing;
+using TokenGate.Persistence;
+using TokenGate.Persistence.Admin;
+using TokenGate.Persistence.Auth;
+using TokenGate.Persistence.Entities;
+using TokenGate.Persistence.Seeding;
+
+namespace TokenGate.Api.Endpoints;
+
+/// <summary>Admin API for usage, request exploration, keys and pricing.</summary>
+public static class AdminEndpoints
+{
+    public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder app)
+    {
+        var admin = app.MapGroup("/admin/v1");
+
+        admin.MapGet("/usage/summary", GetUsageSummaryAsync);
+        admin.MapGet("/usage/timeseries", GetUsageTimeSeriesAsync);
+        admin.MapGet("/usage/breakdown", GetUsageBreakdownAsync);
+        admin.MapGet("/requests", GetRequestsAsync);
+        admin.MapGet("/requests/{id}", GetRequestAsync);
+        admin.MapGet("/keys", ListKeysAsync);
+        admin.MapPost("/keys", CreateKeyAsync);
+        admin.MapPatch("/keys/{id}", UpdateKeyAsync);
+        admin.MapDelete("/keys/{id}", RevokeKeyAsync);
+        admin.MapGet("/pricing", ListPricesAsync);
+        admin.MapPost("/pricing", CreatePriceAsync);
+        admin.MapGet("/metering/stats", GetMeteringStats);
+        admin.MapPost("/seed", SeedAsync);
+
+        return app;
+    }
+
+    private static async Task<IResult> GetUsageSummaryAsync(
+        HttpContext context,
+        AdminQueryService queries,
+        CancellationToken cancellationToken)
+    {
+        var filter = ParseFilter(context);
+        return Results.Ok(await queries.GetSummaryAsync(filter, cancellationToken));
+    }
+
+    private static async Task<IResult> GetUsageTimeSeriesAsync(
+        HttpContext context,
+        AdminQueryService queries,
+        CancellationToken cancellationToken)
+    {
+        var filter = ParseFilter(context);
+        var bucket = context.Request.Query["bucket"].ToString();
+        if (string.IsNullOrWhiteSpace(bucket))
+        {
+            bucket = "hour";
+        }
+
+        return Results.Ok(await queries.GetTimeSeriesAsync(filter, bucket, cancellationToken));
+    }
+
+    private static async Task<IResult> GetUsageBreakdownAsync(
+        HttpContext context,
+        AdminQueryService queries,
+        CancellationToken cancellationToken)
+    {
+        var filter = ParseFilter(context);
+        var by = context.Request.Query["by"].ToString();
+        if (string.IsNullOrWhiteSpace(by))
+        {
+            by = "app";
+        }
+
+        try
+        {
+            return Results.Ok(await queries.GetBreakdownAsync(filter, by, cancellationToken));
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> GetRequestsAsync(
+        HttpContext context,
+        AdminQueryService queries,
+        CancellationToken cancellationToken)
+    {
+        var filter = ParseFilter(context);
+        var cursor = context.Request.Query["cursor"].ToString();
+        var limit = ParseInt(context.Request.Query["limit"], 50) ?? 50;
+        var records = await queries.GetRequestsAsync(filter, cursor, limit, cancellationToken);
+
+        return Results.Ok(new
+        {
+            data = records,
+            nextCursor = records.Count == Math.Clamp(limit, 1, 200) ? records[^1].Id : null
+        });
+    }
+
+    private static async Task<IResult> GetRequestAsync(
+        string id,
+        AdminQueryService queries,
+        CancellationToken cancellationToken)
+    {
+        var record = await queries.GetRequestAsync(id, cancellationToken);
+        return record is null
+            ? Results.NotFound(new { error = "request_not_found" })
+            : Results.Ok(record);
+    }
+
+    private static async Task<IResult> ListKeysAsync(
+        HttpContext context,
+        TokenGateDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var principal = GetPrincipal(context);
+        var query = db.ApiKeys.AsNoTracking();
+        if (!principal.IsAdmin)
+        {
+            query = query.Where(x => x.TenantId == principal.TenantId);
+        }
+
+        var keys = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .Select(x => new
+            {
+                id = x.Id,
+                tenantId = x.TenantId,
+                teamId = x.TeamId,
+                defaultApp = x.DefaultApp,
+                keyPrefix = x.KeyPrefix,
+                isAdmin = x.IsAdmin,
+                allowLogging = x.AllowLogging,
+                createdAt = x.CreatedAt,
+                revokedAt = x.RevokedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        return Results.Ok(new { data = keys });
+    }
+
+    private static async Task<IResult> CreateKeyAsync(
+        HttpContext context,
+        CreateKeyRequest request,
+        TokenGateDbContext db,
+        EfApiKeyStore keyStore,
+        CancellationToken cancellationToken)
+    {
+        var principal = GetPrincipal(context);
+        var tenantId = string.IsNullOrWhiteSpace(request.TenantId) ? principal.TenantId : request.TenantId!;
+        var isAdmin = request.IsAdmin == true;
+
+        if (!principal.IsAdmin && (tenantId != principal.TenantId || isAdmin))
+        {
+            return Results.Forbid();
+        }
+
+        var tenantExists = await db.Tenants.AnyAsync(x => x.Id == tenantId, cancellationToken);
+        if (!tenantExists)
+        {
+            return Results.BadRequest(new { error = "tenant_not_found" });
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.TeamId))
+        {
+            var teamExists = await db.Teams.AnyAsync(
+                x => x.Id == request.TeamId && x.TenantId == tenantId,
+                cancellationToken);
+            if (!teamExists)
+            {
+                return Results.BadRequest(new { error = "team_not_found" });
+            }
+        }
+
+        var rawKey = ApiKeyHasher.CreateKey(isAdmin);
+        var now = DateTimeOffset.UtcNow;
+        var entity = new ApiKeyEntity
+        {
+            Id = Ulid.NewUlid(now),
+            TenantId = tenantId,
+            TeamId = request.TeamId,
+            DefaultApp = request.DefaultApp,
+            KeyPrefix = ApiKeyHasher.Prefix(rawKey),
+            KeyHash = ApiKeyHasher.Hash(rawKey),
+            IsAdmin = isAdmin,
+            AllowLogging = request.AllowLogging ?? true,
+            CreatedAt = now
+        };
+
+        db.ApiKeys.Add(entity);
+        await db.SaveChangesAsync(cancellationToken);
+        keyStore.InvalidateAll();
+
+        return Results.Created($"/admin/v1/keys/{entity.Id}", new
+        {
+            id = entity.Id,
+            tenantId = entity.TenantId,
+            teamId = entity.TeamId,
+            defaultApp = entity.DefaultApp,
+            keyPrefix = entity.KeyPrefix,
+            isAdmin = entity.IsAdmin,
+            allowLogging = entity.AllowLogging,
+            createdAt = entity.CreatedAt,
+            key = rawKey,
+            warning = "Store this key now. It is shown only once."
+        });
+    }
+
+    private static async Task<IResult> UpdateKeyAsync(
+        string id,
+        UpdateKeyRequest request,
+        HttpContext context,
+        TokenGateDbContext db,
+        EfApiKeyStore keyStore,
+        CancellationToken cancellationToken)
+    {
+        var principal = GetPrincipal(context);
+        var entity = await db.ApiKeys.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (entity is null)
+        {
+            return Results.NotFound(new { error = "key_not_found" });
+        }
+
+        if (!principal.IsAdmin && entity.TenantId != principal.TenantId)
+        {
+            return Results.Forbid();
+        }
+
+        if (request.DefaultApp is not null)
+        {
+            entity.DefaultApp = request.DefaultApp;
+        }
+
+        if (request.AllowLogging is not null)
+        {
+            entity.AllowLogging = request.AllowLogging.Value;
+        }
+
+        if (request.Revoked is not null)
+        {
+            entity.RevokedAt = request.Revoked.Value ? DateTimeOffset.UtcNow : null;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        keyStore.InvalidateAll();
+
+        return Results.Ok(new
+        {
+            id = entity.Id,
+            tenantId = entity.TenantId,
+            teamId = entity.TeamId,
+            defaultApp = entity.DefaultApp,
+            keyPrefix = entity.KeyPrefix,
+            isAdmin = entity.IsAdmin,
+            allowLogging = entity.AllowLogging,
+            createdAt = entity.CreatedAt,
+            revokedAt = entity.RevokedAt
+        });
+    }
+
+    private static async Task<IResult> RevokeKeyAsync(
+        string id,
+        HttpContext context,
+        TokenGateDbContext db,
+        EfApiKeyStore keyStore,
+        CancellationToken cancellationToken)
+    {
+        var principal = GetPrincipal(context);
+        var entity = await db.ApiKeys.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (entity is null)
+        {
+            return Results.NotFound(new { error = "key_not_found" });
+        }
+
+        if (!principal.IsAdmin && entity.TenantId != principal.TenantId)
+        {
+            return Results.Forbid();
+        }
+
+        entity.RevokedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        keyStore.InvalidateAll();
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> ListPricesAsync(
+        HttpContext context,
+        TokenGateDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var deployment = context.Request.Query["deployment"].ToString();
+        var query = db.Prices.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(deployment))
+        {
+            query = query.Where(x => x.Deployment == deployment);
+        }
+
+        var rows = await query
+            .OrderBy(x => x.Deployment)
+            .ThenByDescending(x => x.EffectiveFrom)
+            .Select(x => new
+            {
+                id = x.Id,
+                deployment = x.Deployment,
+                inPer1MUsd = x.InPer1MUsd,
+                outPer1MUsd = x.OutPer1MUsd,
+                cachedInPer1MUsd = x.CachedInPer1MUsd,
+                effectiveFrom = x.EffectiveFrom
+            })
+            .ToListAsync(cancellationToken);
+
+        return Results.Ok(new { data = rows });
+    }
+
+    private static async Task<IResult> CreatePriceAsync(
+        CreatePriceRequest request,
+        TokenGateDbContext db,
+        IPricingCatalog catalog,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Deployment))
+        {
+            return Results.BadRequest(new { error = "deployment_required" });
+        }
+
+        if (request.InPer1MUsd < 0 || request.OutPer1MUsd < 0 || request.CachedInPer1MUsd < 0)
+        {
+            return Results.BadRequest(new { error = "price_must_be_non_negative" });
+        }
+
+        var entity = new PriceEntity
+        {
+            Deployment = request.Deployment.Trim(),
+            InPer1MUsd = request.InPer1MUsd,
+            OutPer1MUsd = request.OutPer1MUsd,
+            CachedInPer1MUsd = request.CachedInPer1MUsd,
+            EffectiveFrom = request.EffectiveFrom ?? DateTimeOffset.UtcNow
+        };
+
+        db.Prices.Add(entity);
+        await db.SaveChangesAsync(cancellationToken);
+        catalog.Invalidate();
+
+        return Results.Created($"/admin/v1/pricing/{entity.Id}", new
+        {
+            id = entity.Id,
+            deployment = entity.Deployment,
+            inPer1MUsd = entity.InPer1MUsd,
+            outPer1MUsd = entity.OutPer1MUsd,
+            cachedInPer1MUsd = entity.CachedInPer1MUsd,
+            effectiveFrom = entity.EffectiveFrom
+        });
+    }
+
+    private static IResult GetMeteringStats(IRequestRecordWriter writer) =>
+        Results.Ok(writer.GetStats());
+
+    private static async Task<IResult> SeedAsync(
+        TokenGateDbContext db,
+        IOptions<AuthOptions> auth,
+        IOptions<RoutingOptions> routing,
+        IPricingCatalog catalog,
+        EfApiKeyStore keyStore,
+        CancellationToken cancellationToken)
+    {
+        var result = await DemoSeeder.SeedAsync(db, auth.Value, routing.Value, cancellationToken);
+        catalog.Invalidate();
+        keyStore.InvalidateAll();
+        return Results.Ok(result);
+    }
+
+    private static GatewayPrincipal GetPrincipal(HttpContext context) =>
+        context.Items[GatewayAuthenticationMiddleware.PrincipalItemKey] as GatewayPrincipal
+        ?? throw Core.Errors.GatewayException.Unauthorized();
+
+    private static UsageFilter ParseFilter(HttpContext context)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var from = ParseDate(context.Request.Query["from"]) ?? now.AddDays(-1);
+        var to = ParseDate(context.Request.Query["to"]) ?? now;
+
+        if (from > to)
+        {
+            (from, to) = (to, from);
+        }
+
+        return new UsageFilter(
+            from,
+            to,
+            EmptyToNull(context.Request.Query["tenant"]),
+            EmptyToNull(context.Request.Query["app"]),
+            EmptyToNull(context.Request.Query["feature"]),
+            EmptyToNull(context.Request.Query["model"]),
+            ParseInt(context.Request.Query["status"], null),
+            EmptyToNull(context.Request.Query["cacheStatus"]),
+            ParseBool(context.Request.Query["streamed"]));
+    }
+
+    private static DateTimeOffset? ParseDate(string? value) =>
+        DateTimeOffset.TryParse(
+            value,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out var parsed)
+            ? parsed
+            : null;
+
+    private static int? ParseInt(string? value, int? fallback) =>
+        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : fallback;
+
+    private static bool? ParseBool(string? value) =>
+        bool.TryParse(value, out var parsed) ? parsed : null;
+
+    private static string? EmptyToNull(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value;
+
+    public sealed record CreateKeyRequest(
+        string? TenantId,
+        string? TeamId,
+        string? DefaultApp,
+        bool? IsAdmin,
+        bool? AllowLogging);
+
+    public sealed record UpdateKeyRequest(
+        string? DefaultApp,
+        bool? AllowLogging,
+        bool? Revoked);
+
+    public sealed record CreatePriceRequest(
+        string Deployment,
+        decimal InPer1MUsd,
+        decimal OutPer1MUsd,
+        decimal? CachedInPer1MUsd,
+        DateTimeOffset? EffectiveFrom);
+}

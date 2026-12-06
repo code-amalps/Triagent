@@ -12,7 +12,7 @@ Your next action is always the first unchecked box.
 ## Phases
 - [x] P0 Foundations (tag p0-done)
 - [x] P1 Core proxy (tag p1-done)
-- [ ] P2 Usage, pricing, persistence (tag p2-done)
+- [x] P2 Usage, pricing, persistence (tag p2-done)
 - [ ] P3 Exact cache (tag p3-done)
 - [ ] P4 Routing, fallback, resilience (tag p4-done)
 - [ ] P5 Budgets and alerts (tag p5-done)
