@@ -15,7 +15,7 @@ Your next action is always the first unchecked box.
 - [x] P2 Usage, pricing, persistence (tag p2-done)
 - [x] P3 Exact cache (tag p3-done)
 - [x] P4 Routing, fallback, resilience (tag p4-done)
-- [ ] P5 Budgets and alerts (tag p5-done)
+- [x] P5 Budgets and alerts (tag p5-done)
 - [ ] P6 Angular dashboard (tag p6-done, release v0.1.0)  **MVP**
 - [ ] P6b Dashboard auth, tenant and user management, audit log
 - [ ] P7 Logging, redaction, evaluation

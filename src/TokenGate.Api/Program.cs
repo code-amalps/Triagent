@@ -10,6 +10,7 @@ using TokenGate.Api.Routing;
 using TokenGate.Cache;
 using TokenGate.Core;
 using TokenGate.Core.Auth;
+using TokenGate.Core.Budgets;
 using TokenGate.Core.Caching;
 using TokenGate.Core.Configuration;
 using TokenGate.Core.Metering;
@@ -34,6 +35,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection("Auth"));
 builder.Services.Configure<RoutingOptions>(builder.Configuration.GetSection("Routing"));
 builder.Services.Configure<CacheOptions>(builder.Configuration.GetSection("Cache"));
+builder.Services.Configure<BudgetOptions>(builder.Configuration.GetSection("Budgets"));
 builder.Services.Configure<DatabaseOptions>(builder.Configuration.GetSection("Database"));
 builder.Services.Configure<RedisOptions>(builder.Configuration.GetSection("Redis"));
 builder.Services.Configure<MockProviderOptions>(builder.Configuration.GetSection("Providers:Mock"));
@@ -59,6 +61,40 @@ builder.Services.AddSingleton<CircuitBreaker>();
 builder.Services.AddSingleton<IProviderExecutor, ProviderExecutor>();
 builder.Services.AddSingleton<IDeploymentResolver, DeploymentResolver>();
 builder.Services.AddSingleton<IPricingService, DeploymentPricingService>();
+
+builder.Services.AddSingleton<InMemorySpendStore>();
+builder.Services.AddSingleton(sp => new RedisSpendStore(
+    sp.GetRequiredService<IOptions<RedisOptions>>().Value,
+    sp.GetRequiredService<IOptions<BudgetOptions>>().Value,
+    sp.GetRequiredService<ILogger<RedisSpendStore>>()));
+builder.Services.AddSingleton<ISpendStore>(sp =>
+{
+    var budgets = sp.GetRequiredService<IOptions<BudgetOptions>>().Value;
+    var redis = sp.GetRequiredService<IOptions<RedisOptions>>().Value;
+
+    if (string.Equals(budgets.Store, "Redis", StringComparison.OrdinalIgnoreCase))
+    {
+        if (redis.Enabled && !string.IsNullOrWhiteSpace(redis.ConnectionString))
+        {
+            return sp.GetRequiredService<RedisSpendStore>();
+        }
+
+        sp.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("TokenGate.Budgets")
+            .LogWarning("Budget store is Redis but Redis is disabled; using in-memory spend counters.");
+    }
+
+    return sp.GetRequiredService<InMemorySpendStore>();
+});
+builder.Services.AddSingleton<IAlertSink, ConsoleAlertSink>();
+builder.Services.AddSingleton<IAlertSink>(sp => new WebhookAlertSink(
+    new HttpClient { Timeout = Timeout.InfiniteTimeSpan },
+    sp.GetRequiredService<IOptionsMonitor<BudgetOptions>>(),
+    sp.GetRequiredService<ILogger<WebhookAlertSink>>()));
+builder.Services.AddSingleton<IAlertDispatcher, AlertDispatcher>();
+builder.Services.AddSingleton<SpendInitializationCache>();
+builder.Services.AddSingleton<BudgetCatalogCache>();
+builder.Services.AddScoped<BudgetService>();
 
 builder.Services.AddTokenGatePersistence();
 builder.Services.AddTokenGateCache();

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using TokenGate.Api.Middleware;
 using TokenGate.Core;
 using TokenGate.Core.Auth;
+using TokenGate.Core.Budgets;
 using TokenGate.Core.Caching;
 using TokenGate.Core.Configuration;
 using TokenGate.Core.Errors;
@@ -38,6 +39,7 @@ public static class ChatEndpoints
         IPricingCatalog pricingCatalog,
         IRequestRecordWriter records,
         IChatCache cache,
+        BudgetService budgets,
         IOptions<MockProviderOptions> mockOptions,
         IOptions<AuthOptions> authOptions,
         ILoggerFactory loggerFactory)
@@ -50,6 +52,7 @@ public static class ChatEndpoints
         var headers = CollectGatewayHeaders(context);
         var policyOverride = headers.GetValueOrDefault(TokenGateHeaders.RoutePolicy);
         var decision = resolver.Resolve(request, policyOverride, headers);
+        var app = headers.GetValueOrDefault(TokenGateHeaders.App) ?? principal.DefaultApp;
 
         var requestId = Ulid.NewUlid();
         var stopwatch = Stopwatch.StartNew();
@@ -106,6 +109,7 @@ public static class ChatEndpoints
                 pricingCatalog,
                 records,
                 cache,
+                budgets,
                 cacheKey,
                 cacheEligible,
                 refreshCache,
@@ -134,6 +138,36 @@ public static class ChatEndpoints
             }
         }
 
+        var reservationUsage = new Usage
+        {
+            PromptTokens = TokenEstimator.EstimatePrompt(request, mockOptions.Value.TokenPerWord),
+            CompletionTokens = request.MaxTokens ?? request.MaxCompletionTokens ?? budgets.DefaultMaxOutputTokens
+        };
+        reservationUsage.TotalTokens = reservationUsage.PromptTokens + reservationUsage.CompletionTokens;
+        var reservationCost = await CalculateCostAsync(
+            pricing,
+            pricingCatalog,
+            decision,
+            reservationUsage,
+            context.RequestAborted);
+
+        var budgetDecision = await budgets.TryReserveAsync(
+            principal,
+            app,
+            reservationCost,
+            context.RequestAborted);
+        if (!budgetDecision.Allowed)
+        {
+            records.TryEnqueue(recordContext.CreateError(
+                429,
+                "budget_exceeded",
+                stopwatch.ElapsedMilliseconds,
+                cacheStatus: cacheEligible ? CacheStatuses.Miss : CacheStatuses.Bypass));
+            throw GatewayException.BudgetExceeded();
+        }
+
+        var reservation = budgetDecision.Reservation;
+
         ProviderCompletion completion;
         try
         {
@@ -141,6 +175,7 @@ public static class ChatEndpoints
         }
         catch (Exception ex) when (ex is ProviderException or GatewayException)
         {
+            await budgets.ReleaseAsync(reservation, CancellationToken.None);
             var status = ex is GatewayException gateway ? gateway.StatusCode : ((ProviderException)ex).StatusCode;
             var code = ex is GatewayException g ? g.Code : ((ProviderException)ex).Code;
             records.TryEnqueue(recordContext.CreateError(
@@ -162,6 +197,7 @@ public static class ChatEndpoints
         }
 
         var cost = await CalculateCostAsync(pricing, pricingCatalog, effective, response.Usage, context.RequestAborted);
+        await budgets.CommitAsync(reservation, cost, CancellationToken.None);
         context.Response.Headers[TokenGateHeaders.CostUsd] = FormatCost(cost);
         WriteRoutingHeaders(context, effective);
 
@@ -212,6 +248,7 @@ public static class ChatEndpoints
         IPricingCatalog pricingCatalog,
         IRequestRecordWriter records,
         IChatCache cache,
+        BudgetService budgets,
         string? cacheKey,
         bool cacheEligible,
         bool refreshCache,
@@ -242,7 +279,7 @@ public static class ChatEndpoints
         var estimatedUsage = new Usage
         {
             PromptTokens = TokenEstimator.EstimatePrompt(request, mockOptions.TokenPerWord),
-            CompletionTokens = request.MaxTokens ?? request.MaxCompletionTokens ?? 256
+            CompletionTokens = request.MaxTokens ?? request.MaxCompletionTokens ?? budgets.DefaultMaxOutputTokens
         };
         estimatedUsage.TotalTokens = estimatedUsage.PromptTokens + estimatedUsage.CompletionTokens;
         var estimatedCost = await CalculateCostAsync(
@@ -251,6 +288,25 @@ public static class ChatEndpoints
             decision,
             estimatedUsage,
             context.RequestAborted);
+
+        var app = recordContext.Headers.GetValueOrDefault(TokenGateHeaders.App) ?? recordContext.Principal.DefaultApp;
+        var budgetDecision = await budgets.TryReserveAsync(
+            recordContext.Principal,
+            app,
+            estimatedCost,
+            context.RequestAborted);
+        if (!budgetDecision.Allowed)
+        {
+            records.TryEnqueue(recordContext.CreateError(
+                429,
+                "budget_exceeded",
+                stopwatch.ElapsedMilliseconds,
+                cacheStatus: cacheEligible ? CacheStatuses.Miss : CacheStatuses.Bypass));
+            throw GatewayException.BudgetExceeded();
+        }
+
+        var reservation = budgetDecision.Reservation;
+
         context.Response.Headers[TokenGateHeaders.CostUsd] = FormatCost(estimatedCost);
 
         context.Response.ContentType = "text/event-stream";
@@ -324,6 +380,7 @@ public static class ChatEndpoints
             usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens;
 
             var cost = await CalculateCostAsync(pricing, pricingCatalog, effective, usage, context.RequestAborted);
+            await budgets.CommitAsync(reservation, cost, CancellationToken.None);
             records.TryEnqueue((recordContext with { Decision = effective }).CreateSuccess(
                 usage,
                 estimated,
@@ -381,6 +438,7 @@ public static class ChatEndpoints
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
+            await budgets.ReleaseAsync(reservation, CancellationToken.None);
             records.TryEnqueue((recordContext with { Decision = streamState.Decision ?? decision }).CreateError(
                 499,
                 "client_disconnected",
@@ -390,6 +448,7 @@ public static class ChatEndpoints
         }
         catch (Exception ex) when (ex is ProviderException or GatewayException)
         {
+            await budgets.ReleaseAsync(reservation, CancellationToken.None);
             var effective = streamState.Decision ?? decision;
             var status = ex is GatewayException gateway ? gateway.StatusCode : ((ProviderException)ex).StatusCode;
             var code = ex is GatewayException g ? g.Code : ((ProviderException)ex).Code;

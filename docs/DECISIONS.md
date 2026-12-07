@@ -138,3 +138,47 @@ Variant selection is `SHA256(stickyKey) mod totalWeight`, walking variants in or
 The sticky key is the configured header (default `x-tg-user`), then the request's `user` field,
 then `model + last user text`, then `anonymous`, so a user keeps the same variant without a
 cookie. A 50/50 split is tested at 2,000 synthetic users and must stay within 45-55%.
+
+## D020 - Budgets are tenant/team/app scoped monthly limits
+
+A `BudgetDefinition` always names a tenant and narrows to a team and/or app; `AppliesTo`
+matches every budget whose scope is a prefix of the request's identity. The most specific scope
+an admin can create is `app:`, then `team:`, then the whole tenant. `MonthlyUsd` is a `decimal`,
+stored as a scaled `long` (8 decimal places) on SQLite and as a native `decimal` on SQL Server.
+The billing period label is the UTC month (`yyyy-MM`); there is no timezone-local period. Soft
+thresholds default to `Budgets:DefaultSoftPercent` (80) and may be 1-100.
+
+## D021 - Hard limits use reservations taken before the provider call
+
+A hard-limit budget must never be overshot by concurrent requests. `BudgetService` takes an
+atomic reservation on every applicable hard budget before calling the provider, using the primary
+deployment's price and `Budgets:DefaultMaxOutputTokens` (default 512) as a conservative cost
+estimate, then reconciles the reservation to the actual cost after the response. The spend store
+applies the reservation under a single atomic operation (in-memory gate or a Redis Lua script),
+so with 200 parallel requests exactly the affordable subset succeeds. A fallback to a pricier
+deployment can overshoot a reservation by at most that one request's price delta. Soft-limit
+budgets are never reserved; they only raise alerts.
+
+## D022 - The budget gate runs after the cache lookup
+
+Budget enforcement happens after an exact-cache lookup and only on a miss. A cache hit costs
+nothing, so replaying it must not be blocked by an exhausted budget. The gate also runs before
+the provider call, so a request that is going to be denied never reaches the upstream.
+
+## D023 - Alerts are deduplicated per budget, period and threshold
+
+Each fired alert is persisted and deduplicated by a unique `(BudgetId, Period,
+ThresholdPercent)` index, so a soft threshold fires once per month even across restarts. Crossing
+100% fires the `100` threshold alert. Alerts fan out to a console sink and, when
+`Budgets:WebhookUrl` is set, a webhook POST with a bounded `Budgets:WebhookTimeoutMs` (2 s);
+delivery failures are recorded on the alert row but never fail the chat request.
+
+## D024 - Spend fails open and reconciles from persisted requests
+
+Spend counters are process-local in-memory by default, or Redis via `Budgets:Store=Redis`. On
+the first request for a budget period the counter is initialized by reconciling persisted
+`Requests` rows for that period, so a restart rebuilds spend instead of resetting it to zero;
+a process-wide `SpendInitializationCache` serializes that one-time reconciliation. The budget
+catalog is cached for 10 s and invalidated immediately on an admin upsert. When the spend store
+is unavailable the gate fails open unless `Budgets:FailClosed` is true, which only rejects hard
+limits. Budget and alert admin endpoints live under `/admin/v1/budgets` and `/admin/v1/alerts`.

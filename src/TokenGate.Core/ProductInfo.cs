@@ -18,6 +18,9 @@ public static class ProductInfo
     /// <summary>Prefix used by every cache key. Tenant id follows immediately.</summary>
     public const string CacheKeyPrefix = "tg:cache:";
 
+    /// <summary>Prefix used by budget spend counters.</summary>
+    public const string SpendKeyPrefix = "tg:spend:";
+
     /// <summary>Virtual model aliases resolved by the router.</summary>
     public static readonly IReadOnlyList<string> VirtualAliases =
         ["tg-auto", "tg-cheap", "tg-premium"];

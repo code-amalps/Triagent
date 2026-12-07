@@ -26,6 +26,10 @@ public sealed class TokenGateDbContext : DbContext
 
     public DbSet<ConfigVersion> ConfigVersions => Set<ConfigVersion>();
 
+    public DbSet<BudgetEntity> Budgets => Set<BudgetEntity>();
+
+    public DbSet<AlertEntity> Alerts => Set<AlertEntity>();
+
     public DbSet<RequestRecord> Requests => Set<RequestRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -79,6 +83,32 @@ public sealed class TokenGateDbContext : DbContext
             entity.Property(x => x.ConfigJson).IsRequired();
             entity.Property(x => x.CreatedBy).HasMaxLength(64);
             entity.Property(x => x.Comment).HasMaxLength(400);
+        });
+
+        modelBuilder.Entity<BudgetEntity>(entity =>
+        {
+            entity.ToTable("Budgets");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(26);
+            entity.Property(x => x.TenantId).HasMaxLength(26).IsRequired();
+            entity.Property(x => x.TeamId).HasMaxLength(26);
+            entity.Property(x => x.App).HasMaxLength(100);
+            entity.HasIndex(x => new { x.TenantId, x.TeamId, x.App });
+        });
+
+        modelBuilder.Entity<AlertEntity>(entity =>
+        {
+            entity.ToTable("Alerts");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(26);
+            entity.Property(x => x.TenantId).HasMaxLength(26).IsRequired();
+            entity.Property(x => x.BudgetId).HasMaxLength(26);
+            entity.Property(x => x.Type).HasMaxLength(50).IsRequired();
+            entity.Property(x => x.Period).HasMaxLength(7).IsRequired();
+            entity.Property(x => x.Message).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.DeliveryError).HasMaxLength(500);
+            entity.HasIndex(x => new { x.BudgetId, x.Period, x.ThresholdPercent }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.CreatedAt });
         });
 
         modelBuilder.Entity<RequestRecord>(entity =>
@@ -144,6 +174,10 @@ public sealed class TokenGateDbContext : DbContext
             modelBuilder.Entity<PriceEntity>().Property(x => x.CachedInPer1MUsd).HasConversion(nullablePriceConverter);
             modelBuilder.Entity<Tenant>().Property(x => x.CreatedAt).HasConversion(dateConverter);
             modelBuilder.Entity<ConfigVersion>().Property(x => x.CreatedAt).HasConversion(dateConverter);
+            modelBuilder.Entity<BudgetEntity>().Property(x => x.MonthlyUsd).HasConversion(costConverter);
+            modelBuilder.Entity<BudgetEntity>().Property(x => x.CreatedAt).HasConversion(dateConverter);
+            modelBuilder.Entity<BudgetEntity>().Property(x => x.UpdatedAt).HasConversion(dateConverter);
+            modelBuilder.Entity<AlertEntity>().Property(x => x.CreatedAt).HasConversion(dateConverter);
             modelBuilder.Entity<ApiKeyEntity>().Property(x => x.CreatedAt).HasConversion(dateConverter);
             modelBuilder.Entity<ApiKeyEntity>().Property(x => x.RevokedAt).HasConversion(nullableDateConverter);
         }
@@ -154,6 +188,7 @@ public sealed class TokenGateDbContext : DbContext
             modelBuilder.Entity<PriceEntity>().Property(x => x.InPer1MUsd).HasPrecision(18, 6);
             modelBuilder.Entity<PriceEntity>().Property(x => x.OutPer1MUsd).HasPrecision(18, 6);
             modelBuilder.Entity<PriceEntity>().Property(x => x.CachedInPer1MUsd).HasPrecision(18, 6);
+            modelBuilder.Entity<BudgetEntity>().Property(x => x.MonthlyUsd).HasPrecision(18, 8);
         }
     }
 

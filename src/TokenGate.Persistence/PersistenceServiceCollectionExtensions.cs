@@ -3,11 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using TokenGate.Core.Auth;
+using TokenGate.Core.Budgets;
 using TokenGate.Core.Configuration;
 using TokenGate.Core.Metering;
 using TokenGate.Core.Pricing;
 using TokenGate.Persistence.Admin;
 using TokenGate.Persistence.Auth;
+using TokenGate.Persistence.Budgets;
 using TokenGate.Persistence.Metering;
 using TokenGate.Persistence.Pricing;
 
@@ -33,6 +35,8 @@ public static class PersistenceServiceCollectionExtensions
         });
 
         services.AddScoped<AdminQueryService>();
+        services.AddScoped<IBudgetStore, EfBudgetStore>();
+        services.AddScoped<ISpendReconciler, EfSpendReconciler>();
         services.AddSingleton<EfPricingCatalog>();
         services.AddSingleton<IPricingCatalog>(sp => sp.GetRequiredService<EfPricingCatalog>());
         services.AddSingleton<EfApiKeyStore>();

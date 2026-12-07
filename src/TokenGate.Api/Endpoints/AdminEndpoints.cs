@@ -6,6 +6,7 @@ using TokenGate.Api.Middleware;
 using TokenGate.Api.Routing;
 using TokenGate.Core;
 using TokenGate.Core.Auth;
+using TokenGate.Core.Budgets;
 using TokenGate.Core.Caching;
 using TokenGate.Core.Configuration;
 using TokenGate.Core.Metering;
@@ -38,6 +39,10 @@ public static class AdminEndpoints
         admin.MapDelete("/keys/{id}", RevokeKeyAsync);
         admin.MapGet("/pricing", ListPricesAsync);
         admin.MapPost("/pricing", CreatePriceAsync);
+        admin.MapGet("/budgets", ListBudgetsAsync);
+        admin.MapPost("/budgets", CreateBudgetAsync);
+        admin.MapPatch("/budgets/{id}", UpdateBudgetAsync);
+        admin.MapGet("/alerts", ListAlertsAsync);
         admin.MapGet("/routing", GetRoutingAsync);
         admin.MapPut("/routing", UpdateRoutingAsync);
         admin.MapGet("/routing/versions", ListRoutingVersionsAsync);
@@ -368,6 +373,128 @@ public static class AdminEndpoints
         });
     }
 
+    private static async Task<IResult> ListBudgetsAsync(
+        HttpContext context,
+        BudgetService budgets,
+        CancellationToken cancellationToken)
+    {
+        var principal = GetPrincipal(context);
+        var tenant = EmptyToNull(context.Request.Query["tenant"]) ?? principal.TenantId;
+        var states = await budgets.GetStatesAsync(tenant, cancellationToken);
+        return Results.Ok(new { data = states.Select(ToBudgetDto) });
+    }
+
+    private static async Task<IResult> CreateBudgetAsync(
+        HttpContext context,
+        BudgetRequest body,
+        BudgetService budgets,
+        CancellationToken cancellationToken)
+    {
+        var principal = GetPrincipal(context);
+        var tenant = body.TenantId ?? principal.TenantId;
+        var softPercent = body.SoftPercent ?? 80;
+
+        var errors = ValidateBudget(body.MonthlyUsd, softPercent);
+        if (errors.Count > 0)
+        {
+            return Results.BadRequest(new { error = "invalid_budget", errors });
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var created = await budgets.UpsertAsync(
+            new BudgetDefinition(
+                string.Empty,
+                tenant,
+                body.TeamId,
+                body.App,
+                body.MonthlyUsd,
+                softPercent,
+                body.HardLimit ?? false,
+                now,
+                now),
+            cancellationToken);
+
+        return Results.Created($"/admin/v1/budgets/{created.Id}", created);
+    }
+
+    private static async Task<IResult> UpdateBudgetAsync(
+        string id,
+        BudgetPatch body,
+        BudgetService budgets,
+        CancellationToken cancellationToken)
+    {
+        var existing = await budgets.FindAsync(id, cancellationToken);
+        if (existing is null)
+        {
+            return Results.NotFound(new { error = "budget_not_found" });
+        }
+
+        var monthlyUsd = body.MonthlyUsd ?? existing.MonthlyUsd;
+        var softPercent = body.SoftPercent ?? existing.SoftPercent;
+        var errors = ValidateBudget(monthlyUsd, softPercent);
+        if (errors.Count > 0)
+        {
+            return Results.BadRequest(new { error = "invalid_budget", errors });
+        }
+
+        var updated = await budgets.UpsertAsync(
+            existing with
+            {
+                TeamId = body.TeamId ?? existing.TeamId,
+                App = body.App ?? existing.App,
+                MonthlyUsd = monthlyUsd,
+                SoftPercent = softPercent,
+                HardLimit = body.HardLimit ?? existing.HardLimit,
+                UpdatedAt = DateTimeOffset.UtcNow
+            },
+            cancellationToken);
+
+        return Results.Ok(updated);
+    }
+
+    private static async Task<IResult> ListAlertsAsync(
+        HttpContext context,
+        BudgetService budgets,
+        CancellationToken cancellationToken)
+    {
+        var principal = GetPrincipal(context);
+        var tenant = EmptyToNull(context.Request.Query["tenant"]) ?? principal.TenantId;
+        var limit = ParseInt(context.Request.Query["limit"], 100) ?? 100;
+        var alerts = await budgets.ListAlertsAsync(tenant, limit, cancellationToken);
+        return Results.Ok(new { data = alerts });
+    }
+
+    private static object ToBudgetDto(BudgetState state) => new
+    {
+        id = state.Budget.Id,
+        tenantId = state.Budget.TenantId,
+        teamId = state.Budget.TeamId,
+        app = state.Budget.App,
+        monthlyUsd = state.Budget.MonthlyUsd,
+        softPercent = state.Budget.SoftPercent,
+        hardLimit = state.Budget.HardLimit,
+        period = state.Period,
+        spentUsd = state.SpentUsd,
+        remainingUsd = state.RemainingUsd,
+        usedPercent = Math.Round(state.UsedPercent, 2)
+    };
+
+    private static List<string> ValidateBudget(decimal monthlyUsd, int softPercent)
+    {
+        var errors = new List<string>();
+        if (monthlyUsd < 0m)
+        {
+            errors.Add("monthlyUsd must not be negative.");
+        }
+
+        if (softPercent is < 1 or > 100)
+        {
+            errors.Add("softPercent must be between 1 and 100.");
+        }
+
+        return errors;
+    }
+
     private static IResult GetRoutingAsync(RoutingConfigStore store) =>
         Results.Ok(new
         {
@@ -555,4 +682,19 @@ public static class AdminEndpoints
         decimal OutPer1MUsd,
         decimal? CachedInPer1MUsd,
         DateTimeOffset? EffectiveFrom);
+
+    public sealed record BudgetRequest(
+        string? TenantId,
+        string? TeamId,
+        string? App,
+        decimal MonthlyUsd,
+        int? SoftPercent,
+        bool? HardLimit);
+
+    public sealed record BudgetPatch(
+        string? TeamId,
+        string? App,
+        decimal? MonthlyUsd,
+        int? SoftPercent,
+        bool? HardLimit);
 }
