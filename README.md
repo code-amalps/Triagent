@@ -4,7 +4,7 @@ TokenGate is an OpenAI-compatible LLM gateway. Point an existing OpenAI SDK at i
 only the base URL and key, and get response caching, cost-aware model routing, token and cost
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
-> **Status:** active build. P0-P5 (foundations through budgets and alerts) are complete.
+> **Status:** active build. P0-P6 (foundations through the Angular dashboard) are complete.
 
 ## Why
 
@@ -44,11 +44,48 @@ curl http://localhost:8080/healthz
 | `web/tokengate-ui` | Angular dashboard |
 | `docs/plan` | The full build plan and specifications |
 
+## Dashboard
+
+The Angular admin console lives in `web/tokengate-ui`. Run the API, seed demo traffic, then
+start the dev server; the dev proxy forwards `/admin` and `/v1` to `http://localhost:8080`.
+
+```powershell
+dotnet run --project src/TokenGate.Api --urls http://localhost:8080
+./scripts/dashboard-seed.ps1          # in a second shell
+cd web/tokengate-ui
+npm install
+npm start                             # http://localhost:4200
+```
+
+Pages: Overview, Spend breakdown, Cache & routing, Requests explorer, Budgets & alerts, and
+Settings (keys, pricing, routing JSON). Use the **Admin key** button to point the console at a
+non-development key. The first-run default is the development admin key from `appsettings.json`;
+real login and roles arrive in P6b.
+
+`docker compose -f deploy/docker-compose.yml up --build` also runs the UI behind nginx on
+`http://localhost:8081`, proxying the API on the same origin.
+
+### Screenshots
+
+![Overview in light theme](docs/img/dashboard-overview-light.jpg)
+
+| Spend breakdown | Cache & routing |
+|---|---|
+| ![Spend breakdown](docs/img/dashboard-spend.jpg) | ![Cache and routing](docs/img/dashboard-cache-routing.jpg) |
+| **Requests explorer** | **Budgets & alerts** |
+| ![Requests explorer](docs/img/dashboard-requests.jpg) | ![Budgets and alerts](docs/img/dashboard-budgets.jpg) |
+
+![Settings](docs/img/dashboard-settings.jpg)
+
+Dark theme shares the same tokens and chart palette: see
+[`docs/img/dashboard-overview-dark.jpg`](docs/img/dashboard-overview-dark.jpg).
+
 ## Development
 
 ```powershell
 dotnet build TokenGate.sln
 dotnet test TokenGate.sln
+cd web/tokengate-ui; npm test
 ```
 
 Configuration lives in `src/TokenGate.Api/appsettings.json`; secrets belong in environment

@@ -1,0 +1,142 @@
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<div class="app-shell">
+  <aside class="sidebar" [class.open]="sidebarOpen()" aria-label="Primary navigation">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">TG</span>
+      <span class="brand-text">
+        <strong>TokenGate</strong>
+        <small>LLM gateway console</small>
+      </span>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm sidebar-close"
+        (click)="closeSidebar()"
+        aria-label="Close navigation"
+      >
+        <app-icon name="close" />
+      </button>
+    </div>
+
+    <nav class="nav">
+      @for (item of nav; track item.path) {
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          #link="routerLinkActive"
+          (click)="closeSidebar()"
+          [attr.aria-current]="link.isActive ? 'page' : null"
+        >
+          <app-icon [name]="item.icon" />
+          <span class="nav-text">
+            <span class="nav-label">{{ item.label }}</span>
+            <span class="nav-hint">{{ item.hint }}</span>
+          </span>
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="env-pill">
+        <span class="dot" aria-hidden="true"></span>
+        <span>Mock provider · local</span>
+      </div>
+      <span class="small tertiary">v0.1.0 · P6</span>
+    </div>
+  </aside>
+
+  @if (sidebarOpen()) {
+    <div class="sidebar-scrim" (click)="closeSidebar()" aria-hidden="true"></div>
+  }
+
+  <div class="main">
+    <header class="topbar">
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm menu-btn"
+        (click)="toggleSidebar()"
+        aria-label="Open navigation"
+      >
+        <app-icon name="menu" />
+      </button>
+
+      <div class="topbar-title">
+        <span class="overline">Admin console</span>
+      </div>
+
+      <div class="topbar-actions">
+        @if (session.isDevKey()) {
+          <button type="button" class="btn btn-ghost btn-sm dev-badge" (click)="openKeyDialog()">
+            <span class="dot warn" aria-hidden="true"></span>
+            Dev admin key
+          </button>
+        }
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          (click)="openKeyDialog()"
+          aria-label="Configure admin key"
+        >
+          <app-icon name="key" />
+          <span class="hide-narrow">Admin key</span>
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          (click)="theme.toggle()"
+          [attr.aria-label]="theme.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+        >
+          <app-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />
+        </button>
+      </div>
+    </header>
+
+    <main class="content" id="main-content" tabindex="-1">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+@if (keyOpen()) {
+  <div class="modal-backdrop" (click)="keyOpen.set(false)">
+    <div
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="key-dialog-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="card-header">
+        <div>
+          <h2 id="key-dialog-title">Admin key</h2>
+          <p class="small muted">Sent as a bearer token on every admin request.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="keyOpen.set(false)" aria-label="Close">
+          <app-icon name="close" />
+        </button>
+      </div>
+      <div class="card-body stack">
+        <div class="field">
+          <label for="admin-key">Key</label>
+          <input
+            id="admin-key"
+            class="input mono"
+            type="password"
+            autocomplete="off"
+            [ngModel]="keyDraft()"
+            (ngModelChange)="keyDraft.set($event)"
+          />
+          <span class="stat-helper">
+            The development key is prefilled. Saved locally in this browser only.
+          </span>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-sm" (click)="resetKey()">Use dev key</button>
+          <span class="spacer"></span>
+          <button type="button" class="btn btn-sm" (click)="keyOpen.set(false)">Cancel</button>
+          <button type="button" class="btn btn-primary btn-sm" (click)="saveKey()">Save &amp; reload</button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

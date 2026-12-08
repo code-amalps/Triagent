@@ -18,6 +18,7 @@ using TokenGate.Persistence.Admin;
 using TokenGate.Persistence.Auth;
 using TokenGate.Persistence.Entities;
 using TokenGate.Persistence.Seeding;
+using TokenGate.Providers;
 
 namespace TokenGate.Api.Endpoints;
 
@@ -50,6 +51,7 @@ public static class AdminEndpoints
         admin.MapGet("/cache/stats", GetCacheStatsAsync);
         admin.MapPost("/cache/purge", PurgeCacheAsync);
         admin.MapGet("/metering/stats", GetMeteringStats);
+        admin.MapGet("/runtime", GetRuntime);
         admin.MapPost("/seed", SeedAsync);
 
         return app;
@@ -587,6 +589,53 @@ public static class AdminEndpoints
 
     private static IResult GetMeteringStats(IRequestRecordWriter writer) =>
         Results.Ok(writer.GetStats());
+
+    private static IResult GetRuntime(
+        IOptions<CacheOptions> cache,
+        IOptions<BudgetOptions> budgets,
+        IOptions<RoutingOptions> routing,
+        IOptions<OpenAiCompatibleOptions> openAi,
+        IOptions<AzureOpenAiOptions> azure)
+    {
+        var cacheOptions = cache.Value;
+        var budgetOptions = budgets.Value;
+        var routingOptions = routing.Value;
+
+        return Results.Ok(new
+        {
+            cache = new
+            {
+                provider = cacheOptions.Provider,
+                enabled = cacheOptions.Enabled,
+                maxTemperature = cacheOptions.MaxTemperature,
+                ttlHours = cacheOptions.TtlHours,
+                semanticEnabled = cacheOptions.SemanticEnabled
+            },
+            budgets = new
+            {
+                enabled = budgetOptions.Enabled,
+                store = budgetOptions.Store,
+                defaultSoftPercent = budgetOptions.DefaultSoftPercent,
+                failClosed = budgetOptions.FailClosed
+            },
+            routing = new
+            {
+                deployments = routingOptions.Deployments.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
+                aliases = routingOptions.Aliases.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
+                policies = routingOptions.Policies.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
+                retryCount = routingOptions.Resilience.RetryCount,
+                circuitFailureThreshold = routingOptions.Resilience.CircuitFailureThreshold,
+                circuitBreakSeconds = routingOptions.Resilience.CircuitBreakSeconds
+            },
+            providers = new
+            {
+                mock = true,
+                openAiCompat = !string.IsNullOrWhiteSpace(openAi.Value.ApiKey),
+                azureOpenAi = !string.IsNullOrWhiteSpace(azure.Value.ApiKey)
+            },
+            payloadLogging = "Redacted prompt and response capture is delivered by the P7 logging pipeline."
+        });
+    }
 
     private static async Task<IResult> GetCacheStatsAsync(
         IChatCache cache,

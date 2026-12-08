@@ -45,6 +45,16 @@ services:
     volumes:
       - tokengate-api-data:/data
 
+  ui:
+    build:
+      context: ../web/tokengate-ui
+      dockerfile: Dockerfile
+    container_name: tokengate-ui
+    depends_on:
+      - api
+    ports:
+      - "8081:80"
+
 volumes:
   tokengate-redis-data:
   tokengate-sql-data:

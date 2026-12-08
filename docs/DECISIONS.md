@@ -182,3 +182,57 @@ a process-wide `SpendInitializationCache` serializes that one-time reconciliatio
 catalog is cached for 10 s and invalidated immediately on an admin upsert. When the spend store
 is unavailable the gate fails open unless `Budgets:FailClosed` is true, which only rejects hard
 limits. Budget and alert admin endpoints live under `/admin/v1/budgets` and `/admin/v1/alerts`.
+
+## D025 - The P6 dashboard is an admin console keyed by the admin key
+
+The Angular app is a local operations console, not a multi-user product surface. It sends the
+admin key as a bearer token and stores it in this browser's `localStorage`; the development key
+is prefilled so a fresh clone can render data without a login flow. Changing the key reloads the
+console so every page refetches. Real login, OIDC/Entra ID, viewer roles, tenant/team CRUD, key
+one-time reveal policy, audit logging and a first-run wizard are P6b, per
+`15-NAME-AND-FULL-RELEASE-ADDENDUM.md`. The bundle contains only the well-known development
+default (`tg_admin_dev_only_change_me`, the same value as `appsettings.json`) so a fresh clone
+renders data; any real key is typed in at runtime, kept in `localStorage` and never shipped in the
+bundle. Production deployments must change both the API and dashboard defaults.
+
+## D026 - The dashboard client is strongly typed and OpenAPI publication is deferred to P7b
+
+P6 ships a hand-written typed client (`core/api.models.ts` + `core/api.service.ts`) that mirrors
+the admin routes exactly. The build plan names OpenAPI-generated clients in P6, but the API
+currently returns anonymous result objects that do not produce a useful schema, and P7b
+explicitly owns publishing `/openapi.json` plus an interactive reference. Generating from that
+document then will give a better client than generating from today's untyped schema. This
+deviation is recorded so the P6 acceptance wording is not silently reinterpreted later.
+
+## D027 - nginx serves the dashboard and proxies the API same-origin
+
+`web/tokengate-ui/nginx.conf` serves the built SPA with a history fallback and proxies `/admin/`,
+`/v1/` and `/healthz` to `http://api:8080`. The compose `ui` service builds the Angular app in a
+Node stage and copies `dist/tokengate-ui/browser` into `nginx:alpine`, publishing port `8081`.
+In development the Angular dev server uses `proxy.conf.json` for the same routes, so the app
+always calls relative URLs and no CORS configuration is needed.
+
+## D028 - Demo traffic comes from a deterministic local script
+
+`scripts/dashboard-seed.ps1` calls the idempotent seed endpoint, creates a tenant-wide soft
+budget and an app-scoped hard budget when absent, then sends a fixed mix of Mock completions
+across apps, features, aliases and streaming. Tags drive the `auto-v1` policy rules so both
+cheap and premium deployments receive traffic. Repeated prompts use `temperature: 0`, so the
+exact cache produces real hits and savings rather than fabricated numbers. Running it twice adds
+traffic but does not duplicate budgets.
+
+## D029 - Request payloads are not shown until the P7 redaction pipeline exists
+
+The Requests explorer renders routing, cache, token, cost and status metadata. It deliberately
+does not render prompt or response bodies: no payloads are persisted until P7 adds `IRedactor`,
+per-key logging and retention. The drawer says so explicitly instead of implying a hidden field.
+
+## D030 - Accessibility and theme are part of the dashboard baseline
+
+The shell uses landmarks (`aside`, `header`, `main`), a skip link, labelled controls, `scope` on
+table headers and focus-visible outlines. Light and dark themes share the same neutral token set,
+and charts read their colors from CSS variables so theme changes repaint them. Page density is
+compact for the data-heavy admin surfaces, and all tables scroll inside their own container
+rather than forcing the page wide. Lighthouse on the Overview page reports Accessibility 100,
+Best Practices 100 and SEO 100 in both light and dark themes; the only initial a11y finding was
+the development-key badge contrast, fixed by using the secondary text token for its label.
