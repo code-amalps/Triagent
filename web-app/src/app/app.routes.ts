@@ -1,0 +1,19 @@
+import { Routes } from '@angular/router';
+import { authGuard, roleGuard } from './core/auth/auth.guard';
+import { AppShell } from './layout/app-shell';
+import { LoginPage } from './features/auth/login-page';
+
+export const routes: Routes = [
+  { path: 'login', component: LoginPage },
+  {
+    path: '', component: AppShell, canActivate: [authGuard], children: [
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: 'dashboard', loadComponent: () => import('./features/dashboard/dashboard-page').then(module => module.DashboardPage), data: { minRole: 'Viewer' }, canActivate: [roleGuard] },
+      { path: 'tickets', loadComponent: () => import('./features/resources/resource-list-page').then(module => module.ResourceListPage), data: { kind: 'tickets', minRole: 'Viewer' }, canActivate: [roleGuard] },
+      { path: 'knowledge-base', loadComponent: () => import('./features/resources/resource-list-page').then(module => module.ResourceListPage), data: { kind: 'knowledge', minRole: 'Operator' }, canActivate: [roleGuard] },
+      { path: 'agents', loadComponent: () => import('./features/resources/resource-list-page').then(module => module.ResourceListPage), data: { kind: 'agents', minRole: 'Operator' }, canActivate: [roleGuard] },
+      { path: 'users', loadComponent: () => import('./features/resources/resource-list-page').then(module => module.ResourceListPage), data: { kind: 'users', minRole: 'Admin' }, canActivate: [roleGuard] },
+    ]
+  },
+  { path: '**', redirectTo: 'dashboard' }
+];

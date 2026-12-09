@@ -63,9 +63,9 @@ services:
         condition: service_healthy
 
   web:
-    image: nginx:1.27-alpine
-    volumes:
-      - ./web:/usr/share/nginx/html:ro
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.web
     depends_on:
       api:
         condition: service_healthy

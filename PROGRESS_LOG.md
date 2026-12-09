@@ -158,3 +158,11 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: seed only when Development and `Seed:DemoData=true`; create the two documented synthetic tenants, four demo users each with hashed demo passwords, a default agent, 12 tool policies, and 20 KB articles; inserts are missing-only so a repeat run preserves existing data. The integration test asserts stable counts after two runs and article bounds/content safety. Compose enables Development and the seed flag for the local demo.
 - Blocked/Risks: Docker-backed Compose smoke and PostgreSQL repeat/count assertions remain unverified. Owner command: `./scripts/dev.ps1 verify` (logs to `evidence/_pending/<UTC-date-time>.log`).
 - Next: M1-S10 Angular shell.
+
+## 2026-12-09 11:45 (UTC) — Codex — M1-S10 Angular shell
+- Stories: M1-S10 (AUTHORED; Angular 22 standalone shell, login, auth/correlation/error interceptors, role guards, generated client, dashboard, tickets, knowledge base, agents, and users views implemented; hosted CI pending)
+- Commits: pending; no git remote is configured
+- Verification: `npm ci --ignore-scripts --no-audit --no-fund` → pass; `npm run api:gen` → pass; `npm test` → 7 passed; `npm run build` → pass with 497.09 kB initial bundle under the 500 kB warning budget; `npm audit --audit-level=high` → 0 vulnerabilities; `dotnet build Triagent.sln -c Release --no-restore -m:1` → pass, 0 warnings/errors; backend unit tests → 45 passed; `./scripts/check-openapi.ps1 -NoBuild` → pass; tracker check → pass; license check → pass. Angular package: 22.3.0; Node: 24.21.0. Hosted CI cannot run without a remote.
+- Decisions: JWT stays in memory only; role checks control both route access and navigation; unsupported dashboard metrics are displayed as unavailable; same-origin `/api` reverse proxy avoids cross-origin token handling. Login and list response schemas are explicit in ASP.NET metadata, and `docs/openapi/triagent.v1.json` plus the generated Angular client are refreshed from that source.
+- Blocked/Risks: hosted frontend CI is not yet available. Owner command is listed in `STATUS.md → Needs owner verification`; configure `origin`, push, and confirm the frontend job before promoting this story.
+- Next: M1-S11 isolation suite v1.

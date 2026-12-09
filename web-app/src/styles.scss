@@ -1,0 +1,71 @@
+@use '@angular/material' as mat;
+
+$dark-theme: mat.define-theme((
+  color: (theme-type: dark, primary: mat.$cyan-palette, tertiary: mat.$spring-green-palette),
+  density: (scale: -1)
+));
+$light-theme: mat.define-theme((
+  color: (theme-type: light, primary: mat.$cyan-palette, tertiary: mat.$spring-green-palette),
+  density: (scale: -1)
+));
+
+@include mat.core();
+
+:root {
+  color-scheme: dark;
+  @include mat.core-theme($dark-theme);
+  @include mat.button-theme($dark-theme);
+  @include mat.card-theme($dark-theme);
+  @include mat.form-field-theme($dark-theme);
+  @include mat.input-theme($dark-theme);
+  --app-bg: #0d1114;
+  --surface: #151b1f;
+  --surface-raised: #1b2328;
+  --border: #29343a;
+  --text-primary: #e8eef0;
+  --text-secondary: #a3b0b5;
+  --text-muted: #738188;
+  --accent: #62d2c4;
+  --accent-soft: #193b39;
+  --nav-active: #202b30;
+  --row-hover: #192126;
+  --good: #6dd4a2;
+  --good-soft: #17372c;
+  --warning: #f0c77c;
+  --danger: #ff9288;
+  --danger-soft: #402522;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:root.theme-light {
+  color-scheme: light;
+  @include mat.core-color($light-theme);
+  @include mat.button-color($light-theme);
+  @include mat.card-color($light-theme);
+  @include mat.form-field-color($light-theme);
+  @include mat.input-color($light-theme);
+  --app-bg: #f3f6f6;
+  --surface: #ffffff;
+  --surface-raised: #e9efef;
+  --border: #d5dfe0;
+  --text-primary: #162326;
+  --text-secondary: #536367;
+  --text-muted: #758589;
+  --accent: #087d76;
+  --accent-soft: #d7f0ed;
+  --nav-active: #e0eeec;
+  --row-hover: #f5f8f8;
+  --good: #087d51;
+  --good-soft: #daf3e7;
+  --warning: #90600b;
+  --danger: #ad362f;
+  --danger-soft: #fbe7e5;
+}
+
+* { box-sizing: border-box; }
+html, body { min-height: 100%; margin: 0; background: var(--app-bg); }
+body { color: var(--text-primary); font-size: 14px; }
+button, input { font: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+::selection { color: #071a1b; background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }

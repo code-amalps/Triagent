@@ -70,10 +70,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Report frontend scaffold status
-        run: |
-          if [ -f web/triagent-web/package.json ]; then
-            echo "Angular package manifest found; frontend CI steps will be enabled with M1-S10."
-          else
-            echo "Angular is not scaffolded yet; frontend checks are deferred to M1-S10."
-          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web-app/package-lock.json
+      - name: Install
+        working-directory: web-app
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Generate typed API client
+        working-directory: web-app
+        run: npm run api:gen
+      - name: Build
+        working-directory: web-app
+        run: npm run build
+      - name: Test
+        working-directory: web-app
+        run: npm test
+      - name: Audit dependencies
+        working-directory: web-app
+        run: npm audit --audit-level=high

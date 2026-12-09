@@ -69,6 +69,7 @@ public static class ResourceEndpoints
                 .PaginateAsync(page, ct);
             return Results.Ok(users);
         }).RequireAuthorization(AuthorizationPolicies.Admin)
+          .Produces<PageResult<UserResponse>>()
           .AddEndpointFilter<ValidationEndpointFilter<PageRequest>>();
 
         app.MapGet("/users/{id:guid}", async (Guid id, TriagentDbContext db, CancellationToken ct) =>
@@ -117,8 +118,9 @@ public static class ResourceEndpoints
         app.MapGet("/agents", async ([AsParameters] PageRequest page, TriagentDbContext db, CancellationToken ct) =>
         {
             var result = await db.Agents.AsNoTracking().OrderBy(agent => agent.Name).PaginateAsync(page, ct);
-            return Results.Ok(new PageResult<object>(result.Items.Select(ToAgent).ToArray(), result.Total, result.Page, result.PageSize));
+            return Results.Ok(new PageResult<AgentResponse>(result.Items.Select(ToAgent).ToArray(), result.Total, result.Page, result.PageSize));
         }).RequireAuthorization(AuthorizationPolicies.Operator)
+          .Produces<PageResult<AgentResponse>>()
           .AddEndpointFilter<ValidationEndpointFilter<PageRequest>>();
 
         app.MapGet("/agents/{id:guid}", async (Guid id, TriagentDbContext db, CancellationToken ct) =>
@@ -165,8 +167,9 @@ public static class ResourceEndpoints
         app.MapGet("/kb/articles", async ([AsParameters] PageRequest page, TriagentDbContext db, CancellationToken ct) =>
         {
             var result = await db.KbArticles.AsNoTracking().OrderBy(article => article.Title).PaginateAsync(page, ct);
-            return Results.Ok(new PageResult<object>(result.Items.Select(ToArticle).ToArray(), result.Total, result.Page, result.PageSize));
+            return Results.Ok(new PageResult<KnowledgeArticleResponse>(result.Items.Select(ToArticle).ToArray(), result.Total, result.Page, result.PageSize));
         }).RequireAuthorization(AuthorizationPolicies.Operator)
+          .Produces<PageResult<KnowledgeArticleResponse>>()
           .AddEndpointFilter<ValidationEndpointFilter<PageRequest>>();
 
         app.MapGet("/kb/articles/{id:guid}", async (Guid id, TriagentDbContext db, CancellationToken ct) =>
@@ -239,6 +242,7 @@ public static class ResourceEndpoints
             var result = await query.OrderByDescending(ticket => ticket.CreatedAt).ThenByDescending(ticket => ticket.Id).PaginateAsync(page, ct);
             return Results.Ok(new PageResult<TicketResponse>(result.Items.Select(ToTicket).ToArray(), result.Total, result.Page, result.PageSize));
         }).RequireAuthorization(AuthorizationPolicies.Viewer)
+          .Produces<PageResult<TicketResponse>>()
           .AddEndpointFilter<ValidationEndpointFilter<PageRequest>>();
 
         app.MapGet("/tickets/{id:guid}", async (Guid id, TriagentDbContext db, CancellationToken ct) =>
@@ -359,15 +363,20 @@ public static class ResourceEndpoints
     private static IResult Conflict(string detail) => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Conflict", detail: detail);
     private static object ToTenant(Tenant tenant) => new { tenant.Id, tenant.Name, tenant.Slug, settings = tenant.Settings.RootElement.Clone(), tenant.CreatedAt };
     private static UserResponse ToUser(User user) => new(user.Id, user.Email, user.DisplayName, user.Role, user.IsActive, user.CreatedAt);
-    private static object ToAgent(Agent agent) => new { agent.Id, agent.Name, agent.Description, agent.SystemPrompt, agent.Model, agent.Temperature, agent.AllowedTools, agent.IsDefault, agent.IsEnabled, agent.Version, agent.UpdatedAt };
-    private static object ToArticle(KbArticle article) => new { article.Id, article.Title, article.Body, article.Tags, article.UpdatedAt };
+    private static AgentResponse ToAgent(Agent agent) => new(agent.Id, agent.Name, agent.Description, agent.SystemPrompt,
+        agent.Model, agent.Temperature, agent.AllowedTools, agent.IsDefault, agent.IsEnabled, agent.Version, agent.UpdatedAt);
+    private static KnowledgeArticleResponse ToArticle(KbArticle article) => new(article.Id, article.Title, article.Body, article.Tags, article.UpdatedAt);
     private static TicketResponse ToTicket(Ticket ticket) => new(ticket.Id, ticket.ExternalId, ticket.Source, ticket.Subject, ticket.Body,
         ticket.CustomerEmail, ticket.Status, ticket.Category, ticket.Priority, ticket.CreatedAt, ticket.UpdatedAt);
 
-    private sealed record UserResponse(Guid Id, string Email, string DisplayName, string Role, bool IsActive, DateTimeOffset CreatedAt);
-    private sealed record TicketResponse(Guid Id, string? ExternalId, string Source, string Subject, string Body, string CustomerEmail,
-        string Status, string? Category, string? Priority, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
     private sealed record ExecutionSummary(Guid Id, string Status, string Outcome, DateTimeOffset CreatedAt);
     private sealed record TicketDetail(TicketResponse Ticket, ExecutionSummary? LatestExecution);
     private sealed record ToolPolicyResponse(Guid Id, string ToolName, bool Enabled, bool? RequiresApprovalOverride, int? MaxPerHour, DateTimeOffset UpdatedAt);
 }
+
+public sealed record UserResponse(Guid Id, string Email, string DisplayName, string Role, bool IsActive, DateTimeOffset CreatedAt);
+public sealed record AgentResponse(Guid Id, string Name, string? Description, string SystemPrompt, string Model,
+    decimal Temperature, string[] AllowedTools, bool IsDefault, bool IsEnabled, int Version, DateTimeOffset UpdatedAt);
+public sealed record KnowledgeArticleResponse(Guid Id, string Title, string Body, string[] Tags, DateTimeOffset UpdatedAt);
+public sealed record TicketResponse(Guid Id, string? ExternalId, string Source, string Subject, string Body, string CustomerEmail,
+    string Status, string? Category, string? Priority, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);

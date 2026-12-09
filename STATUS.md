@@ -2,7 +2,7 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-09 — M1-S09 demo seeder authored; Docker-backed verification pending.
+**Last updated:** 2026-12-09 — M1-S10 Angular shell authored; hosted CI verification pending.
 **Overall:** 4/64 stories done · 0/10 gates verified · **Current milestone:** M1
 **Remote:** not yet pushed (see `OPEN_QUESTIONS.md` OQ-004)
 
@@ -75,7 +75,7 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 - [ ] M1-S07 — CRUD APIs (AUTHORED: tenant/user/agent/KB/ticket/tool-policy routes and tests written; Docker integration pending)
 - [ ] M1-S08 — OpenAPI and client contract (AUTHORED: generated spec, Development Scalar UI, and CI drift check written; hosted CI pending)
 - [ ] M1-S09 — Demo seeding (AUTHORED: development-only idempotent seeder and Testcontainers repeat/count test written; Docker verification pending)
-- [ ] M1-S10 — Angular shell
+- [ ] M1-S10 — Angular shell (AUTHORED: Angular app, auth shell/guards/interceptors, generated API client, and requested pages implemented; local tests/build pass, hosted CI pending)
 - [ ] M1-S11 — Isolation suite v1
 
 ### M2 — Integration hub
@@ -156,6 +156,7 @@ Run from the repository root in PowerShell 7:
 - **M1-S07** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs the PostgreSQL-backed ticket create + same-tenant audit test and logs to `evidence/_pending/<UTC-date-time>.log`).
 - **M1-S08** — `./scripts/check-openapi.ps1`; after `origin` is configured, `git push -u origin master` and confirm the hosted CI OpenAPI drift step passes.
 - **M1-S09** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and the Testcontainers seeder-twice/count test, and logs to `evidence/_pending/<UTC-date-time>.log`).
+- **M1-S10** — from the repository root in PowerShell 7: `Push-Location web-app; npm ci --ignore-scripts --no-audit --no-fund; npm run api:gen; npm test; npm run build; npm audit --audit-level=high; Pop-Location`. Then configure `origin`, run `git push -u origin master`, and confirm the hosted frontend CI job passes.
 
 Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records that Docker CLI was unavailable in this environment.
 
@@ -168,11 +169,11 @@ Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records th
 
 ## Next actions
 
-1. M1-S10 Angular shell
-2. M1-S11 isolation suite v1
-3. Owner verification for Docker-dependent stories: `./scripts/dev.ps1 verify`
-4. Owner verification for M0-S04/M0-S06/M0-S07/M1-S08: `git push -u origin master`, then confirm CI and OpenAPI drift check
-5. Review owner results, promote only evidenced AUTHORED stories, then verify M0 and M1 milestones
+1. M1-S11 isolation suite v1
+2. Owner verification for Docker-dependent stories: `./scripts/dev.ps1 verify`
+3. Owner verification for M0-S04/M0-S06/M0-S07/M1-S08/M1-S10: configure `origin`, push `master`, then confirm CI and OpenAPI/frontend checks
+4. Review owner results, promote only evidenced AUTHORED stories, then verify M0 and M1 milestones
+5. Continue with M2-S01 MockSystems service
 
 ## Known issues
 
