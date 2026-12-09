@@ -110,6 +110,39 @@ switch ($Command) {
             Pop-Location
         }
     }
+    'up' {
+        if (-not (Test-Command 'docker')) {
+            Write-Host '[FAIL] Docker Desktop: docker CLI was not found on PATH.' -ForegroundColor Red
+            exit 1
+        }
+        Push-Location $repoRoot
+        try {
+            & docker compose --file deploy/docker-compose.yml up --build --detach --wait --wait-timeout 120
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & ./scripts/smoke.ps1
+            exit $LASTEXITCODE
+        }
+        finally {
+            Pop-Location
+        }
+    }
+    { $_ -in 'down', 'reset', 'logs' } {
+        if (-not (Test-Command 'docker')) {
+            Write-Host '[FAIL] Docker Desktop: docker CLI was not found on PATH.' -ForegroundColor Red
+            exit 1
+        }
+        Push-Location $repoRoot
+        try {
+            $composeArgs = @('--file', 'deploy/docker-compose.yml')
+            if ($Command -eq 'logs') { & docker compose @composeArgs logs --follow }
+            elseif ($Command -eq 'reset') { & docker compose @composeArgs down --volumes }
+            else { & docker compose @composeArgs down }
+            exit $LASTEXITCODE
+        }
+        finally {
+            Pop-Location
+        }
+    }
     default {
         Write-Host "The '$Command' command is not implemented yet. It will be added by a later backlog story." -ForegroundColor Yellow
         exit 1

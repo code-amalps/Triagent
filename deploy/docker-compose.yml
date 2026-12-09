@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: triagent
+      POSTGRES_USER: triagent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-triagent_dev_only}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U triagent -d triagent"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mock-systems:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.mock-systems
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+    ports:
+      - "${MOCK_SYSTEMS_PORT:-5090}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.api
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Triagent: Host=postgres;Port=5432;Database=triagent;Username=triagent;Password=${POSTGRES_PASSWORD:-triagent_dev_only}
+      Llm__Provider: HeuristicMock
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-5080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.worker
+    environment:
+      ConnectionStrings__Triagent: Host=postgres;Port=5432;Database=triagent;Username=triagent;Password=${POSTGRES_PASSWORD:-triagent_dev_only}
+      Llm__Provider: HeuristicMock
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  postgres-data:
