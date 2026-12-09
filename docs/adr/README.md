@@ -16,3 +16,5 @@
 | [0012](ADR-0012-licensing.md) | Licensing: MIT project license; permissive dependencies only |
 
 New decisions: copy the structure of an existing ADR, take the next number, add a row here. Never edit an accepted ADR's decision silently — add a new ADR that supersedes it and mark the old one `Superseded by ADR-xxxx`.
+
+Index check: every linked ADR file in this table exists. Last checked 2026-12-09.

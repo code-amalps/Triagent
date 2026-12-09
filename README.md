@@ -4,7 +4,7 @@
 
 ASP.NET Core · Angular · PostgreSQL · structured-output LLM agents · tool-level safety policy · human approvals · idempotent, resumable execution
 
-> **Project status:** planning complete, implementation not started. See [`STATUS.md`](STATUS.md) for the live checklist of what is done, verified and left to do. Nothing in this README is a claim of working functionality until `STATUS.md` says `VERIFIED`.
+> **Project status:** implementation is in progress. The Compose skeleton and CI workflow are authored; Docker startup and hosted CI are not yet verified. See [`STATUS.md`](STATUS.md) for the live checklist. Do not treat an `AUTHORED` item as verified functionality.
 
 ## What it does (target)
 
@@ -27,15 +27,18 @@ The LLM *proposes*; deterministic code *disposes* ([ADR-0003](docs/adr/ADR-0003-
 - Azure deployment files are `AUTHORED` until verified on a real subscription.
 - Known limitations are listed in [`docs/07-SECURITY-THREAT-MODEL.md`](docs/07-SECURITY-THREAT-MODEL.md) §6.
 
-## Quickstart (Windows 11 + Docker Desktop) — *unverified until M0-S03/M7-S07*
+## Quickstart (Windows 11 + Docker Desktop) — **UNVERIFIED**
 
 ```powershell
 git clone <this repo> ; cd triagent
 Copy-Item .env.example .env
 ./scripts/dev.ps1 doctor
 ./scripts/dev.ps1 up
+./scripts/dev.ps1 verify
 # Web http://localhost:8080  ·  API docs http://localhost:5080/scalar (Development)
 ```
+
+The current UI is a placeholder. Login, demo data, and API documentation are not implemented yet. Run `./scripts/dev.ps1 verify` after startup to record Docker-dependent checks under `evidence/_pending/`.
 
 Demo logins (demo mode only): `operator@acme-retail.test`, `approver@acme-retail.test`, `admin@acme-retail.test`, `viewer@acme-retail.test` — password `Demo!12345` (**demo only**).
 
@@ -69,7 +72,7 @@ Demo logins (demo mode only): `operator@acme-retail.test`, `approver@acme-retail
 
 | M0 Foundations | M1 Core platform | M2 Integration hub | M3 Agent execution | M4 Safety layer | M5 Reliability | M6 Evaluation & analytics | M7 Production readiness |
 |---|---|---|---|---|---|---|---|
-| TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| IN-PROGRESS | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
 
 ## License
 

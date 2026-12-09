@@ -71,6 +71,14 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Blocked/Risks: hosted CI remains unrun because no GitHub remote is configured; M0-S02/M0-S03 remain blocked on Docker Desktop.
 - Next: M0-S06 logging, correlation, telemetry skeleton.
 
+## 2026-12-09 09:01 (UTC) — Codex — M0-S06 and M0-S07
+- Stories: M0-S06 (authored), M0-S07 (authored)
+- Commits: pending; push pending until a remote is configured
+- Verification: Release solution build → pass, 0 warnings/errors; full unit suite → 7 passed, 0 failed (test host required local process-connect permission); package license check → pass; tracker check → pass; ADR links → 12 checked, 0 missing.
+- Decisions: JSON console logs, built-in `ActivitySource`/`Meter`, request correlation middleware, and a tested redaction policy provide the telemetry scaffold without an exporter; legacy xunit.abstractions metadata is mapped to its upstream Apache-2.0 license.
+- Blocked/Risks: Docker smoke/Testcontainers/E2E and hosted CI are still pending owner verification; no remote is configured.
+- Next: M1-S01 EF Core schema and migrations.
+
 ## 2026-12-09 08:46 (UTC) — Codex — M0-S05 resume and verify command
 - Stories: M0-S05 confirmed complete; M0-S02/M0-S03/M0-S04 authored pending owner verification
 - Commits: pending
