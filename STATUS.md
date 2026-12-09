@@ -15,6 +15,7 @@
 ```powershell
 ./scripts/dev.ps1 doctor
 ./scripts/dev.ps1 up
+./scripts/dev.ps1 verify
 dotnet restore Triagent.sln --ignore-failed-sources -m:1
 dotnet build Triagent.sln --no-restore -m:1
 ```
@@ -25,7 +26,7 @@ After M0-S03 this section must list the exact working demo commands, URLs, and l
 
 | Milestone | Title | Stories done | Status | Tag | Completed |
 |---|---|---|---|---|---|
-| M0 | Foundations | 1/7 | IN-PROGRESS | — | — |
+| M0 | Foundations | 2/7 | IN-PROGRESS | — | — |
 | M1 | Core platform | 0/11 | TODO | — | — |
 | M2 | Integration hub | 0/7 | TODO | — | — |
 | M3 | Agent execution | 0/8 | TODO | — | — |
@@ -57,9 +58,9 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 
 ### M0 — Foundations
 - [x] M0-S01 — Repo conventions and build baseline
-- [ ] M0-S02 — Dev script and doctor (BLOCKED: Docker Desktop unavailable in this environment)
-- [ ] M0-S03 — Compose skeleton (BLOCKED: Compose and smoke checks require Docker Desktop)
-- [ ] M0-S04 — CI pipeline (BLOCKED: hosted run requires a GitHub remote)
+- [ ] M0-S02 — Dev script and doctor (AUTHORED: Docker Desktop unavailable here)
+- [ ] M0-S03 — Compose skeleton (AUTHORED: Compose and smoke checks await owner verification)
+- [ ] M0-S04 — CI pipeline (AUTHORED: hosted run awaits owner push)
 - [x] M0-S05 — Tracker integrity check
 - [ ] M0-S06 — Logging, correlation, telemetry skeleton
 - [ ] M0-S07 — Project hygiene docs
@@ -137,7 +138,17 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 
 ## Authored but not verified
 
-_None yet._ (List items here that are written but could not be run/verified, with the reason.)
+The code is written; these stories are not marked done until required verification passes.
+
+## Needs owner verification
+
+Run from the repository root in PowerShell 7:
+
+- **M0-S02** — `./scripts/dev.ps1 doctor; ./scripts/dev.ps1 verify` (requires Docker Desktop running; check that the doctor passes and the verify log reports successful Compose, smoke, integration, and available E2E checks).
+- **M0-S03** — `./scripts/dev.ps1 verify` (requires Docker Desktop; output is saved to `evidence/_pending/<UTC-date-time>.log`).
+- **M0-S04** — `git push -u origin master`, then confirm the GitHub Actions `CI` workflow passes. Configure `origin` first if needed.
+
+Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records that Docker CLI was unavailable in this environment.
 
 ## Blocked / needs the owner
 
@@ -150,9 +161,9 @@ _None yet._ (List items here that are written but could not be run/verified, wit
 
 1. M0-S06 Logging, correlation, telemetry skeleton
 2. M0-S07 Project hygiene docs
-3. Verify M0-S02 doctor with Docker Desktop
-4. Verify M0-S03 compose startup and smoke checks with Docker Desktop
-5. Run hosted CI after configuring the GitHub remote
+3. Owner verification for M0-S02 and M0-S03: `./scripts/dev.ps1 verify`
+4. Owner verification for M0-S04: `git push -u origin master`, then confirm CI
+5. Continue to M1-S01 EF Core schema and migrations
 
 ## Known issues
 

@@ -2,12 +2,12 @@
 .SYNOPSIS
   Local development entry point for Triagent.
 .PARAMETER Command
-  doctor, test, or a command that is implemented by a later backlog story.
+  doctor, verify, test, or a command that is implemented by a later backlog story.
 #>
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('doctor', 'up', 'down', 'reset', 'logs', 'test')]
+    [ValidateSet('doctor', 'verify', 'up', 'down', 'reset', 'logs', 'test')]
     [string]$Command = 'doctor'
 )
 
@@ -109,6 +109,86 @@ switch ($Command) {
         finally {
             Pop-Location
         }
+    }
+    'verify' {
+        $pendingDirectory = Join-Path $repoRoot 'evidence/_pending'
+        New-Item -ItemType Directory -Path $pendingDirectory -Force | Out-Null
+        $timestamp = [DateTimeOffset]::UtcNow.ToString('yyyy-MM-dd-HHmmss')
+        $logPath = Join-Path $pendingDirectory "$timestamp.log"
+        $failed = $false
+        $composeStarted = $false
+
+        Start-Transcript -Path $logPath -Force | Out-Null
+        try {
+            Write-Host "Triagent Docker verification started at $([DateTimeOffset]::UtcNow.ToString('u'))"
+            Write-Host "Output file: $logPath"
+
+            if (-not (Test-Command 'docker')) {
+                Write-Host 'FAIL Docker CLI was not found; Docker-dependent checks cannot run.' -ForegroundColor Red
+                $failed = $true
+            }
+            else {
+                Push-Location $repoRoot
+                try {
+                    $composeStarted = $true
+                    & ./scripts/dev.ps1 up
+                    if ($LASTEXITCODE -ne 0) { $failed = $true }
+
+                    $integrationProject = Join-Path $repoRoot 'tests/Triagent.IntegrationTests/Triagent.IntegrationTests.csproj'
+                    if (Test-Path -LiteralPath $integrationProject) {
+                        Write-Host 'Running Testcontainers integration tests...'
+                        & dotnet test $integrationProject --no-restore -m:1
+                        if ($LASTEXITCODE -ne 0) { $failed = $true }
+                    }
+                    else {
+                        Write-Host 'SKIP Testcontainers integration tests: project not scaffolded yet.'
+                    }
+
+                    $e2ePackage = Join-Path $repoRoot 'tests/e2e/package.json'
+                    if (Test-Path -LiteralPath $e2ePackage) {
+                        Write-Host 'Running Playwright E2E tests...'
+                        Push-Location (Split-Path $e2ePackage -Parent)
+                        try {
+                            & npm ci
+                            if ($LASTEXITCODE -eq 0) {
+                                & npx playwright test
+                                if ($LASTEXITCODE -ne 0) { $failed = $true }
+                            }
+                            else { $failed = $true }
+                        }
+                        finally { Pop-Location }
+                    }
+                    else {
+                        Write-Host 'SKIP E2E checks: tests/e2e/package.json does not exist yet.'
+                    }
+                }
+                finally { Pop-Location }
+            }
+        }
+        catch {
+            Write-Host "FAIL Verification command raised: $($_.Exception.Message)" -ForegroundColor Red
+            $failed = $true
+        }
+        finally {
+            if ($composeStarted -and (Test-Command 'docker')) {
+                Push-Location $repoRoot
+                try {
+                    Write-Host 'Stopping Compose services...'
+                    & docker compose --file deploy/docker-compose.yml down
+                    if ($LASTEXITCODE -ne 0) { $failed = $true }
+                }
+                finally { Pop-Location }
+            }
+            Write-Host $(if ($failed) { 'Verification finished with failures.' } else { 'Verification finished successfully.' })
+            Stop-Transcript | Out-Null
+            $transcript = Get-Content -LiteralPath $logPath -Raw
+            $transcript = [regex]::Replace($transcript, '(?m)[ \t]+(?=\r?$)', '')
+            [System.IO.File]::WriteAllText($logPath, $transcript.TrimEnd() + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+        }
+
+        Write-Host "Verification log: $logPath"
+        if ($failed) { exit 1 }
+        exit 0
     }
     'up' {
         if (-not (Test-Command 'docker')) {

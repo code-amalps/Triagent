@@ -70,3 +70,11 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: checker requires a markdown evidence link under the matching `evidence/G<n>/` directory for VERIFIED gates.
 - Blocked/Risks: hosted CI remains unrun because no GitHub remote is configured; M0-S02/M0-S03 remain blocked on Docker Desktop.
 - Next: M0-S06 logging, correlation, telemetry skeleton.
+
+## 2026-12-09 08:46 (UTC) — Codex — M0-S05 resume and verify command
+- Stories: M0-S05 confirmed complete; M0-S02/M0-S03/M0-S04 authored pending owner verification
+- Commits: pending
+- Verification: `scripts/check-tracker.ps1` → pass; `scripts/dev.ps1 verify` → exit 1 because Docker CLI is absent; transcript saved to `evidence/_pending/2026-12-09-084641.log`.
+- Decisions: `dev.ps1 verify` logs a single Docker-dependent verification run, attempts Testcontainers and E2E when their projects exist, and cleans up Compose services.
+- Blocked/Risks: owner must run the documented verification command with Docker Desktop, and push to GitHub to obtain hosted CI results.
+- Next: M0-S06 logging, correlation, telemetry skeleton.
