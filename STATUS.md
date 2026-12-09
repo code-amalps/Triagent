@@ -2,8 +2,8 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-09 — M0-S04 CI workflow authored; hosted run pending.
-**Overall:** 1/64 stories done · 0/10 gates verified · **Current milestone:** M0
+**Last updated:** 2026-12-09 — M0-S05 tracker checks implemented and wired into CI.
+**Overall:** 2/64 stories done · 0/10 gates verified · **Current milestone:** M0
 **Remote:** not yet pushed (see `OPEN_QUESTIONS.md` OQ-004)
 
 **Status vocabulary:** `TODO` · `IN-PROGRESS` · `DONE` (implemented + tests pass locally) · `VERIFIED` (evidence committed in `evidence/`) · `AUTHORED` (written but cannot be verified in the build environment) · `BLOCKED` (needs a human action; say which)
@@ -59,8 +59,8 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 - [x] M0-S01 — Repo conventions and build baseline
 - [ ] M0-S02 — Dev script and doctor (BLOCKED: Docker Desktop unavailable in this environment)
 - [ ] M0-S03 — Compose skeleton (BLOCKED: Compose and smoke checks require Docker Desktop)
-- [ ] M0-S04 — CI pipeline (IN-PROGRESS: workflow not run on GitHub; no remote configured)
-- [ ] M0-S05 — Tracker integrity check
+- [ ] M0-S04 — CI pipeline (BLOCKED: hosted run requires a GitHub remote)
+- [x] M0-S05 — Tracker integrity check
 - [ ] M0-S06 — Logging, correlation, telemetry skeleton
 - [ ] M0-S07 — Project hygiene docs
 
@@ -148,11 +148,11 @@ _None yet._ (List items here that are written but could not be run/verified, wit
 
 ## Next actions
 
-1. M0-S05 Tracker integrity check
-2. M0-S06 Logging, correlation, telemetry skeleton
-3. M0-S07 Project hygiene docs
-4. Verify M0-S02 doctor with Docker Desktop
-5. Verify M0-S03 compose startup and smoke checks with Docker Desktop
+1. M0-S06 Logging, correlation, telemetry skeleton
+2. M0-S07 Project hygiene docs
+3. Verify M0-S02 doctor with Docker Desktop
+4. Verify M0-S03 compose startup and smoke checks with Docker Desktop
+5. Run hosted CI after configuring the GitHub remote
 
 ## Known issues
 

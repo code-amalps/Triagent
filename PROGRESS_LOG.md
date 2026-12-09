@@ -62,3 +62,11 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: dependency vulnerability audit runs per project with `dotnet package list --project ... --no-restore`; frontend checks report deferred until M1-S10 creates the Angular app.
 - Blocked/Risks: no GitHub remote is configured, so hosted CI and pushes are pending; Docker unavailable for the local Compose build.
 - Next: M0-S05 tracker integrity check.
+
+## 2026-12-09 08:44 (UTC) — Codex — M0-S05 tracker integrity check
+- Stories: M0-S05 (done)
+- Commits: pending
+- Verification: `scripts/check-tracker.ps1` → pass, 64 story IDs match; temporary fixture checks → rejected a missing backlog story, checked story without a log entry, and VERIFIED gate without evidence link; CI YAML parse → pass.
+- Decisions: checker requires a markdown evidence link under the matching `evidence/G<n>/` directory for VERIFIED gates.
+- Blocked/Risks: hosted CI remains unrun because no GitHub remote is configured; M0-S02/M0-S03 remain blocked on Docker Desktop.
+- Next: M0-S06 logging, correlation, telemetry skeleton.
