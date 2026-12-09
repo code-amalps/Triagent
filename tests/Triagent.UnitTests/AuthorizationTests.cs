@@ -1,0 +1,76 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Shouldly;
+using Triagent.Api.Authorization;
+using Triagent.Api.Endpoints;
+using Triagent.Api.Authentication;
+using Triagent.Infrastructure.Authentication.Allowlisted;
+using Xunit;
+
+namespace Triagent.UnitTests;
+
+public sealed class AuthorizationTests
+{
+    [Theory]
+    [InlineData("Viewer", "Viewer", true)]
+    [InlineData("Viewer", "Operator", true)]
+    [InlineData("Viewer", "Approver", true)]
+    [InlineData("Viewer", "Admin", true)]
+    [InlineData("Operator", "Operator", true)]
+    [InlineData("Operator", "Approver", true)]
+    [InlineData("Operator", "Admin", true)]
+    [InlineData("Approver", "Approver", true)]
+    [InlineData("Approver", "Operator", false)]
+    [InlineData("Approver", "Admin", true)]
+    [InlineData("Admin", "Admin", true)]
+    [InlineData("Admin", "Operator", false)]
+    public async Task Role_policies_enforce_the_expected_matrix(string policy, string role, bool expected)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddTriagentAuthorization();
+        using var provider = services.BuildServiceProvider();
+        var authorization = provider.GetRequiredService<IAuthorizationService>();
+        var principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, role)], "test"));
+
+        (await authorization.AuthorizeAsync(principal, policy)).Succeeded.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task Every_mapped_route_declares_authorization_or_is_on_the_anonymous_allowlist()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
+        builder.Services.AddTriagentAuthorization();
+        builder.Services.AddSingleton(JwtAuthSettings.FromConfiguration(builder.Configuration, builder.Environment));
+        builder.Services.AddScoped<AuthenticationUserStore>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
+        builder.Services.AddScoped<DevJwtTokenIssuer>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
+        await using var app = builder.Build();
+        app.MapTriagentEndpoints();
+
+        var endpoints = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>().ToArray();
+        endpoints.ShouldNotBeEmpty();
+        var anonymousAllowlist = new HashSet<string>(StringComparer.Ordinal) { "/auth/login", "/health/live", "/health/ready", "/webhooks/tickets" };
+
+        foreach (var endpoint in endpoints)
+        {
+            var route = endpoint.RoutePattern.RawText;
+            var isAnonymous = endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null;
+            if (isAnonymous)
+            {
+                anonymousAllowlist.ShouldContain(route);
+                continue;
+            }
+
+            endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()
+                .ShouldContain(metadata => !string.IsNullOrWhiteSpace(metadata.Policy));
+        }
+
+        endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/auth/me");
+        endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/auth/login");
+    }
+}

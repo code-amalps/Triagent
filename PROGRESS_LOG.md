@@ -103,6 +103,14 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Blocked/Risks: PostgreSQL credential resolution and wrong-tenant integration test are authored but not executed; owner must run `./scripts/dev.ps1 verify` with Docker Desktop.
 - Next: M1-S04 authorization.
 
+## 2026-12-09 10:00 (UTC) — Codex — M1-S04 authorization
+- Stories: M1-S04 (done)
+- Commits: pending; push pending until a remote is configured
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 34 passed, including 12 role-matrix cases and endpoint metadata reflection; license check → pass; tracker check → pass.
+- Decisions: the API contract's role hierarchy is Viewer < Operator < Approver < Admin; Operator routes accept Operator/Approver/Admin, Approver routes accept Approver/Admin, and Admin routes accept Admin only. A fallback authorization policy protects any route missing endpoint metadata; health and local login are explicit anonymous allowlist entries.
+- Blocked/Risks: none for this story.
+- Next: M1-S05 cross-cutting API behavior.
+
 ## 2026-12-09 08:46 (UTC) — Codex — M0-S05 resume and verify command
 - Stories: M0-S05 confirmed complete; M0-S02/M0-S03/M0-S04 authored pending owner verification
 - Commits: pending

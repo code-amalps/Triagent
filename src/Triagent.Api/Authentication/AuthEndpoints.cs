@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Triagent.Infrastructure.Authentication.Allowlisted;
+using Triagent.Api.Authorization;
 
 namespace Triagent.Api.Authentication;
 
@@ -16,7 +17,7 @@ public static class AuthEndpoints
             email = user.FindFirstValue(ClaimTypes.Email) ?? user.FindFirstValue("email"),
             displayName = user.FindFirstValue(ClaimTypes.Name) ?? user.FindFirstValue("name"),
             role = user.FindFirstValue(ClaimTypes.Role) ?? user.FindFirstValue("role") ?? user.FindFirstValue("roles")
-        })).RequireAuthorization();
+        })).RequireAuthorization(AuthorizationPolicies.Viewer);
 
         var settings = app.Services.GetRequiredService<JwtAuthSettings>();
         if (!app.Environment.IsDevelopment() || !settings.UsesDevelopmentIssuer) return;

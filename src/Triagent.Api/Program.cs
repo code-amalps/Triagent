@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Cryptography;
 using Triagent.Api.Tenancy;
 using Triagent.Api.Authentication;
+using Triagent.Api.Authorization;
+using Triagent.Api.Endpoints;
 using Triagent.Application.Tenancy;
 using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Authentication.Allowlisted;
@@ -23,7 +25,7 @@ var jwtSettings = JwtAuthSettings.FromConfiguration(builder.Configuration, build
 builder.Services.AddSingleton(jwtSettings);
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options => jwtSettings.Configure(options));
-builder.Services.AddAuthorization();
+builder.Services.AddTriagentAuthorization();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -66,8 +68,8 @@ app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapGet("/health/live", () => Results.Ok(new { status = "live" })).AllowAnonymous();
-app.MapGet("/health/ready", () => Results.Ok(new { status = "ready" })).AllowAnonymous();
-app.MapAuthEndpoints();
+app.MapTriagentEndpoints();
 
 app.Run();
+
+public partial class Program { }
