@@ -2,8 +2,8 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-09 — M0-S07 project docs added; M0 authored verification remains.
-**Overall:** 2/64 stories done · 0/10 gates verified · **Current milestone:** M0
+**Last updated:** 2026-12-09 — M1-S01 schema/migration authored; Docker-backed migration verification pending.
+**Overall:** 2/64 stories done · 0/10 gates verified · **Current milestone:** M1
 **Remote:** not yet pushed (see `OPEN_QUESTIONS.md` OQ-004)
 
 **Status vocabulary:** `TODO` · `IN-PROGRESS` · `DONE` (implemented + tests pass locally) · `VERIFIED` (evidence committed in `evidence/`) · `AUTHORED` (written but cannot be verified in the build environment) · `BLOCKED` (needs a human action; say which)
@@ -27,7 +27,7 @@ After M0-S03 this section must list the exact working demo commands, URLs, and l
 | Milestone | Title | Stories done | Status | Tag | Completed |
 |---|---|---|---|---|---|
 | M0 | Foundations | 2/7 | IN-PROGRESS | — | — |
-| M1 | Core platform | 0/11 | TODO | — | — |
+| M1 | Core platform | 0/11 | IN-PROGRESS | — | — |
 | M2 | Integration hub | 0/7 | TODO | — | — |
 | M3 | Agent execution | 0/8 | TODO | — | — |
 | M4 | Safety layer | 0/10 | TODO | — | — |
@@ -66,7 +66,7 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 - [ ] M0-S07 — Project hygiene docs (AUTHORED: docs updated; hosted CI pending)
 
 ### M1 — Core platform
-- [ ] M1-S01 — EF Core schema and migrations
+- [ ] M1-S01 — EF Core schema and migrations (AUTHORED: migration/test code written; Docker verification pending)
 - [ ] M1-S02 — Tenancy
 - [ ] M1-S03 — Authentication
 - [ ] M1-S04 — Authorization
@@ -149,6 +149,7 @@ Run from the repository root in PowerShell 7:
 - **M0-S04** — `git push -u origin master`, then confirm the GitHub Actions `CI` workflow passes. Configure `origin` first if needed.
 - **M0-S06** — `./scripts/dev.ps1 test`, then push with `git push -u origin master` and confirm hosted CI passes. Test-host execution in this sandbox needed local process-connect permission; the owner command should run directly in PowerShell 7.
 - **M0-S07** — `./scripts/check-tracker.ps1`, then confirm hosted CI passes after push.
+- **M1-S01** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and the Testcontainers migration/append-only audit tests, and logs to `evidence/_pending/<UTC-date-time>.log`).
 
 Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records that Docker CLI was unavailable in this environment.
 
@@ -161,11 +162,10 @@ Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records th
 
 ## Next actions
 
-1. M1-S01 EF Core schema and migrations
-2. Owner verification for M0-S02/M0-S03: `./scripts/dev.ps1 verify`
+1. M1-S02 tenancy
+2. Owner verification for M0-S02/M0-S03/M1-S01: `./scripts/dev.ps1 verify`
 3. Owner verification for M0-S04/M0-S06/M0-S07: `git push -u origin master`, then confirm CI
 4. M0 milestone verification and tag after owner results
-5. M1-S02 tenancy
 
 ## Known issues
 

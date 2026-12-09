@@ -50,6 +50,11 @@ foreach ($package in $packages.Values | Sort-Object Id, Version) {
             # This legacy package publishes a source-license URL instead of an SPDX identifier.
             $license = 'Apache-2.0'
         }
+        if ($license -eq 'PostgreSQL') {
+            # PostgreSQL and Npgsql describe this as the BSD-style PostgreSQL License.
+            # https://www.postgresql.org/about/licence/
+            $license = 'BSD-3-Clause'
+        }
     }
 
     Write-Host "$($package.Id) $($package.Version) — $license"

@@ -21,6 +21,7 @@ services:
       dockerfile: deploy/docker/Dockerfile.mock-systems
     environment:
       ASPNETCORE_URLS: http://+:8080
+      ASPNETCORE_ENVIRONMENT: Development
     ports:
       - "${MOCK_SYSTEMS_PORT:-5090}:8080"
     healthcheck:
