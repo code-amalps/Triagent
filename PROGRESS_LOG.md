@@ -95,6 +95,14 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Blocked/Risks: live PostgreSQL tenant-isolation integration test is authored but not executed; owner must run `./scripts/dev.ps1 verify` with Docker Desktop.
 - Next: M1-S03 authentication.
 
+## 2026-12-09 09:56 (UTC) — Codex — M1-S03 authentication
+- Stories: M1-S03 (AUTHORED; implementation and tests written, Docker credential-store verification pending)
+- Commits: pending; push pending until a remote is configured
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 21 passed; license check → pass; tracker check → pass; `./scripts/dev.ps1 verify` → blocked before Docker-dependent checks because Docker CLI is unavailable; attempts logged at `evidence/_pending/2026-12-09-095434.log` and `evidence/_pending/2026-12-09-095556.log`.
+- Decisions: local login is Development-only, uses ASP.NET Core PasswordHasher and one generic 401 response; tokens expire after 15 minutes, validate issuer/audience/lifetime/signature and required claims, and use token `tid` for tenant scope; login is limited to five requests/minute/IP; OIDC authority accepts HTTPS metadata and disables the local issuer.
+- Blocked/Risks: PostgreSQL credential resolution and wrong-tenant integration test are authored but not executed; owner must run `./scripts/dev.ps1 verify` with Docker Desktop.
+- Next: M1-S04 authorization.
+
 ## 2026-12-09 08:46 (UTC) — Codex — M0-S05 resume and verify command
 - Stories: M0-S05 confirmed complete; M0-S02/M0-S03/M0-S04 authored pending owner verification
 - Commits: pending
