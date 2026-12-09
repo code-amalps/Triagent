@@ -1,0 +1,76 @@
+# Triagent
+
+**An AI support-operations platform that triages tickets, proposes actions, and keeps humans in control of anything sensitive — with a full audit trail.**
+
+ASP.NET Core · Angular · PostgreSQL · structured-output LLM agents · tool-level safety policy · human approvals · idempotent, resumable execution
+
+> **Project status:** planning complete, implementation not started. See [`STATUS.md`](STATUS.md) for the live checklist of what is done, verified and left to do. Nothing in this README is a claim of working functionality until `STATUS.md` says `VERIFIED`.
+
+## What it does (target)
+
+A support team receives hundreds of tickets a day. For each one, Triagent:
+
+1. **Classifies** the ticket and retrieves relevant knowledge-base articles.
+2. **Looks up** the customer, orders and subscription in connected systems.
+3. **Proposes** a bounded action plan (e.g., a refund) and drafts a reply.
+4. **Checks policy** for every proposed action (ownership, caps, windows, velocity).
+5. **Waits for human approval** for money-moving actions and, by default, customer-facing replies.
+6. **Executes** approved actions exactly once (idempotent, crash-resumable).
+7. **Audits** every step with a correlation ID.
+
+The LLM *proposes*; deterministic code *disposes* ([ADR-0003](docs/adr/ADR-0003-bounded-plan-agent.md)).
+
+## Honest scope notes
+
+- The customer ("Acme Retail"), tickets, orders and metrics are **synthetic/simulated**.
+- The built-in default model provider is a deterministic **mock** so the app runs with no keys. Mock results demonstrate pipeline and guardrail behaviour, **not model quality**. Real-model evaluation is run separately and reported with model, date and cost.
+- Azure deployment files are `AUTHORED` until verified on a real subscription.
+- Known limitations are listed in [`docs/07-SECURITY-THREAT-MODEL.md`](docs/07-SECURITY-THREAT-MODEL.md) §6.
+
+## Quickstart (Windows 11 + Docker Desktop) — *unverified until M0-S03/M7-S07*
+
+```powershell
+git clone <this repo> ; cd triagent
+Copy-Item .env.example .env
+./scripts/dev.ps1 doctor
+./scripts/dev.ps1 up
+# Web http://localhost:8080  ·  API docs http://localhost:5080/scalar (Development)
+```
+
+Demo logins (demo mode only): `operator@acme-retail.test`, `approver@acme-retail.test`, `admin@acme-retail.test`, `viewer@acme-retail.test` — password `Demo!12345` (**demo only**).
+
+## Documentation
+
+| Doc | Purpose |
+|---|---|
+| [`STATUS.md`](STATUS.md) | What is done / verified / next — single source of truth |
+| [`PROGRESS_LOG.md`](PROGRESS_LOG.md) | Append-only session log |
+| [`docs/00-MASTER_BUILD_PROMPT.md`](docs/00-MASTER_BUILD_PROMPT.md) | Instructions for the coding agent building this repo |
+| [`docs/01-AGENTIC-BRD.md`](docs/01-AGENTIC-BRD.md) | Requirements (IDs, priorities, traceability) |
+| [`docs/02-DISCOVERY-NOTES.md`](docs/02-DISCOVERY-NOTES.md) | Simulated customer discovery |
+| [`docs/03-ARCHITECTURE.md`](docs/03-ARCHITECTURE.md) | Architecture, flows, stack |
+| [`docs/04-DATA-MODEL.md`](docs/04-DATA-MODEL.md) | Tables and invariants |
+| [`docs/05-API-CONTRACT.md`](docs/05-API-CONTRACT.md) | REST/SignalR surface |
+| [`docs/06-AGENT-DESIGN.md`](docs/06-AGENT-DESIGN.md) | Pipeline, tools, policy rules, approvals |
+| [`docs/07-SECURITY-THREAT-MODEL.md`](docs/07-SECURITY-THREAT-MODEL.md) | Threats, controls, tests |
+| [`docs/08-UI-SPEC.md`](docs/08-UI-SPEC.md) | Angular screens and rules |
+| [`docs/09-TEST-AND-EVAL-PLAN.md`](docs/09-TEST-AND-EVAL-PLAN.md) | Test layers, release gates G1–G10, eval method |
+| [`docs/10-DEMO-DATA-SPEC.md`](docs/10-DEMO-DATA-SPEC.md) | Seed and eval data |
+| [`docs/11-DEPLOYMENT-AND-RUNBOOK.md`](docs/11-DEPLOYMENT-AND-RUNBOOK.md) | Local, Azure, CI, observability, runbook |
+| [`docs/12-LLM-GATEWAY-INTEGRATION.md`](docs/12-LLM-GATEWAY-INTEGRATION.md) | Using an external OpenAI-compatible gateway |
+| [`docs/13-BACKLOG.md`](docs/13-BACKLOG.md) | Milestones M0–M7 and stories |
+| [`docs/14-PILOT-AND-CASE-STUDY.md`](docs/14-PILOT-AND-CASE-STUDY.md) | Pilot plan, case-study outline, CV rules |
+| [`docs/15-EVIDENCE-CHECKLIST.md`](docs/15-EVIDENCE-CHECKLIST.md) | Engagement evidence map |
+| [`docs/MILESTONE_PROMPTS.md`](docs/MILESTONE_PROMPTS.md) | Resume, per-milestone and recovery prompts |
+| [`docs/adr/`](docs/adr/README.md) | Architecture decision records |
+| [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md) · [`RISKS.md`](RISKS.md) | Open items and risks |
+
+## Milestones
+
+| M0 Foundations | M1 Core platform | M2 Integration hub | M3 Agent execution | M4 Safety layer | M5 Reliability | M6 Evaluation & analytics | M7 Production readiness |
+|---|---|---|---|---|---|---|---|
+| TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+
+## License
+
+MIT (see ADR-0012; `LICENSE` is added in M0-S01).

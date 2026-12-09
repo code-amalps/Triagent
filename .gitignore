@@ -1,0 +1,39 @@
+# secrets and local config
+.env
+.env.*
+!.env.example
+*.pfx
+*.key
+appsettings.*.local.json
+secrets.json
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+coverage/
+*.trx
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+web/**/coverage/
+playwright-report/
+test-results/
+
+# editors / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+Thumbs.db
+.DS_Store
+
+# local data
+*.db
+*.sqlite
+pgdata/
+.tmp/

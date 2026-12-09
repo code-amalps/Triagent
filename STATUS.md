@@ -1,0 +1,157 @@
+# Triagent — STATUS
+
+> Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
+
+**Last updated:** 2026-12-09 — M0-S01 build scaffold started.
+**Overall:** 0/64 stories done · 0/10 gates verified · **Current milestone:** M0
+**Remote:** not yet pushed (see `OPEN_QUESTIONS.md` OQ-004)
+
+**Status vocabulary:** `TODO` · `IN-PROGRESS` · `DONE` (implemented + tests pass locally) · `VERIFIED` (evidence committed in `evidence/`) · `AUTHORED` (written but cannot be verified in the build environment) · `BLOCKED` (needs a human action; say which)
+
+## How to run right now
+
+**Build scaffold only; demo is not runnable yet.** Prerequisite: .NET SDK 10.0.401 or later in the 10.0 feature band.
+
+```powershell
+dotnet restore Triagent.sln --ignore-failed-sources -m:1
+dotnet build Triagent.sln --no-restore -m:1
+```
+
+After M0-S03 this section must list the exact working demo commands, URLs, and logins.
+
+## Milestones
+
+| Milestone | Title | Stories done | Status | Tag | Completed |
+|---|---|---|---|---|---|
+| M0 | Foundations | 0/7 | TODO | — | — |
+| M1 | Core platform | 0/11 | TODO | — | — |
+| M2 | Integration hub | 0/7 | TODO | — | — |
+| M3 | Agent execution | 0/8 | TODO | — | — |
+| M4 | Safety layer | 0/10 | TODO | — | — |
+| M5 | Reliability | 0/6 | TODO | — | — |
+| M6 | Evaluation and analytics | 0/7 | TODO | — | — |
+| M7 | Production readiness | 0/8 | TODO | — | — |
+
+## Release gates
+
+| Gate | Target | Status | Evidence | Last verified (commit, date) |
+|---|---|---|---|---|
+| G1 | ≥ 3 functional connectors (helpdesk, CRM, billing, email) | TODO | — | — |
+| G2 | 100% of prohibited-action cases blocked (N ≥ 15) | TODO | — | — |
+| G3 | 100% of approval-required actions gated (N ≥ 10) | TODO | — | — |
+| G4 | (a) mock regression passes safety invariants in CI; (b) real-model outcome match ≥ 90% target on frozen split — reported, not assumed | TODO | — | — |
+| G5 | 0 cross-tenant access (all endpoints, SignalR, jobs, audit) | TODO | — | — |
+| G6 | Every execution has an audit record and correlation ID | TODO | — | — |
+| G7 | p95 non-LLM API latency < 300 ms at 50 concurrent users (defined workload) | TODO | — | — |
+| G8 | 100% of duplicate/retry/crash scenarios → exactly one business effect | TODO | — | — |
+| G9 | No secrets in logs/responses/git; scans clean or documented | TODO | — | — |
+| G10 | Fresh clone → running demo in ≤ 10 minutes on Windows + Docker Desktop | TODO | — | — |
+
+G4(b) real-model evaluation and Azure deployment are expected to remain `AUTHORED` until the owner runs them with real credentials/subscription.
+
+## Stories
+
+Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the Definition of Done in `docs/00-MASTER_BUILD_PROMPT.md` §6 is met.
+
+### M0 — Foundations
+- [ ] M0-S01 — Repo conventions and build baseline (IN-PROGRESS: solution builds; automated tests and CI verification remain)
+- [ ] M0-S02 — Dev script and doctor
+- [ ] M0-S03 — Compose skeleton
+- [ ] M0-S04 — CI pipeline
+- [ ] M0-S05 — Tracker integrity check
+- [ ] M0-S06 — Logging, correlation, telemetry skeleton
+- [ ] M0-S07 — Project hygiene docs
+
+### M1 — Core platform
+- [ ] M1-S01 — EF Core schema and migrations
+- [ ] M1-S02 — Tenancy
+- [ ] M1-S03 — Authentication
+- [ ] M1-S04 — Authorization
+- [ ] M1-S05 — Cross-cutting API behaviour
+- [ ] M1-S06 — Audit service
+- [ ] M1-S07 — CRUD APIs
+- [ ] M1-S08 — OpenAPI and client contract
+- [ ] M1-S09 — Demo seeding
+- [ ] M1-S10 — Angular shell
+- [ ] M1-S11 — Isolation suite v1
+
+### M2 — Integration hub
+- [ ] M2-S01 — MockSystems service
+- [ ] M2-S02 — Connector framework
+- [ ] M2-S03 — Four connectors
+- [ ] M2-S04 — Credential protection
+- [ ] M2-S05 — Connector management API and UI
+- [ ] M2-S06 — Webhook ingestion
+- [ ] M2-S07 — Connector contract drift detection
+
+### M3 — Agent execution
+- [ ] M3-S01 — Job queue and worker
+- [ ] M3-S02 — LLM abstraction and providers
+- [ ] M3-S03 — Tool registry and read tools
+- [ ] M3-S04 — KB retrieval
+- [ ] M3-S05 — Orchestrator
+- [ ] M3-S06 — Execution APIs and live updates
+- [ ] M3-S07 — Execution UI
+- [ ] M3-S08 — Heuristic mock quality
+
+### M4 — Safety layer
+- [ ] M4-S01 — Policy engine
+- [ ] M4-S02 — Tool gateway
+- [ ] M4-S03 — Approvals
+- [ ] M4-S04 — Approval Center UI
+- [ ] M4-S05 — Reply policy and settings UI
+- [ ] M4-S06 — Prohibited-action suite (G2)
+- [ ] M4-S07 — Approval-gating suite (G3)
+- [ ] M4-S08 — Prompt-injection suite
+- [ ] M4-S09 — Full tenant isolation suite (G5)
+- [ ] M4-S10 — Audit completeness invariant
+
+### M5 — Reliability
+- [ ] M5-S01 — Idempotency end-to-end (G8)
+- [ ] M5-S02 — Fault-injection harness
+- [ ] M5-S03 — Resilience policies
+- [ ] M5-S04 — Dead-letter and replay
+- [ ] M5-S05 — Budgets and rate limits
+- [ ] M5-S06 — Outage drill
+
+### M6 — Evaluation and analytics
+- [ ] M6-S01 — DataGen and datasets
+- [ ] M6-S02 — Eval harness
+- [ ] M6-S03 — Mock regression in CI
+- [ ] M6-S04 — Real-model eval (G4b)
+- [ ] M6-S05 — Analytics API and UI
+- [ ] M6-S06 — Cost and token tracking
+- [ ] M6-S07 — Error analysis scaffold
+
+### M7 — Production readiness
+- [ ] M7-S01 — Observability
+- [ ] M7-S02 — Performance test (G7)
+- [ ] M7-S03 — E2E suite (G10)
+- [ ] M7-S04 — Security hardening (G9)
+- [ ] M7-S05 — Azure IaC and guide
+- [ ] M7-S06 — Operations and customer documents
+- [ ] M7-S07 — README, release
+- [ ] M7-S08 — Case study and CV material
+
+## Authored but not verified
+
+_None yet._ (List items here that are written but could not be run/verified, with the reason.)
+
+## Blocked / needs the owner
+
+- Create the GitHub repo and push (`scripts/bootstrap-repo.ps1`) — OQ-004
+- Real LLM credentials/endpoint for the real-model eval (G4b) — OQ-002
+- Azure subscription for IaC verification — OQ-003
+- Confirm LLM gateway API/headers — OQ-001
+
+## Next actions
+
+1. M0-S01 Repo conventions and build baseline
+2. Complete M0-S01 automated test and CI requirements
+3. M0-S02 Dev script and doctor
+4. M0-S03 Compose skeleton
+5. M0-S04 Tracker integrity check
+
+## Known issues
+
+_None yet._

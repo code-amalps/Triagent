@@ -1,0 +1,6 @@
+@Triagent.MockSystems_HostAddress = http://localhost:5299
+
+GET {{Triagent.MockSystems_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

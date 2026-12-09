@@ -1,0 +1,147 @@
+# 03 — Architecture
+
+## 1. Context and containers
+
+```mermaid
+flowchart LR
+  U[Support users] --> WEB[Angular web app]
+  WEB -->|REST + SignalR| API[Triagent.Api]
+  HD[Helpdesk] -->|HMAC-signed webhook| API
+  API --> DB[(PostgreSQL)]
+  WK[Triagent.Worker] -->|claim jobs: SKIP LOCKED| DB
+  WK --> LLMA[LLM provider adapter]
+  LLMA --> EXT[Mock / OpenAI-compatible / Azure OpenAI / your LLM gateway]
+  WK --> TG[Tool gateway + policy engine]
+  TG --> CON[Connectors]
+  CON --> MS[Triagent.MockSystems: helpdesk, CRM, billing, email]
+  API --> OT[OpenTelemetry]
+  WK --> OT
+```
+
+Style: **modular monolith** with a separate **worker host** from the same codebase (ADR-0001). No message broker, no Redis in v1 (ADR-0002).
+
+## 2. Repository layout (target)
+
+```
+triagent/
+  src/
+    Triagent.Domain/          entities, enums, value objects, policy rule IDs (no dependencies)
+    Triagent.Application/     use cases, orchestrator, tool registry, ports (interfaces), validators
+    Triagent.Infrastructure/  EF Core/Npgsql, job queue, LLM providers, connectors, encryption, telemetry
+    Triagent.Api/             ASP.NET Core host: endpoints, auth, SignalR hub, OpenAPI
+    Triagent.Worker/          background host: job loop, orchestrator runner, approval expiry
+    Triagent.MockSystems/     simulated helpdesk, CRM, billing, email sink (own tiny DB or in-memory + seed)
+  tools/
+    Triagent.DataGen/         seeded synthetic data + eval dataset generator
+    Triagent.EvalRunner/      eval harness CLI
+  tests/
+    Triagent.UnitTests/
+    Triagent.IntegrationTests/   Testcontainers Postgres; includes Security/ and Reliability/ suites
+    Triagent.ArchitectureTests/  layering rules; IgnoreQueryFilters allowlist
+    e2e/                         Playwright (TypeScript)
+    perf/                        k6 script(s)
+  web/triagent-web/           Angular app
+  deploy/                     docker-compose.yml, compose overrides, azure/ (Bicep)
+  evals/                      datasets/, reports/, ERROR_ANALYSIS.md
+  evidence/                   gate evidence (command output, SHA, date)
+  docs/  scripts/  .github/
+```
+
+Dependency rule: `Domain ← Application ← Infrastructure ← Api/Worker`. Application depends only on interfaces. Enforced by `Triagent.ArchitectureTests`.
+
+## 3. Key runtime flow
+
+```mermaid
+sequenceDiagram
+  participant H as Helpdesk
+  participant A as API
+  participant Q as Job queue (Postgres)
+  participant W as Worker / Orchestrator
+  participant L as LLM provider
+  participant T as Tool gateway
+  participant P as Approver (UI)
+  H->>A: POST /webhooks/tickets (HMAC)
+  A->>Q: create ticket + enqueue execution
+  W->>Q: claim job
+  W->>L: Classify (structured)
+  W->>T: read tools (customer, orders, KB)
+  W->>L: Plan (structured, untrusted-data framing)
+  W->>T: policy check each proposed action
+  alt needs approval
+    W->>A: execution = AwaitingApproval (+ approval rows)
+    P->>A: approve (bound to args hash)
+    A->>Q: enqueue resume
+    W->>T: re-validate, execute (idempotency key)
+  end
+  W->>L: Compose reply
+  W->>T: reply (approval by default)
+  W->>A: finalize outcome + audit
+```
+
+## 4. Components
+
+| Component | Responsibility | Notes |
+|---|---|---|
+| Tenant context | Resolve tenant from JWT claim `tid`; set ambient tenant for requests and jobs | Never from request body/query |
+| Auth | Dev JWT issuer + OIDC-ready validation | ADR-0007 |
+| Audit service | Append-only events | DB trigger blocks UPDATE/DELETE |
+| Job queue | `job_queue` table, `FOR UPDATE SKIP LOCKED`, lock expiry + heartbeat, backoff, dead-letter | `IJobQueue` allows a Service Bus adapter later |
+| Orchestrator | Deterministic state machine over persisted steps; resumable | `06` |
+| LLM adapter | `ILlmClient`; providers: HeuristicMock, ScriptedMock, OpenAiCompatible, AzureOpenAi | `12` |
+| Tool registry | Code-defined tools: schema, risk, connector | `06` §4 |
+| Tool gateway | Allowlist → validate → policy → idempotency → execute → audit | Only path to connectors |
+| Policy engine | Rule IDs `POL-*`; tenant thresholds | `06` §5 |
+| Connectors | `IConnector` per system; typed HTTP clients with resilience; SSRF guard | `06` §6 |
+| KB search | Postgres FTS (`tsvector`) | ADR-0008 |
+| Realtime | SignalR hub `/hubs/executions` | events `ExecutionUpdated`, `ApprovalRequested` |
+| Telemetry | Serilog (JSON) + OpenTelemetry traces/metrics | correlation ID as baggage |
+
+## 5. Configuration (representative keys)
+
+| Key | Purpose | Default |
+|---|---|---|
+| `ConnectionStrings__Triagent` | Postgres | compose value |
+| `Jwt__SigningKey` / `Jwt__Issuer` | Dev token issuer | dev-only value in `.env.example` |
+| `Encryption__Key` | AES-GCM key for connector credentials (base64, 32 bytes) | dev-only value in `.env.example` |
+| `Llm__Provider` | `HeuristicMock` \| `OpenAiCompatible` \| `AzureOpenAi` | `HeuristicMock` |
+| `Llm__BaseUrl`, `Llm__ApiKey`, `Llm__Model` | Provider settings | empty |
+| `Llm__StorePrompts` | Store full prompts/responses in `llm_calls` | `true` Development, `false` otherwise |
+| `Limits__MaxLlmCallsPerExecution` | Hard cap | 5 (3 normal + repairs) |
+| `Limits__MaxTokensPerExecution` | Hard cap | 12000 |
+| `Limits__MaxExecutionSeconds` | Wall-clock | 120 |
+| `Limits__DailyTokenBudgetPerTenant` | Cost guard | 2,000,000 |
+| `Seed__DemoData` | Seed demo tenants/users | `true` Development only |
+| `Connectors__AllowPrivateNetworks` | SSRF guard bypass | `true` in compose, `false` otherwise |
+
+All secrets come from environment/Key Vault, never from committed files.
+
+## 6. Cross-cutting rules
+
+- **Tenancy:** shared schema; every tenant-owned table has `tenant_id`; EF global query filter; SaveChanges interceptor sets/validates `tenant_id` (ADR-0006).
+- **Errors:** RFC 7807 `ProblemDetails`; no stack traces outside Development.
+- **Correlation:** `X-Correlation-Id` accepted/generated at the edge, propagated to jobs, LLM calls, connector calls, audit events, logs, traces.
+- **Time:** UTC everywhere; `timestamptz`.
+- **IDs:** UUID v7 where available (`Guid.CreateVersion7()`), else v4.
+- **Cancellation tokens** on all async paths; no `.Result`/`.Wait()`.
+
+## 7. Deployment topologies
+
+1. **Local/demo:** `docker compose up --build` → postgres, mock-systems, api, worker, web.
+2. **Local + observability:** add profile `observability` (Grafana LGTM all-in-one).
+3. **Azure:** Container Apps (api, worker, web, mock-systems optional), PostgreSQL Flexible Server, Key Vault, ACR, Log Analytics. IaC in `deploy/azure/` (status `AUTHORED` until applied to a real subscription). See `11`.
+
+## 8. Technology choices and licensing rules
+
+| Area | Choice |
+|---|---|
+| Backend | .NET 10 LTS, ASP.NET Core, EF Core 10 + Npgsql, built-in OpenAPI (`Microsoft.AspNetCore.OpenApi`) + Scalar UI, SignalR, built-in rate limiting |
+| Validation / mapping | FluentValidation; **Mapperly** or manual mapping |
+| Resilience | `Microsoft.Extensions.Http.Resilience` (Polly v8) |
+| Logging/telemetry | Serilog, OpenTelemetry .NET |
+| Frontend | Angular (latest stable at build time), standalone components, signals, Angular Material, Chart.js via ng2-charts, `@microsoft/signalr`, `ng-openapi-gen` for the typed client |
+| Tests | xUnit, **Shouldly**, NSubstitute, Testcontainers (PostgreSQL), Bogus, NetArchTest.Rules, Playwright, k6 (run via Docker) |
+| Database | PostgreSQL 17+ (pin major in compose) |
+| Containers | Docker Compose; Docker Desktop (WSL2) on Windows |
+| CI | GitHub Actions (ubuntu runners) |
+
+Licensing: allow MIT, Apache-2.0, BSD, ISC. **Avoid MediatR, AutoMapper, FluentAssertions** (commercial licensing) — use plain handler classes, Mapperly/manual mapping, Shouldly. Any exception requires an ADR. `scripts/check-licenses.ps1` (M0-S01) lists package licenses.
