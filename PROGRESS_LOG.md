@@ -135,6 +135,14 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Blocked/Risks: PostgreSQL-backed endpoint integration and Docker/Compose checks need owner execution with Docker Desktop. Owner command: `./scripts/dev.ps1 verify`.
 - Next: M1-S08 OpenAPI and client contract.
 
+## 2026-12-09 11:03 (UTC) — Codex — M1-S08 OpenAPI and client contract
+- Stories: M1-S08 (AUTHORED; generated contract, dev API reference, update/check scripts, and CI drift gate implemented; hosted CI pending)
+- Commits: pending; no git remote is configured
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 45 passed; OpenAPI build generated a 3.1.1 document with 17 paths and a Bearer/JWT scheme; `./scripts/check-openapi.ps1 -NoBuild` → pass; package license check → pass; tracker check → pass. CI has not run because no remote is configured.
+- Decisions: .NET 10 build-time OpenAPI generation is used so the committed contract does not require a running database; the API key configuration and migration startup are bypassed only for the generator process; Scalar is mapped only in Development and its default font CDN is disabled.
+- Blocked/Risks: hosted CI drift check is pending owner push; local vulnerability audit was disabled for restore while the package feed was unavailable, so no vulnerability-audit result is claimed.
+- Next: M1-S09 demo seeding.
+
 ## 2026-12-09 08:46 (UTC) — Codex — M0-S05 resume and verify command
 - Stories: M0-S05 confirmed complete; M0-S02/M0-S03/M0-S04 authored pending owner verification
 - Commits: pending

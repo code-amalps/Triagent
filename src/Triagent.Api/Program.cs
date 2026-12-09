@@ -5,6 +5,10 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Cryptography;
+using System.Reflection;
+using Scalar.AspNetCore;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.OpenApi;
 using Triagent.Api.Tenancy;
 using Triagent.Api.Authentication;
 using Triagent.Api.Authorization;
@@ -20,6 +24,22 @@ using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Authentication.Allowlisted;
 
 var builder = WebApplication.CreateBuilder(args);
+var isOpenApiGeneration = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+if (isOpenApiGeneration) builder.Environment.EnvironmentName = Environments.Development;
+if (isOpenApiGeneration) builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
+{
+    document.Components ??= new OpenApiComponents();
+    document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+    document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Supply the access token as a Bearer token."
+    };
+    return Task.CompletedTask;
+}));
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
 builder.Services.AddSingleton<TriagentTelemetry>();
@@ -73,14 +93,21 @@ if (jwtSettings.UsesDevelopmentIssuer)
     builder.Services.AddScoped<DevJwtTokenIssuer>();
 }
 builder.Services.AddSingleton(TimeProvider.System);
-var connectionString = builder.Configuration.GetConnectionString("Triagent")
-    ?? throw new InvalidOperationException("ConnectionStrings:Triagent must be configured.");
-builder.Services.AddDbContext<TriagentDbContext>((serviceProvider, options) =>
-    options.UseNpgsql(connectionString)
-        .AddInterceptors(serviceProvider.GetRequiredService<TenantSaveChangesInterceptor>()));
+if (isOpenApiGeneration)
+{
+    builder.Services.AddScoped<TriagentDbContext>(_ => throw new NotSupportedException("OpenAPI generation does not access the database."));
+}
+else
+{
+    var connectionString = builder.Configuration.GetConnectionString("Triagent")
+        ?? throw new InvalidOperationException("ConnectionStrings:Triagent must be configured.");
+    builder.Services.AddDbContext<TriagentDbContext>((serviceProvider, options) =>
+        options.UseNpgsql(connectionString)
+            .AddInterceptors(serviceProvider.GetRequiredService<TenantSaveChangesInterceptor>()));
+}
 var app = builder.Build();
 
-if (args.Contains("migrate", StringComparer.OrdinalIgnoreCase) || app.Environment.IsDevelopment())
+if (!isOpenApiGeneration && (args.Contains("migrate", StringComparer.OrdinalIgnoreCase) || app.Environment.IsDevelopment()))
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<TriagentDbContext>();
@@ -95,6 +122,11 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapTriagentEndpoints();
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference(options => options.WithTitle("Triagent API").DisableDefaultFonts()).AllowAnonymous();
+}
 
 app.Run();
 
