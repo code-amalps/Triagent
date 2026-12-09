@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Triagent.Infrastructure.Authentication.Allowlisted;
 using Triagent.Api.Authorization;
+using Triagent.Api.Validation;
 
 namespace Triagent.Api.Authentication;
 
@@ -28,7 +29,7 @@ public static class AuthEndpoints
             if (authenticatedUser is null) return Results.Unauthorized();
             var token = tokenIssuer.Issue(authenticatedUser);
             return Results.Ok(new { accessToken = token.AccessToken, expiresAt = token.ExpiresAt });
-        }).AllowAnonymous().RequireRateLimiting("login");
+        }).AllowAnonymous().RequireRateLimiting("login").AddEndpointFilter<ValidationEndpointFilter<LoginRequest>>();
     }
 }
 

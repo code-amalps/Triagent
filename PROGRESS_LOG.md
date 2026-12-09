@@ -111,6 +111,14 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Blocked/Risks: none for this story.
 - Next: M1-S05 cross-cutting API behavior.
 
+## 2026-12-09 10:12 (UTC) — Codex — M1-S05 cross-cutting API behavior
+- Stories: M1-S05 (done)
+- Commits: pending; push pending until a remote is configured
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 37 passed; license check → pass; tracker check → pass.
+- Decisions: registered FluentValidation validators and an endpoint filter; added shared ProblemDetails handling for status codes and exceptions with trace/correlation fields; foreign-resource `404` uses a generic detail; pagination defaults to 1/25 and caps page size at 100.
+- Blocked/Risks: none for this story.
+- Next: M1-S06 audit service.
+
 ## 2026-12-09 08:46 (UTC) — Codex — M0-S05 resume and verify command
 - Stories: M0-S05 confirmed complete; M0-S02/M0-S03/M0-S04 authored pending owner verification
 - Commits: pending

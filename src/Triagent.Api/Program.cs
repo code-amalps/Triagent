@@ -9,6 +9,9 @@ using Triagent.Api.Tenancy;
 using Triagent.Api.Authentication;
 using Triagent.Api.Authorization;
 using Triagent.Api.Endpoints;
+using Triagent.Api.Errors;
+using Triagent.Api.Validation;
+using FluentValidation;
 using Triagent.Application.Tenancy;
 using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Authentication.Allowlisted;
@@ -17,6 +20,23 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
 builder.Services.AddSingleton<TriagentTelemetry>();
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+    {
+        context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
+        if (context.HttpContext.Response.Headers.TryGetValue("X-Correlation-Id", out var correlationId))
+            context.ProblemDetails.Extensions["correlationId"] = correlationId.ToString();
+        if (context.ProblemDetails.Status == StatusCodes.Status404NotFound)
+        {
+            context.ProblemDetails.Title ??= "Not Found";
+            context.ProblemDetails.Detail ??= "The requested resource was not found.";
+        }
+    };
+});
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+builder.Services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
+builder.Services.AddScoped(typeof(ValidationEndpointFilter<>));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IJobTenantScope, JobTenantScope>();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
@@ -65,6 +85,8 @@ if (args.Contains("migrate", StringComparer.OrdinalIgnoreCase) || app.Environmen
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
