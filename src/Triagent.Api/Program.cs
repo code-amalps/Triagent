@@ -1,15 +1,23 @@
 using Triagent.Api.Middleware;
 using Triagent.Infrastructure.Telemetry;
-using Triagent.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Triagent.Api.Tenancy;
+using Triagent.Application.Tenancy;
+using Triagent.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
 builder.Services.AddSingleton<TriagentTelemetry>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IJobTenantScope, JobTenantScope>();
+builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
+builder.Services.AddScoped<TenantSaveChangesInterceptor>();
 var connectionString = builder.Configuration.GetConnectionString("Triagent")
     ?? throw new InvalidOperationException("ConnectionStrings:Triagent must be configured.");
-builder.Services.AddDbContext<TriagentDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddDbContext<TriagentDbContext>((serviceProvider, options) =>
+    options.UseNpgsql(connectionString)
+        .AddInterceptors(serviceProvider.GetRequiredService<TenantSaveChangesInterceptor>()));
 var app = builder.Build();
 
 if (args.Contains("migrate", StringComparer.OrdinalIgnoreCase) || app.Environment.IsDevelopment())

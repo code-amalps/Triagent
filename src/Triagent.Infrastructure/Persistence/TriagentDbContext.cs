@@ -1,11 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using NpgsqlTypes;
+using Triagent.Application.Tenancy;
 
 namespace Triagent.Infrastructure.Persistence;
 
-public sealed class TriagentDbContext(DbContextOptions<TriagentDbContext> options) : DbContext(options)
+public sealed class TriagentDbContext(DbContextOptions<TriagentDbContext> options, ITenantContext? tenantContext = null) : DbContext(options)
 {
+    private Guid? CurrentTenantId => tenantContext?.TenantId;
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Connector> Connectors => Set<Connector>();
@@ -67,13 +69,14 @@ public sealed class TriagentDbContext(DbContextOptions<TriagentDbContext> option
         ApplySnakeCase(modelBuilder.Model);
     }
 
-    private static void TenantTable<TEntity>(ModelBuilder modelBuilder, string table) where TEntity : class
+    private void TenantTable<TEntity>(ModelBuilder modelBuilder, string table) where TEntity : class
     {
         var entity = modelBuilder.Entity<TEntity>();
         entity.ToTable(table);
         entity.HasKey("Id");
         entity.HasOne<Tenant>().WithMany().HasForeignKey("TenantId").OnDelete(DeleteBehavior.Cascade);
         entity.HasIndex("TenantId");
+        entity.HasQueryFilter(row => EF.Property<Guid>(row, "TenantId") == CurrentTenantId);
         foreach (var property in entity.Metadata.GetProperties().Where(p => p.ClrType == typeof(DateTimeOffset) && p.Name is ("CreatedAt" or "UpdatedAt" or "OccurredAt" or "RequestedAt" or "RunAfter")))
             property.SetDefaultValueSql("now()");
     }

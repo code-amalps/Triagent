@@ -67,7 +67,7 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 
 ### M1 — Core platform
 - [ ] M1-S01 — EF Core schema and migrations (AUTHORED: migration/test code written; Docker verification pending)
-- [ ] M1-S02 — Tenancy
+- [ ] M1-S02 — Tenancy (AUTHORED: tenant context, filters, write validation, and tests written; Docker integration pending)
 - [ ] M1-S03 — Authentication
 - [ ] M1-S04 — Authorization
 - [ ] M1-S05 — Cross-cutting API behaviour
@@ -150,6 +150,7 @@ Run from the repository root in PowerShell 7:
 - **M0-S06** — `./scripts/dev.ps1 test`, then push with `git push -u origin master` and confirm hosted CI passes. Test-host execution in this sandbox needed local process-connect permission; the owner command should run directly in PowerShell 7.
 - **M0-S07** — `./scripts/check-tracker.ps1`, then confirm hosted CI passes after push.
 - **M1-S01** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and the Testcontainers migration/append-only audit tests, and logs to `evidence/_pending/<UTC-date-time>.log`).
+- **M1-S02** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this also runs the Testcontainers tenant-isolation test, and logs to `evidence/_pending/<UTC-date-time>.log`).
 
 Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records that Docker CLI was unavailable in this environment.
 
@@ -162,8 +163,8 @@ Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records th
 
 ## Next actions
 
-1. M1-S02 tenancy
-2. Owner verification for M0-S02/M0-S03/M1-S01: `./scripts/dev.ps1 verify`
+1. M1-S03 authentication
+2. Owner verification for M0-S02/M0-S03/M1-S01/M1-S02: `./scripts/dev.ps1 verify`
 3. Owner verification for M0-S04/M0-S06/M0-S07: `git push -u origin master`, then confirm CI
 4. M0 milestone verification and tag after owner results
 

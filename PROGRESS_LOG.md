@@ -87,6 +87,14 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Blocked/Risks: fresh-database migration and audit UPDATE/DELETE trigger tests are authored but not executed; owner must run `./scripts/dev.ps1 verify` with Docker Desktop.
 - Next: M1-S02 tenancy.
 
+## 2026-12-09 09:42 (UTC) — Codex — M1-S02 tenancy
+- Stories: M1-S02 (AUTHORED; tenant controls and tests written, Docker integration pending)
+- Commits: pending; push pending until a remote is configured
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 13 passed; license check → pass; tracker check → pass; source search found no `IgnoreQueryFilters`; `./scripts/dev.ps1 verify` → blocked before Docker-dependent checks because Docker CLI is unavailable; log: `evidence/_pending/2026-12-09-094137.log`.
+- Decisions: HTTP requests derive tenant only from JWT `tid`; a job scope is used only without an HTTP context; 13 tenant-owned entity types have fail-closed global filters; the save interceptor assigns missing tenant IDs and rejects missing/foreign scopes and tenant ID changes.
+- Blocked/Risks: live PostgreSQL tenant-isolation integration test is authored but not executed; owner must run `./scripts/dev.ps1 verify` with Docker Desktop.
+- Next: M1-S03 authentication.
+
 ## 2026-12-09 08:46 (UTC) — Codex — M0-S05 resume and verify command
 - Stories: M0-S05 confirmed complete; M0-S02/M0-S03/M0-S04 authored pending owner verification
 - Commits: pending
