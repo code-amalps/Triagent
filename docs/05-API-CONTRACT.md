@@ -33,8 +33,9 @@ Roles: **V**iewer, **O**perator, **A**pprover, **Ad**min. Each role includes tho
 |---|---|---|---|
 | GET/PUT | `/tenants/current` | V / Ad | name; `settings` (see `04`) editable by Ad, validated |
 | GET | `/users` | Ad | |
+| GET | `/users/{id}` | Ad | |
 | POST | `/users` | Ad | |
-| PATCH | `/users/{id}` | Ad | role, active, display name |
+| PATCH | `/users/{id}` | Ad | role, active, display name; passwords are write-only and stored hashed |
 
 ### Connectors and tools
 | Method | Path | Role | Notes |
@@ -49,20 +50,20 @@ Roles: **V**iewer, **O**perator, **A**pprover, **Ad**min. Each role includes tho
 ### Agents and knowledge base
 | Method | Path | Role | Notes |
 |---|---|---|---|
-| GET | `/agents`, `/agents/{id}` | O | |
+| GET | `/agents`, `/agents/{id}` | O | paginated list |
 | POST | `/agents` | Ad | |
 | PUT | `/agents/{id}` | Ad | increments `version`; validates `allowedTools` ⊆ plan-eligible tools |
-| GET | `/kb/articles`, `/kb/articles/{id}` | O | |
+| GET | `/kb/articles`, `/kb/articles/{id}` | O | paginated list |
 | POST/PUT/DELETE | `/kb/articles[/{id}]` | Ad | |
-| GET | `/kb/search?q=&topK=` | O | |
+| GET | `/kb/search?q=&topK=` | O | PostgreSQL English full-text search, ranked; `topK` 1–20, default 5 |
 
 ### Tickets
 | Method | Path | Role | Notes |
 |---|---|---|---|
-| GET | `/tickets` | V | filters: status, category, q, from, to |
+| GET | `/tickets` | V | paginated; filters: status, category, q, from, to |
 | GET | `/tickets/{id}` | V | includes latest execution summary |
 | POST | `/tickets` | O | manual create |
-| POST | `/tickets/import` | Ad | multipart JSONL; returns counts; idempotent on external_id |
+| POST | `/tickets/import` | Ad | multipart JSONL up to 5 MiB / 1,000 rows; labels are ignored; returns imported/skipped counts; idempotent on external_id |
 | POST | `/tickets/{id}/run` | O | `{agentId?}` → 202 `{executionId}` |
 | POST | `/webhooks/tickets` | signed | headers `X-Signature` (HMAC-SHA256 hex of `timestamp.body`), `X-Timestamp`; ±5 min; idempotent on `external_id`; 202 |
 

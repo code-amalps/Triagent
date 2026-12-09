@@ -1,4 +1,5 @@
 using Triagent.Api.Authentication;
+using Triagent.Api.Resources;
 using Triagent.Api.Auditing;
 
 namespace Triagent.Api.Endpoints;
@@ -11,5 +12,6 @@ public static class TriagentEndpoints
         app.MapGet("/health/ready", () => Results.Ok(new { status = "ready" })).AllowAnonymous();
         app.MapAuthEndpoints();
         app.MapAuditEndpoints();
+        app.MapResourceEndpoints();
     }
 }

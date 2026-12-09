@@ -10,7 +10,9 @@ using Triagent.Api.Authorization;
 using Triagent.Api.Endpoints;
 using Triagent.Api.Authentication;
 using Triagent.Application.Auditing;
+using Triagent.Application.Tenancy;
 using Triagent.Infrastructure.Authentication.Allowlisted;
+using Triagent.Infrastructure.Persistence;
 using Xunit;
 
 namespace Triagent.UnitTests;
@@ -51,6 +53,8 @@ public sealed class AuthorizationTests
         builder.Services.AddScoped<AuthenticationUserStore>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
         builder.Services.AddScoped<DevJwtTokenIssuer>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
         builder.Services.AddScoped<IAuditLog>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
+        builder.Services.AddScoped<TriagentDbContext>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
+        builder.Services.AddScoped<ITenantContext>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
         await using var app = builder.Build();
         app.MapTriagentEndpoints();
 
@@ -75,5 +79,15 @@ public sealed class AuthorizationTests
         endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/auth/me");
         endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/auth/login");
         endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/audit-events");
+        endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/tickets/import");
+        AuthorizationPolicyFor(endpoints, "GET", "/tickets").ShouldBe(AuthorizationPolicies.Viewer);
+        AuthorizationPolicyFor(endpoints, "POST", "/tickets").ShouldBe(AuthorizationPolicies.Operator);
+        AuthorizationPolicyFor(endpoints, "POST", "/agents").ShouldBe(AuthorizationPolicies.Admin);
+        AuthorizationPolicyFor(endpoints, "GET", "/agents").ShouldBe(AuthorizationPolicies.Operator);
+        AuthorizationPolicyFor(endpoints, "GET", "/audit-events").ShouldBe(AuthorizationPolicies.Viewer);
     }
+
+    private static string? AuthorizationPolicyFor(IEnumerable<RouteEndpoint> endpoints, string method, string route) =>
+        endpoints.Single(endpoint => endpoint.RoutePattern.RawText == route && endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains(method) == true)
+            .Metadata.GetOrderedMetadata<IAuthorizeData>().FirstOrDefault()?.Policy;
 }

@@ -127,6 +127,14 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Blocked/Risks: PostgreSQL filter, pagination, and tenant isolation integration checks were authored but could not run without Docker Desktop. Owner command: `./scripts/dev.ps1 verify`.
 - Next: M1-S07 CRUD APIs.
 
+## 2026-12-09 10:56 (UTC) — Codex — M1-S07 CRUD APIs
+- Stories: M1-S07 (AUTHORED; resource CRUD, validation, pagination, FTS search, JSONL import, and audit writes implemented; PostgreSQL HTTP integration pending)
+- Commits: pending; no git remote is configured
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 45 passed; license check → pass; tracker check → pass; `./scripts/dev.ps1 verify` → Docker CLI unavailable; log: `evidence/_pending/2026-12-09-105548.log`. Restore with default NuGet audit first failed because `api.nuget.org` was unreachable; offline restore succeeded with `-p:NuGetAudit=false`, so no local vulnerability-audit result is claimed.
+- Decisions: resource handlers take tenant identity only from the token-backed tenant context; every mutation stages an audit event in the same EF save; passwords are hashed and never returned; ticket import is capped at 5 MiB/1,000 rows and ignores labels; tenant settings are written using the documented snake_case keys; WriteHigh approval overrides cannot be disabled.
+- Blocked/Risks: PostgreSQL-backed endpoint integration and Docker/Compose checks need owner execution with Docker Desktop. Owner command: `./scripts/dev.ps1 verify`.
+- Next: M1-S08 OpenAPI and client contract.
+
 ## 2026-12-09 08:46 (UTC) — Codex — M0-S05 resume and verify command
 - Stories: M0-S05 confirmed complete; M0-S02/M0-S03/M0-S04 authored pending owner verification
 - Commits: pending
