@@ -36,6 +36,8 @@ services:
       dockerfile: deploy/docker/Dockerfile.api
     environment:
       ASPNETCORE_URLS: http://+:8080
+      ASPNETCORE_ENVIRONMENT: Development
+      Seed__DemoData: "true"
       ConnectionStrings__Triagent: Host=postgres;Port=5432;Database=triagent;Username=triagent;Password=${POSTGRES_PASSWORD:-triagent_dev_only}
       Llm__Provider: HeuristicMock
     depends_on:

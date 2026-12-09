@@ -150,3 +150,11 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: `dev.ps1 verify` logs a single Docker-dependent verification run, attempts Testcontainers and E2E when their projects exist, and cleans up Compose services.
 - Blocked/Risks: owner must run the documented verification command with Docker Desktop, and push to GitHub to obtain hosted CI results.
 - Next: M0-S06 logging, correlation, telemetry skeleton.
+
+## 2026-12-09 11:20 (UTC) — Codex — M1-S09 demo seeding
+- Stories: M1-S09 (AUTHORED; Development-only idempotent demo seeder and Testcontainers repeat/count test written; PostgreSQL verification pending)
+- Commits: pending; no git remote is configured
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 45 passed; tracker check → pass; package license check → pass; `./scripts/dev.ps1 verify` → Docker engine pipe denied and Testcontainers could not complete; partial attempt log: `evidence/_pending/2026-12-09-111731.log`. CI unavailable because no remote is configured.
+- Decisions: seed only when Development and `Seed:DemoData=true`; create the two documented synthetic tenants, four demo users each with hashed demo passwords, a default agent, 12 tool policies, and 20 KB articles; inserts are missing-only so a repeat run preserves existing data. The integration test asserts stable counts after two runs and article bounds/content safety. Compose enables Development and the seed flag for the local demo.
+- Blocked/Risks: Docker-backed Compose smoke and PostgreSQL repeat/count assertions remain unverified. Owner command: `./scripts/dev.ps1 verify` (logs to `evidence/_pending/<UTC-date-time>.log`).
+- Next: M1-S10 Angular shell.

@@ -2,7 +2,7 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-09 — M1-S08 OpenAPI contract authored; hosted CI drift verification pending.
+**Last updated:** 2026-12-09 — M1-S09 demo seeder authored; Docker-backed verification pending.
 **Overall:** 4/64 stories done · 0/10 gates verified · **Current milestone:** M1
 **Remote:** not yet pushed (see `OPEN_QUESTIONS.md` OQ-004)
 
@@ -20,7 +20,7 @@ dotnet restore Triagent.sln --ignore-failed-sources -m:1
 dotnet build Triagent.sln --no-restore -m:1
 ```
 
-After M0-S03 this section must list the exact working demo commands, URLs, and logins.
+Compose startup and the seeded demo are not verified until the owner runs `./scripts/dev.ps1 verify` with Docker Desktop.
 
 ## Milestones
 
@@ -74,7 +74,7 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 - [ ] M1-S06 — Audit service (AUTHORED: tenant-scoped service, filters, pagination, and tests written; Docker integration pending)
 - [ ] M1-S07 — CRUD APIs (AUTHORED: tenant/user/agent/KB/ticket/tool-policy routes and tests written; Docker integration pending)
 - [ ] M1-S08 — OpenAPI and client contract (AUTHORED: generated spec, Development Scalar UI, and CI drift check written; hosted CI pending)
-- [ ] M1-S09 — Demo seeding
+- [ ] M1-S09 — Demo seeding (AUTHORED: development-only idempotent seeder and Testcontainers repeat/count test written; Docker verification pending)
 - [ ] M1-S10 — Angular shell
 - [ ] M1-S11 — Isolation suite v1
 
@@ -155,6 +155,7 @@ Run from the repository root in PowerShell 7:
 - **M1-S06** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Testcontainers audit filtering, pagination, and tenant-isolation checks, and logs to `evidence/_pending/<UTC-date-time>.log`).
 - **M1-S07** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs the PostgreSQL-backed ticket create + same-tenant audit test and logs to `evidence/_pending/<UTC-date-time>.log`).
 - **M1-S08** — `./scripts/check-openapi.ps1`; after `origin` is configured, `git push -u origin master` and confirm the hosted CI OpenAPI drift step passes.
+- **M1-S09** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and the Testcontainers seeder-twice/count test, and logs to `evidence/_pending/<UTC-date-time>.log`).
 
 Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records that Docker CLI was unavailable in this environment.
 
@@ -167,10 +168,11 @@ Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records th
 
 ## Next actions
 
-1. M1-S09 Demo seeding
-2. Owner verification for M0-S02/M0-S03/M1-S01/M1-S02/M1-S03: `./scripts/dev.ps1 verify`
-3. Owner verification for M0-S04/M0-S06/M0-S07: `git push -u origin master`, then confirm CI
-4. M0 milestone verification and tag after owner results
+1. M1-S10 Angular shell
+2. M1-S11 isolation suite v1
+3. Owner verification for Docker-dependent stories: `./scripts/dev.ps1 verify`
+4. Owner verification for M0-S04/M0-S06/M0-S07/M1-S08: `git push -u origin master`, then confirm CI and OpenAPI drift check
+5. Review owner results, promote only evidenced AUTHORED stories, then verify M0 and M1 milestones
 
 ## Known issues
 

@@ -38,7 +38,7 @@ Copy-Item .env.example .env
 # Web http://localhost:8080  ·  API docs http://localhost:5080/scalar (Development)
 ```
 
-The current UI is a placeholder. Login, demo data, and API documentation are not implemented yet. Run `./scripts/dev.ps1 verify` after startup to record Docker-dependent checks under `evidence/_pending/`.
+The current UI is a placeholder. The API seeds synthetic demo tenants and provides login plus API documentation in Development mode. Run `./scripts/dev.ps1 verify` after startup to record Docker-dependent checks under `evidence/_pending/`.
 
 Demo logins (demo mode only): `operator@acme-retail.test`, `approver@acme-retail.test`, `admin@acme-retail.test`, `viewer@acme-retail.test` — password `Demo!12345` (**demo only**).
 

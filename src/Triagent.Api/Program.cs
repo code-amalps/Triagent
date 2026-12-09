@@ -22,6 +22,7 @@ using Triagent.Application.Auditing;
 using Triagent.Infrastructure.Auditing;
 using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Authentication.Allowlisted;
+using Triagent.Infrastructure.Seeding;
 
 var builder = WebApplication.CreateBuilder(args);
 var isOpenApiGeneration = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
@@ -83,16 +84,17 @@ builder.Services.AddRateLimiter(options =>
             AutoReplenishment = true
         }));
 });
+var passwordHasher = new PasswordHasher<User>();
+builder.Services.AddSingleton<IPasswordHasher<User>>(passwordHasher);
 if (jwtSettings.UsesDevelopmentIssuer)
 {
-    var passwordHasher = new PasswordHasher<User>();
     var dummyPasswordHash = passwordHasher.HashPassword(new User(), Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
-    builder.Services.AddSingleton<IPasswordHasher<User>>(passwordHasher);
     builder.Services.AddSingleton(dummyPasswordHash);
     builder.Services.AddScoped<AuthenticationUserStore>();
     builder.Services.AddScoped<DevJwtTokenIssuer>();
 }
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<DemoDataSeeder>();
 if (isOpenApiGeneration)
 {
     builder.Services.AddScoped<TriagentDbContext>(_ => throw new NotSupportedException("OpenAPI generation does not access the database."));
@@ -113,6 +115,12 @@ if (!isOpenApiGeneration && (args.Contains("migrate", StringComparer.OrdinalIgno
     var db = scope.ServiceProvider.GetRequiredService<TriagentDbContext>();
     await db.Database.MigrateAsync();
     if (args.Contains("migrate", StringComparer.OrdinalIgnoreCase)) return;
+}
+
+if (!isOpenApiGeneration && app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Seed:DemoData"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
