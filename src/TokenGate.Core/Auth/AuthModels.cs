@@ -25,7 +25,15 @@ public sealed record GatewayPrincipal(
     string? DefaultApp,
     bool IsAdmin,
     bool AllowLogging,
-    string KeyPrefix);
+    string KeyPrefix,
+    bool IsViewer = false)
+{
+    /// <summary>One of <c>admin</c>, <c>viewer</c> or <c>gateway</c>.</summary>
+    public string Role => IsAdmin ? "admin" : IsViewer ? "viewer" : "gateway";
+
+    /// <summary>Admin and viewer keys may read the admin API; gateway keys may not.</summary>
+    public bool CanReadAdmin => IsAdmin || IsViewer;
+}
 
 /// <summary>Looks up an API key by its SHA-256 hash.</summary>
 public interface IApiKeyStore

@@ -631,6 +631,17 @@ table.table th.num {
   color: var(--text-primary);
 }
 
+.banner-info {
+  background: var(--accent-50);
+  border: 1px solid var(--accent-100);
+  color: var(--text-primary);
+}
+
+.inset-panel {
+  background: var(--bg-inset);
+  border-radius: var(--radius-md);
+}
+
 .skeleton {
   border-radius: var(--radius-md);
   background: linear-gradient(90deg, var(--bg-inset) 25%, var(--bg-subtle) 37%, var(--bg-inset) 63%);

@@ -1,29 +1,44 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
+import { Profile } from './api.models';
 
 const STORAGE_KEY = 'tg.adminKey';
-const DEV_ADMIN_KEY = 'tg_admin_dev_only_change_me';
+
+/** The development key documented in appsettings.json. Never use this in production. */
+export const DEV_ADMIN_KEY = 'tg_admin_dev_only_change_me';
 
 /**
- * Holds the admin key used for dashboard requests. P6 is a local admin console;
- * real login, roles and audit arrive in P6b.
+ * Holds the dashboard key and the profile returned by /admin/v1/auth/whoami. The key lives in
+ * this browser's localStorage; the profile is fetched on each app load.
  */
 @Injectable({ providedIn: 'root' })
 export class SessionService {
-  readonly adminKey = signal(this.read() ?? DEV_ADMIN_KEY);
+  readonly adminKey = signal(this.read() ?? '');
+  readonly profile = signal<Profile | null>(null);
 
-  readonly isDevKey = signal(this.read() === null);
+  readonly hasKey = computed(() => this.adminKey().length > 0);
+  readonly role = computed(() => this.profile()?.role ?? null);
+  readonly canMutate = computed(() => this.profile()?.role === 'admin');
+  readonly isDevKey = computed(() => this.adminKey() === DEV_ADMIN_KEY);
 
-  save(key: string): void {
+  setKey(key: string): void {
     const trimmed = key.trim();
     this.adminKey.set(trimmed);
-    this.isDevKey.set(false);
-    localStorage.setItem(STORAGE_KEY, trimmed);
+    this.profile.set(null);
+    if (trimmed) {
+      localStorage.setItem(STORAGE_KEY, trimmed);
+    } else {
+      localStorage.removeItem(STORAGE_KEY);
+    }
   }
 
-  resetToDev(): void {
+  setProfile(profile: Profile): void {
+    this.profile.set(profile);
+  }
+
+  clear(): void {
+    this.adminKey.set('');
+    this.profile.set(null);
     localStorage.removeItem(STORAGE_KEY);
-    this.adminKey.set(DEV_ADMIN_KEY);
-    this.isDevKey.set(true);
   }
 
   private read(): string | null {

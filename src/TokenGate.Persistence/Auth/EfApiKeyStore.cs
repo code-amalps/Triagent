@@ -42,7 +42,8 @@ public sealed class EfApiKeyStore : IApiKeyStore
                     x.DefaultApp,
                     x.IsAdmin,
                     x.AllowLogging,
-                    x.KeyPrefix))
+                    x.KeyPrefix,
+                    x.IsViewer))
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (key is not null)

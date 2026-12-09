@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   AlertRow,
   ApiKeyRow,
+  AuditRow,
   BudgetInput,
   BudgetRow,
   CacheStats,
@@ -12,11 +13,16 @@ import {
   MeteringStats,
   PageEnvelope,
   PriceRow,
+  Profile,
   RequestPage,
   RequestRecord,
   RoutingConfigResponse,
   RoutingVersionRow,
   RuntimeInfo,
+  SetupResult,
+  SetupStatus,
+  TeamRow,
+  TenantRow,
   UsageBreakdownRow,
   UsageSummary,
   UsageTimeSeriesPoint,
@@ -39,6 +45,73 @@ const ADMIN = '/admin/v1';
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
+
+  whoami(): Observable<Profile> {
+    return this.http.get<Profile>(`${ADMIN}/auth/whoami`);
+  }
+
+  setupStatus(): Observable<SetupStatus> {
+    return this.http.get<SetupStatus>(`${ADMIN}/setup/status`);
+  }
+
+  completeSetup(body: { tenantName: string; teamName?: string | null }): Observable<SetupResult> {
+    return this.http.post<SetupResult>(`${ADMIN}/setup`, body);
+  }
+
+  tenants(): Observable<PageEnvelope<TenantRow>> {
+    return this.http.get<PageEnvelope<TenantRow>>(`${ADMIN}/tenants`);
+  }
+
+  createTenant(body: { name: string; teamName?: string | null }): Observable<TenantRow> {
+    return this.http.post<TenantRow>(`${ADMIN}/tenants`, body);
+  }
+
+  updateTenant(id: string, name: string): Observable<TenantRow> {
+    return this.http.patch<TenantRow>(`${ADMIN}/tenants/${id}`, { name });
+  }
+
+  deleteTenant(id: string): Observable<void> {
+    return this.http.delete<void>(`${ADMIN}/tenants/${id}`);
+  }
+
+  teams(tenantId?: string | null): Observable<PageEnvelope<TeamRow>> {
+    let params = new HttpParams();
+    if (tenantId) {
+      params = params.set('tenant', tenantId);
+    }
+    return this.http.get<PageEnvelope<TeamRow>>(`${ADMIN}/teams`, { params });
+  }
+
+  createTeam(body: { tenantId?: string | null; name: string }): Observable<TeamRow> {
+    return this.http.post<TeamRow>(`${ADMIN}/teams`, body);
+  }
+
+  updateTeam(id: string, name: string): Observable<TeamRow> {
+    return this.http.patch<TeamRow>(`${ADMIN}/teams/${id}`, { name });
+  }
+
+  deleteTeam(id: string): Observable<void> {
+    return this.http.delete<void>(`${ADMIN}/teams/${id}`);
+  }
+
+  audit(filter: {
+    limit?: number;
+    action?: string | null;
+    actor?: string | null;
+    targetId?: string | null;
+  } = {}): Observable<PageEnvelope<AuditRow>> {
+    let params = new HttpParams().set('limit', filter.limit ?? 100);
+    if (filter.action) {
+      params = params.set('action', filter.action);
+    }
+    if (filter.actor) {
+      params = params.set('actor', filter.actor);
+    }
+    if (filter.targetId) {
+      params = params.set('targetId', filter.targetId);
+    }
+    return this.http.get<PageEnvelope<AuditRow>>(`${ADMIN}/audit`, { params });
+  }
 
   summary(range: DateRange): Observable<UsageSummary> {
     return this.http.get<UsageSummary>(`${ADMIN}/usage/summary`, {
@@ -80,6 +153,7 @@ export class ApiService {
     defaultApp?: string | null;
     isAdmin?: boolean;
     allowLogging?: boolean;
+    role?: string;
   }): Observable<CreatedKey> {
     return this.http.post<CreatedKey>(`${ADMIN}/keys`, body);
   }

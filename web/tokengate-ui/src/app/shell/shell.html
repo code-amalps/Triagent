@@ -41,7 +41,7 @@
         <span class="dot" aria-hidden="true"></span>
         <span>Mock provider · local</span>
       </div>
-      <span class="small tertiary">v0.1.0 · P6</span>
+      <span class="small tertiary">v0.1.0 · P6b</span>
     </div>
   </aside>
 
@@ -61,24 +61,21 @@
       </button>
 
       <div class="topbar-title">
-        <span class="overline">Admin console</span>
+        <span class="overline">{{ session.canMutate() ? 'Admin console' : 'Read-only console' }}</span>
       </div>
 
       <div class="topbar-actions">
-        @if (session.isDevKey()) {
-          <button type="button" class="btn btn-ghost btn-sm dev-badge" (click)="openKeyDialog()">
-            <span class="dot warn" aria-hidden="true"></span>
-            Dev admin key
-          </button>
-        }
+        <span class="badge role-badge" [class]="session.canMutate() ? 'badge-success' : 'badge-neutral'">
+          {{ roleLabel() }}
+        </span>
         <button
           type="button"
           class="btn btn-ghost btn-sm"
-          (click)="openKeyDialog()"
-          aria-label="Configure admin key"
+          (click)="openAccount()"
+          aria-label="Account and session"
         >
           <app-icon name="key" />
-          <span class="hide-narrow">Admin key</span>
+          <span class="hide-narrow mono">{{ session.profile()?.keyPrefix ?? 'Key' }}</span>
         </button>
         <button
           type="button"
@@ -97,44 +94,53 @@
   </div>
 </div>
 
-@if (keyOpen()) {
-  <div class="modal-backdrop" (click)="keyOpen.set(false)">
+@if (accountOpen()) {
+  <div class="modal-backdrop" (click)="accountOpen.set(false)">
     <div
       class="modal"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="key-dialog-title"
+      aria-labelledby="account-dialog-title"
       (click)="$event.stopPropagation()"
     >
       <div class="card-header">
         <div>
-          <h2 id="key-dialog-title">Admin key</h2>
-          <p class="small muted">Sent as a bearer token on every admin request.</p>
+          <h2 id="account-dialog-title">Current session</h2>
+          <p class="small muted">{{ roleLabel() }} access to this gateway.</p>
         </div>
-        <button type="button" class="btn btn-ghost btn-sm" (click)="keyOpen.set(false)" aria-label="Close">
+        <button type="button" class="btn btn-ghost btn-sm" (click)="accountOpen.set(false)" aria-label="Close">
           <app-icon name="close" />
         </button>
       </div>
       <div class="card-body stack">
-        <div class="field">
-          <label for="admin-key">Key</label>
-          <input
-            id="admin-key"
-            class="input mono"
-            type="password"
-            autocomplete="off"
-            [ngModel]="keyDraft()"
-            (ngModelChange)="keyDraft.set($event)"
-          />
-          <span class="stat-helper">
-            The development key is prefilled. Saved locally in this browser only.
-          </span>
-        </div>
+        <dl class="account-grid">
+          <dt>Role</dt>
+          <dd>{{ roleLabel() }}</dd>
+          <dt>Key prefix</dt>
+          <dd class="mono">{{ session.profile()?.keyPrefix ?? '—' }}</dd>
+          <dt>Tenant</dt>
+          <dd class="mono">{{ session.profile()?.tenantId ?? '—' }}</dd>
+          <dt>Default app</dt>
+          <dd>{{ session.profile()?.defaultApp ?? '—' }}</dd>
+          <dt>Last used</dt>
+          <dd>{{ session.profile()?.lastUsedAt ? dateTime(session.profile()!.lastUsedAt) : '—' }}</dd>
+        </dl>
+
+        @if (session.isDevKey()) {
+          <p class="small tertiary">
+            Signed in with the development key. Create a real admin key before production.
+          </p>
+        }
+        @if (!session.canMutate()) {
+          <p class="small tertiary">
+            Viewer keys can read dashboards but cannot create, edit or delete anything.
+          </p>
+        }
+
         <div class="row">
-          <button type="button" class="btn btn-sm" (click)="resetKey()">Use dev key</button>
+          <button type="button" class="btn btn-sm" (click)="switchKey()">Use another key</button>
           <span class="spacer"></span>
-          <button type="button" class="btn btn-sm" (click)="keyOpen.set(false)">Cancel</button>
-          <button type="button" class="btn btn-primary btn-sm" (click)="saveKey()">Save &amp; reload</button>
+          <button type="button" class="btn btn-danger btn-sm" (click)="signOut()">Sign out</button>
         </div>
       </div>
     </div>

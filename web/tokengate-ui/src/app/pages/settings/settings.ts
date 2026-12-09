@@ -11,6 +11,7 @@ import {
   RuntimeInfo,
 } from '../../core/api.models';
 import { dateOnly, dateTime, describeError, money, percentPoints } from '../../core/format';
+import { SessionService } from '../../core/session.service';
 import { Icon } from '../../shared/icon';
 
 @Component({
@@ -25,6 +26,9 @@ import { Icon } from '../../shared/icon';
           <p>Gateway keys, deployment pricing, routing JSON and the effective runtime configuration.</p>
         </div>
         <div class="toolbar">
+          <span class="badge" [class]="session.canMutate() ? 'badge-success' : 'badge-neutral'">
+            {{ session.canMutate() ? 'Admin · editable' : 'Viewer · read-only' }}
+          </span>
           <button type="button" class="btn btn-sm" (click)="load()" [disabled]="loading()">
             <app-icon name="refresh" />
             Refresh
@@ -120,27 +124,40 @@ import { Icon } from '../../shared/icon';
           <span class="badge badge-neutral">{{ keys().length }}</span>
         </div>
         <div class="card-body">
-          <div class="field-row">
-            <div class="field">
-              <label for="k-team">Team id (optional)</label>
-              <input id="k-team" class="input" placeholder="Any team" [ngModel]="keyTeam()" (ngModelChange)="keyTeam.set($event)" />
+          @if (session.canMutate()) {
+            <div class="field-row">
+              <div class="field">
+                <label for="k-team">Team id (optional)</label>
+                <input id="k-team" class="input" placeholder="Any team" [ngModel]="keyTeam()" (ngModelChange)="keyTeam.set($event)" />
+              </div>
+              <div class="field">
+                <label for="k-app">Default app (optional)</label>
+                <input id="k-app" class="input" placeholder="Any app" [ngModel]="keyApp()" (ngModelChange)="keyApp.set($event)" />
+              </div>
+              <div class="field">
+                <label for="k-role">Role</label>
+                <select id="k-role" class="select" [ngModel]="keyRole()" (ngModelChange)="keyRole.set($event)">
+                  <option value="gateway">Gateway — calls /v1 only</option>
+                  <option value="viewer">Viewer — reads the console</option>
+                  <option value="admin">Admin — full control</option>
+                </select>
+              </div>
+              <div class="field checkbox-field">
+                <label class="checkbox"><input type="checkbox" [ngModel]="keyLogging()" (ngModelChange)="keyLogging.set($event)" /> Allow logging</label>
+              </div>
+              <div class="field">
+                <label>&nbsp;</label>
+                <button type="button" class="btn btn-primary" (click)="createKey()" [disabled]="creatingKey()">
+                  <app-icon name="plus" />
+                  {{ creatingKey() ? 'Creating…' : 'Create key' }}
+                </button>
+              </div>
             </div>
-            <div class="field">
-              <label for="k-app">Default app (optional)</label>
-              <input id="k-app" class="input" placeholder="Any app" [ngModel]="keyApp()" (ngModelChange)="keyApp.set($event)" />
-            </div>
-            <div class="field checkbox-field">
-              <label class="checkbox"><input type="checkbox" [ngModel]="keyAdmin()" (ngModelChange)="keyAdmin.set($event)" /> Admin key</label>
-              <label class="checkbox"><input type="checkbox" [ngModel]="keyLogging()" (ngModelChange)="keyLogging.set($event)" /> Allow logging</label>
-            </div>
-            <div class="field">
-              <label>&nbsp;</label>
-              <button type="button" class="btn btn-primary" (click)="createKey()" [disabled]="creatingKey()">
-                <app-icon name="plus" />
-                {{ creatingKey() ? 'Creating…' : 'Create key' }}
-              </button>
-            </div>
-          </div>
+          } @else {
+            <p class="small muted">
+              Viewer keys can read key metadata. Create, revoke and role changes require an admin key.
+            </p>
+          }
         </div>
         @if (keys().length === 0) {
           <div class="empty">No gateway keys yet.</div>
@@ -156,6 +173,7 @@ import { Icon } from '../../shared/icon';
                   <th scope="col">Role</th>
                   <th scope="col">Logging</th>
                   <th scope="col">Created</th>
+                  <th scope="col">Last used</th>
                   <th scope="col">State</th>
                   <th scope="col"><span class="sr-only">Actions</span></th>
                 </tr>
@@ -168,20 +186,21 @@ import { Icon } from '../../shared/icon';
                     <td class="mono">{{ key.teamId ?? '—' }}</td>
                     <td>{{ key.defaultApp ?? '—' }}</td>
                     <td>
-                      <span class="badge" [class]="key.isAdmin ? 'badge-danger' : 'badge-neutral'">
-                        {{ key.isAdmin ? 'Admin' : 'Tenant' }}
-                      </span>
+                      <span class="badge" [class]="roleBadge(key.role)">{{ key.role }}</span>
                     </td>
                     <td>{{ key.allowLogging ? 'Yes' : 'No' }}</td>
                     <td>{{ dateOnly(key.createdAt) }}</td>
+                    <td>{{ key.lastUsedAt ? dateTime(key.lastUsedAt) : '—' }}</td>
                     <td>
                       <span class="badge" [class]="key.revokedAt ? 'badge-neutral' : 'badge-success'">
                         {{ key.revokedAt ? 'Revoked' : 'Active' }}
                       </span>
                     </td>
                     <td class="num">
-                      @if (!key.revokedAt) {
+                      @if (!key.revokedAt && session.canMutate() && key.id !== session.profile()?.keyId) {
                         <button type="button" class="btn btn-danger btn-sm" (click)="revokeKey(key)">Revoke</button>
+                      } @else if (!key.revokedAt && key.id === session.profile()?.keyId) {
+                        <span class="small tertiary">Current</span>
                       }
                     </td>
                   </tr>
@@ -198,27 +217,31 @@ import { Icon } from '../../shared/icon';
           <span class="badge badge-neutral">{{ prices().length }}</span>
         </div>
         <div class="card-body">
-          <div class="field-row">
-            <div class="field">
-              <label for="p-deploy">Deployment</label>
-              <input id="p-deploy" class="input" placeholder="mock-small" [ngModel]="priceDeployment()" (ngModelChange)="priceDeployment.set($event)" />
+          @if (session.canMutate()) {
+            <div class="field-row">
+              <div class="field">
+                <label for="p-deploy">Deployment</label>
+                <input id="p-deploy" class="input" placeholder="mock-small" [ngModel]="priceDeployment()" (ngModelChange)="priceDeployment.set($event)" />
+              </div>
+              <div class="field">
+                <label for="p-in">Input / 1M USD</label>
+                <input id="p-in" class="input" type="number" min="0" step="0.01" [ngModel]="priceIn()" (ngModelChange)="priceIn.set($event)" />
+              </div>
+              <div class="field">
+                <label for="p-out">Output / 1M USD</label>
+                <input id="p-out" class="input" type="number" min="0" step="0.01" [ngModel]="priceOut()" (ngModelChange)="priceOut.set($event)" />
+              </div>
+              <div class="field">
+                <label>&nbsp;</label>
+                <button type="button" class="btn btn-primary" (click)="createPrice()" [disabled]="creatingPrice()">
+                  <app-icon name="plus" />
+                  {{ creatingPrice() ? 'Adding…' : 'Add price' }}
+                </button>
+              </div>
             </div>
-            <div class="field">
-              <label for="p-in">Input / 1M USD</label>
-              <input id="p-in" class="input" type="number" min="0" step="0.01" [ngModel]="priceIn()" (ngModelChange)="priceIn.set($event)" />
-            </div>
-            <div class="field">
-              <label for="p-out">Output / 1M USD</label>
-              <input id="p-out" class="input" type="number" min="0" step="0.01" [ngModel]="priceOut()" (ngModelChange)="priceOut.set($event)" />
-            </div>
-            <div class="field">
-              <label>&nbsp;</label>
-              <button type="button" class="btn btn-primary" (click)="createPrice()" [disabled]="creatingPrice()">
-                <app-icon name="plus" />
-                {{ creatingPrice() ? 'Adding…' : 'Add price' }}
-              </button>
-            </div>
-          </div>
+          } @else {
+            <p class="small muted">Prices are shared by every key. Only admins can add a price row.</p>
+          }
         </div>
         @if (prices().length === 0) {
           <div class="empty">No prices. Seed the demo tenant or add a deployment price.</div>
@@ -264,6 +287,7 @@ import { Icon } from '../../shared/icon';
               class="textarea"
               spellcheck="false"
               aria-label="Routing configuration JSON"
+              [readonly]="!session.canMutate()"
               [ngModel]="routingJson()"
               (ngModelChange)="routingJson.set($event)"
             ></textarea>
@@ -273,9 +297,11 @@ import { Icon } from '../../shared/icon';
               }
               <span class="spacer"></span>
               <button type="button" class="btn btn-sm" (click)="resetRouting()">Reset</button>
-              <button type="button" class="btn btn-primary btn-sm" (click)="saveRouting()" [disabled]="savingRouting()">
-                {{ savingRouting() ? 'Saving…' : 'Validate & save' }}
-              </button>
+              @if (session.canMutate()) {
+                <button type="button" class="btn btn-primary btn-sm" (click)="saveRouting()" [disabled]="savingRouting()">
+                  {{ savingRouting() ? 'Saving…' : 'Validate & save' }}
+                </button>
+              }
             </div>
           </div>
         </section>
@@ -341,7 +367,7 @@ import { Icon } from '../../shared/icon';
               <dt>Prefix</dt>
               <dd class="mono">{{ created.keyPrefix }}</dd>
               <dt>Role</dt>
-              <dd>{{ created.isAdmin ? 'Admin' : 'Tenant' }}</dd>
+              <dd>{{ created.role }}</dd>
               <dt>Tenant</dt>
               <dd class="mono">{{ created.tenantId }}</dd>
             </div>
@@ -394,6 +420,7 @@ import { Icon } from '../../shared/icon';
 })
 export class SettingsPage {
   private readonly api = inject(ApiService);
+  readonly session = inject(SessionService);
 
   readonly runtime = signal<RuntimeInfo | null>(null);
   readonly keys = signal<ApiKeyRow[]>([]);
@@ -409,7 +436,7 @@ export class SettingsPage {
 
   readonly keyTeam = signal('');
   readonly keyApp = signal('');
-  readonly keyAdmin = signal(false);
+  readonly keyRole = signal<'admin' | 'viewer' | 'gateway'>('gateway');
   readonly keyLogging = signal(true);
   readonly creatingKey = signal(false);
   readonly newKey = signal<CreatedKey | null>(null);
@@ -423,6 +450,10 @@ export class SettingsPage {
   readonly dateOnly = dateOnly;
   readonly dateTime = dateTime;
   readonly percentPoints = percentPoints;
+
+  roleBadge(role: string): string {
+    return role === 'admin' ? 'badge-danger' : role === 'viewer' ? 'badge-info' : 'badge-neutral';
+  }
 
   constructor() {
     this.load();
@@ -459,7 +490,7 @@ export class SettingsPage {
       .createKey({
         teamId: this.keyTeam().trim() || null,
         defaultApp: this.keyApp().trim() || null,
-        isAdmin: this.keyAdmin(),
+        role: this.keyRole(),
         allowLogging: this.keyLogging(),
       })
       .subscribe({

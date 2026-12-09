@@ -25,6 +25,7 @@ import {
   timeLabel,
 } from '../../core/format';
 import { ThemeService } from '../../core/theme.service';
+import { SessionService } from '../../core/session.service';
 import { Chart } from '../../shared/chart';
 import { Icon } from '../../shared/icon';
 import { RangePicker } from '../../shared/range-picker';
@@ -46,9 +47,11 @@ import { RangePicker } from '../../shared/range-picker';
             <app-icon name="refresh" />
             Refresh
           </button>
-          <button type="button" class="btn btn-sm btn-danger" (click)="purge()" [disabled]="purging()">
-            Purge cache
-          </button>
+          @if (session.canMutate()) {
+            <button type="button" class="btn btn-sm btn-danger" (click)="purge()" [disabled]="purging()">
+              Purge cache
+            </button>
+          }
         </div>
       </div>
 
@@ -223,6 +226,7 @@ import { RangePicker } from '../../shared/range-picker';
 export class CacheRoutingPage {
   private readonly api = inject(ApiService);
   private readonly theme = inject(ThemeService);
+  readonly session = inject(SessionService);
 
   readonly preset = signal<RangePreset>('24h');
   readonly loading = signal(false);

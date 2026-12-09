@@ -236,3 +236,47 @@ compact for the data-heavy admin surfaces, and all tables scroll inside their ow
 rather than forcing the page wide. Lighthouse on the Overview page reports Accessibility 100,
 Best Practices 100 and SEO 100 in both light and dark themes; the only initial a11y finding was
 the development-key badge contrast, fixed by using the secondary text token for its label.
+
+## D031 - The dashboard signs in with a key, and OIDC is deferred to P10
+
+P6b keeps the dashboard key-based rather than inventing a second identity system. A user pastes an
+admin or viewer key into `/login`; the app verifies it with `GET /admin/v1/auth/whoami` before
+storing it, so a wrong key never leaves the shell in a half-authenticated state. The key stays in
+`localStorage`, is attached by `authInterceptor`, and a `401` clears it and redirects to `/login`.
+The development admin key is still offered as a one-click convenience when
+`Auth:DevAdminKey` is configured. An OIDC/Entra ID exchange cannot be verified locally without a
+real tenant and callback URL, so it is deliberately deferred to the P10 hardening/deployment phase
+instead of shipping an untested redirect flow. The setup wizard covers the no-key case: when no
+non-revoked admin key exists in the database and `Auth:DevAdminKey` is empty, `/admin/v1/setup/status`
+reports `required: true`, `/login` redirects to `/setup`, and `POST /admin/v1/setup` creates the first
+tenant, optional team and admin key exactly once (a second call returns `409`).
+
+## D032 - Roles are admin, viewer and gateway, enforced in middleware and reflected in the UI
+
+`ApiKeyEntity` gains `IsViewer`, and `GatewayPrincipal.Role` derives `admin`, `viewer` or
+`gateway`. Admin keys read and mutate the console. Viewer keys read `/admin` (`GET`/`HEAD`) but
+are rejected on any mutation and on `/v1`. Gateway keys call `/v1` but are rejected by `/admin`.
+The API enforces this in `GatewayAuthenticationMiddleware` before endpoints run, so hiding a
+button is a courtesy, not the security boundary. `POST /admin/v1/keys` accepts `role` and keeps the
+legacy `isAdmin` flag for older clients. `GET /admin/v1/keys` includes `role`, `isViewer` and
+`lastUsedAt`; raw keys are returned only once from create and never from list.
+
+## D033 - Every admin mutation writes an append-only audit row
+
+`AuditLog` records actor key id, display prefix, role, tenant, action, target type/id, a compact
+JSON detail and a UTC timestamp. `AuditRecorder` is called inside the same `SaveChangesAsync` as
+the mutation, so the audit row and the change commit atomically or not at all. Covered actions:
+key create/update/revoke, tenant and team create/update/delete, pricing create, budget
+create/update, routing update, cache purge, demo seed and setup completion. The list endpoint
+(`GET /admin/v1/audit`) is newest-first, capped at 500 rows, filters by action prefix, actor
+prefix/id and target id, and scopes viewers to their own tenant. There is no update or delete
+route: audit history is append-only by API design.
+
+## D034 - Tenant and team deletes refuse to orphan keys, budgets or requests
+
+Deleting a tenant returns `409 tenant_in_use` while it still has any keys (including revoked),
+requests or budgets. Deleting a team returns `409 team_in_use` while it still has keys or budgets,
+and team names are unique inside a tenant. Tenants and teams are renamed with `PATCH` rather than
+recreated so ids and references stay stable. A tenant create request can also create its first
+team in the same transaction, which the setup and dashboard flows use. Viewers can list tenants
+and teams but only their own tenant; all writes remain admin-only.

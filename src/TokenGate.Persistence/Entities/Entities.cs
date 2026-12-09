@@ -37,11 +37,39 @@ public sealed class ApiKeyEntity
 
     public bool IsAdmin { get; set; }
 
+    public bool IsViewer { get; set; }
+
     public bool AllowLogging { get; set; } = true;
+
+    public DateTimeOffset? LastUsedAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public DateTimeOffset? RevokedAt { get; set; }
+}
+
+/// <summary>An append-only record of an administrative mutation.</summary>
+public sealed class AuditEntry
+{
+    public string Id { get; set; } = string.Empty;
+
+    public string? TenantId { get; set; }
+
+    public string ActorKeyId { get; set; } = string.Empty;
+
+    public string ActorPrefix { get; set; } = string.Empty;
+
+    public string ActorRole { get; set; } = string.Empty;
+
+    public string Action { get; set; } = string.Empty;
+
+    public string TargetType { get; set; } = string.Empty;
+
+    public string? TargetId { get; set; }
+
+    public string? DetailJson { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 /// <summary>A persisted routing configuration version.</summary>

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AlertRow, BudgetInput, BudgetRow } from '../../core/api.models';
 import { dateTime, describeError, integer, money, percentPoints } from '../../core/format';
+import { SessionService } from '../../core/session.service';
 import { Icon } from '../../shared/icon';
 
 @Component({
@@ -21,10 +22,12 @@ import { Icon } from '../../shared/icon';
             <app-icon name="refresh" />
             Refresh
           </button>
-          <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">
-            <app-icon name="plus" />
-            New budget
-          </button>
+          @if (session.canMutate()) {
+            <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">
+              <app-icon name="plus" />
+              New budget
+            </button>
+          }
         </div>
       </div>
 
@@ -74,7 +77,11 @@ import { Icon } from '../../shared/icon';
               </div>
             </div>
             <div class="card-body card-footer">
-              <button type="button" class="btn btn-sm" (click)="openEdit(budget)">Edit</button>
+              @if (session.canMutate()) {
+                <button type="button" class="btn btn-sm" (click)="openEdit(budget)">Edit</button>
+              } @else {
+                <span class="small tertiary">Read-only</span>
+              }
             </div>
           </article>
         }
@@ -241,6 +248,7 @@ import { Icon } from '../../shared/icon';
 })
 export class BudgetsPage {
   private readonly api = inject(ApiService);
+  readonly session = inject(SessionService);
 
   readonly budgets = signal<BudgetRow[]>([]);
   readonly alerts = signal<AlertRow[]>([]);

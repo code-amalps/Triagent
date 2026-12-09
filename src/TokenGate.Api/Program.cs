@@ -19,6 +19,7 @@ using TokenGate.Core.Providers;
 using TokenGate.Core.Resilience;
 using TokenGate.Core.Routing;
 using TokenGate.Persistence;
+using TokenGate.Persistence.Auth;
 using TokenGate.Providers;
 using TokenGate.Providers.Mock;
 
@@ -99,6 +100,8 @@ builder.Services.AddScoped<BudgetService>();
 builder.Services.AddTokenGatePersistence();
 builder.Services.AddTokenGateCache();
 builder.Services.AddSingleton<IApiKeyStore, CompositeApiKeyStore>();
+builder.Services.AddSingleton<ApiKeyUsageTracker>();
+builder.Services.AddHostedService<TokenGate.Api.Background.ApiKeyUsageFlushService>();
 
 var app = builder.Build();
 
@@ -153,6 +156,8 @@ app.MapGet("/readyz", async (TokenGateDbContext db, IRequestRecordWriter writer,
 app.MapChatEndpoints();
 app.MapModelsEndpoints();
 app.MapAdminEndpoints();
+app.MapAccessEndpoints();
+app.MapSetupEndpoints();
 
 app.Run();
 

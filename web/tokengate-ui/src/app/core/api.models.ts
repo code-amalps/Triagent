@@ -1,5 +1,18 @@
 /** Typed shapes for the TokenGate admin API. */
 
+export type Role = 'admin' | 'viewer' | 'gateway';
+
+export interface Profile {
+  keyId: string;
+  keyPrefix: string;
+  role: Role;
+  tenantId: string;
+  teamId: string | null;
+  defaultApp: string | null;
+  allowLogging: boolean;
+  lastUsedAt: string | null;
+}
+
 export interface UsageSummary {
   requests: number;
   promptTokens: number;
@@ -101,7 +114,10 @@ export interface ApiKeyRow {
   defaultApp: string | null;
   keyPrefix: string;
   isAdmin: boolean;
+  isViewer: boolean;
+  role: Role;
   allowLogging: boolean;
+  lastUsedAt: string | null;
   createdAt: string;
   revokedAt: string | null;
 }
@@ -109,6 +125,54 @@ export interface ApiKeyRow {
 export interface CreatedKey extends ApiKeyRow {
   key: string;
   warning: string;
+}
+
+export interface TenantRow {
+  id: string;
+  name: string;
+  createdAt: string;
+  teams: number;
+  keys: number;
+}
+
+export interface TeamRow {
+  id: string;
+  tenantId: string;
+  name: string;
+  keys: number;
+}
+
+export interface AuditRow {
+  id: string;
+  tenantId: string | null;
+  actorKeyId: string;
+  actorPrefix: string;
+  actorRole: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  detail: string | null;
+  createdAt: string;
+}
+
+export interface SetupStatus {
+  required: boolean;
+  productName: string;
+  devKeyAvailable: boolean;
+}
+
+export interface SetupResult {
+  tenantId: string;
+  teamId: string | null;
+  tenantName: string;
+  keyPrefix: string;
+  key: string;
+  warning: string;
+  sample: {
+    baseUrl: string;
+    curl: string;
+    python: string;
+  };
 }
 
 export interface PriceRow {

@@ -57,10 +57,13 @@ npm install
 npm start                             # http://localhost:4200
 ```
 
-Pages: Overview, Spend breakdown, Cache & routing, Requests explorer, Budgets & alerts, and
-Settings (keys, pricing, routing JSON). Use the **Admin key** button to point the console at a
-non-development key. The first-run default is the development admin key from `appsettings.json`;
-real login and roles arrive in P6b.
+Pages: Overview, Spend breakdown, Cache & routing, Requests explorer, Budgets & alerts,
+Tenants & teams, Audit log and Settings (keys, pricing, routing JSON). Sign in with an admin key to
+manage the gateway, or a viewer key for read-only dashboards. The shell shows the active role and
+key prefix; **Sign out** clears the key. If the API has no admin key yet, the app opens the
+first-run wizard instead, creates the first tenant and admin key, and shows that key once. The
+development admin key from `appsettings.json` is still offered as a one-click sign-in while
+`Auth:DevAdminKey` is configured.
 
 `docker compose -f deploy/docker-compose.yml up --build` also runs the UI behind nginx on
 `http://localhost:8081`, proxying the API on the same origin.
@@ -74,6 +77,10 @@ real login and roles arrive in P6b.
 | ![Spend breakdown](docs/img/dashboard-spend.jpg) | ![Cache and routing](docs/img/dashboard-cache-routing.jpg) |
 | **Requests explorer** | **Budgets & alerts** |
 | ![Requests explorer](docs/img/dashboard-requests.jpg) | ![Budgets and alerts](docs/img/dashboard-budgets.jpg) |
+| **Tenants & teams** | **Audit log** |
+| ![Tenants and teams](docs/img/dashboard-access.jpg) | ![Audit log](docs/img/dashboard-audit.jpg) |
+| **Sign in** | **First-run setup** |
+| ![Sign in](docs/img/dashboard-login.jpg) | ![First-run setup](docs/img/dashboard-setup.jpg) |
 
 ![Settings](docs/img/dashboard-settings.jpg)
 

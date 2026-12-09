@@ -30,6 +30,8 @@ public sealed class TokenGateDbContext : DbContext
 
     public DbSet<AlertEntity> Alerts => Set<AlertEntity>();
 
+    public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
+
     public DbSet<RequestRecord> Requests => Set<RequestRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -111,6 +113,23 @@ public sealed class TokenGateDbContext : DbContext
             entity.HasIndex(x => new { x.TenantId, x.CreatedAt });
         });
 
+        modelBuilder.Entity<AuditEntry>(entity =>
+        {
+            entity.ToTable("AuditLog");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(26);
+            entity.Property(x => x.TenantId).HasMaxLength(26);
+            entity.Property(x => x.ActorKeyId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ActorPrefix).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.ActorRole).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Action).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.TargetType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.TargetId).HasMaxLength(64);
+            entity.Property(x => x.DetailJson).HasMaxLength(4000);
+            entity.HasIndex(x => x.CreatedAt);
+            entity.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        });
+
         modelBuilder.Entity<RequestRecord>(entity =>
         {
             entity.ToTable("Requests");
@@ -180,6 +199,8 @@ public sealed class TokenGateDbContext : DbContext
             modelBuilder.Entity<AlertEntity>().Property(x => x.CreatedAt).HasConversion(dateConverter);
             modelBuilder.Entity<ApiKeyEntity>().Property(x => x.CreatedAt).HasConversion(dateConverter);
             modelBuilder.Entity<ApiKeyEntity>().Property(x => x.RevokedAt).HasConversion(nullableDateConverter);
+            modelBuilder.Entity<ApiKeyEntity>().Property(x => x.LastUsedAt).HasConversion(nullableDateConverter);
+            modelBuilder.Entity<AuditEntry>().Property(x => x.CreatedAt).HasConversion(dateConverter);
         }
         else
         {

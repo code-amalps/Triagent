@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using TokenGate.Api.Auth;
 using TokenGate.Api.Middleware;
 using TokenGate.Api.Routing;
 using TokenGate.Core;
@@ -153,7 +154,10 @@ public static class AdminEndpoints
                 defaultApp = x.DefaultApp,
                 keyPrefix = x.KeyPrefix,
                 isAdmin = x.IsAdmin,
+                isViewer = x.IsViewer,
+                role = x.IsAdmin ? "admin" : x.IsViewer ? "viewer" : "gateway",
                 allowLogging = x.AllowLogging,
+                lastUsedAt = x.LastUsedAt,
                 createdAt = x.CreatedAt,
                 revokedAt = x.RevokedAt
             })
@@ -171,9 +175,16 @@ public static class AdminEndpoints
     {
         var principal = GetPrincipal(context);
         var tenantId = string.IsNullOrWhiteSpace(request.TenantId) ? principal.TenantId : request.TenantId!;
-        var isAdmin = request.IsAdmin == true;
+        var role = (request.Role ?? (request.IsAdmin == true ? "admin" : "gateway")).Trim().ToLowerInvariant();
+        if (role is not ("admin" or "viewer" or "gateway"))
+        {
+            return Results.BadRequest(new { error = "invalid_role", allowed = new[] { "admin", "viewer", "gateway" } });
+        }
 
-        if (!principal.IsAdmin && (tenantId != principal.TenantId || isAdmin))
+        var isAdmin = role == "admin";
+        var isViewer = role == "viewer";
+
+        if (!principal.IsAdmin && (tenantId != principal.TenantId || isAdmin || isViewer))
         {
             return Results.Forbid();
         }
@@ -206,11 +217,20 @@ public static class AdminEndpoints
             KeyPrefix = ApiKeyHasher.Prefix(rawKey),
             KeyHash = ApiKeyHasher.Hash(rawKey),
             IsAdmin = isAdmin,
+            IsViewer = isViewer,
             AllowLogging = request.AllowLogging ?? true,
             CreatedAt = now
         };
 
         db.ApiKeys.Add(entity);
+        AuditRecorder.Record(
+            db,
+            context,
+            "key.create",
+            "key",
+            entity.Id,
+            new { entity.TenantId, entity.TeamId, role, entity.DefaultApp, entity.AllowLogging },
+            entity.TenantId);
         await db.SaveChangesAsync(cancellationToken);
         keyStore.InvalidateAll();
 
@@ -222,7 +242,10 @@ public static class AdminEndpoints
             defaultApp = entity.DefaultApp,
             keyPrefix = entity.KeyPrefix,
             isAdmin = entity.IsAdmin,
+            isViewer = entity.IsViewer,
+            role,
             allowLogging = entity.AllowLogging,
+            lastUsedAt = entity.LastUsedAt,
             createdAt = entity.CreatedAt,
             key = rawKey,
             warning = "Store this key now. It is shown only once."
@@ -261,9 +284,27 @@ public static class AdminEndpoints
 
         if (request.Revoked is not null)
         {
+            if (request.Revoked.Value && entity.Id == principal.KeyId)
+            {
+                return Results.Conflict(new { error = "cannot_revoke_current_key" });
+            }
+
             entity.RevokedAt = request.Revoked.Value ? DateTimeOffset.UtcNow : null;
         }
 
+        AuditRecorder.Record(
+            db,
+            context,
+            request.Revoked == true ? "key.revoke" : "key.update",
+            "key",
+            entity.Id,
+            new
+            {
+                entity.DefaultApp,
+                entity.AllowLogging,
+                revoked = entity.RevokedAt is not null
+            },
+            entity.TenantId);
         await db.SaveChangesAsync(cancellationToken);
         keyStore.InvalidateAll();
 
@@ -275,7 +316,10 @@ public static class AdminEndpoints
             defaultApp = entity.DefaultApp,
             keyPrefix = entity.KeyPrefix,
             isAdmin = entity.IsAdmin,
+            isViewer = entity.IsViewer,
+            role = entity.IsAdmin ? "admin" : entity.IsViewer ? "viewer" : "gateway",
             allowLogging = entity.AllowLogging,
+            lastUsedAt = entity.LastUsedAt,
             createdAt = entity.CreatedAt,
             revokedAt = entity.RevokedAt
         });
@@ -300,7 +344,20 @@ public static class AdminEndpoints
             return Results.Forbid();
         }
 
+        if (entity.Id == principal.KeyId)
+        {
+            return Results.Conflict(new { error = "cannot_revoke_current_key" });
+        }
+
         entity.RevokedAt = DateTimeOffset.UtcNow;
+        AuditRecorder.Record(
+            db,
+            context,
+            "key.revoke",
+            "key",
+            entity.Id,
+            new { entity.KeyPrefix },
+            entity.TenantId);
         await db.SaveChangesAsync(cancellationToken);
         keyStore.InvalidateAll();
         return Results.NoContent();
@@ -337,6 +394,7 @@ public static class AdminEndpoints
 
     private static async Task<IResult> CreatePriceAsync(
         CreatePriceRequest request,
+        HttpContext context,
         TokenGateDbContext db,
         IPricingCatalog catalog,
         CancellationToken cancellationToken)
@@ -361,6 +419,20 @@ public static class AdminEndpoints
         };
 
         db.Prices.Add(entity);
+        AuditRecorder.Record(
+            db,
+            context,
+            "pricing.create",
+            "price",
+            entity.Id.ToString(CultureInfo.InvariantCulture),
+            new
+            {
+                entity.Deployment,
+                entity.InPer1MUsd,
+                entity.OutPer1MUsd,
+                entity.CachedInPer1MUsd,
+                entity.EffectiveFrom
+            });
         await db.SaveChangesAsync(cancellationToken);
         catalog.Invalidate();
 
@@ -390,6 +462,7 @@ public static class AdminEndpoints
         HttpContext context,
         BudgetRequest body,
         BudgetService budgets,
+        TokenGateDbContext db,
         CancellationToken cancellationToken)
     {
         var principal = GetPrincipal(context);
@@ -416,13 +489,33 @@ public static class AdminEndpoints
                 now),
             cancellationToken);
 
+        AuditRecorder.Record(
+            db,
+            context,
+            "budget.create",
+            "budget",
+            created.Id,
+            new
+            {
+                created.TenantId,
+                created.TeamId,
+                created.App,
+                created.MonthlyUsd,
+                created.SoftPercent,
+                created.HardLimit
+            },
+            created.TenantId);
+        await db.SaveChangesAsync(cancellationToken);
+
         return Results.Created($"/admin/v1/budgets/{created.Id}", created);
     }
 
     private static async Task<IResult> UpdateBudgetAsync(
         string id,
         BudgetPatch body,
+        HttpContext context,
         BudgetService budgets,
+        TokenGateDbContext db,
         CancellationToken cancellationToken)
     {
         var existing = await budgets.FindAsync(id, cancellationToken);
@@ -450,6 +543,23 @@ public static class AdminEndpoints
                 UpdatedAt = DateTimeOffset.UtcNow
             },
             cancellationToken);
+
+        AuditRecorder.Record(
+            db,
+            context,
+            "budget.update",
+            "budget",
+            updated.Id,
+            new
+            {
+                updated.TeamId,
+                updated.App,
+                updated.MonthlyUsd,
+                updated.SoftPercent,
+                updated.HardLimit
+            },
+            updated.TenantId);
+        await db.SaveChangesAsync(cancellationToken);
 
         return Results.Ok(updated);
     }
@@ -532,6 +642,13 @@ public static class AdminEndpoints
         };
 
         db.ConfigVersions.Add(entity);
+        AuditRecorder.Record(
+            db,
+            context,
+            "routing.update",
+            "routing",
+            version.ToString(CultureInfo.InvariantCulture),
+            new { version, entity.Comment });
         await db.SaveChangesAsync(cancellationToken);
 
         var applied = store.Apply(config, version);
@@ -644,15 +761,25 @@ public static class AdminEndpoints
 
     private static async Task<IResult> PurgeCacheAsync(
         HttpContext context,
+        TokenGateDbContext db,
         IChatCache cache,
         CancellationToken cancellationToken)
     {
         var tenant = EmptyToNull(context.Request.Query["tenant"]);
         var removed = await cache.PurgeAsync(tenant, cancellationToken);
+        AuditRecorder.Record(
+            db,
+            context,
+            "cache.purge",
+            "cache",
+            tenant,
+            new { tenant, purged = removed });
+        await db.SaveChangesAsync(cancellationToken);
         return Results.Ok(new { purged = removed, tenant });
     }
 
     private static async Task<IResult> SeedAsync(
+        HttpContext context,
         TokenGateDbContext db,
         IOptions<AuthOptions> auth,
         IOptions<RoutingOptions> routing,
@@ -661,6 +788,15 @@ public static class AdminEndpoints
         CancellationToken cancellationToken)
     {
         var result = await DemoSeeder.SeedAsync(db, auth.Value, routing.Value, cancellationToken);
+        AuditRecorder.Record(
+            db,
+            context,
+            "seed.run",
+            "seed",
+            result.TenantId,
+            result,
+            result.TenantId);
+        await db.SaveChangesAsync(cancellationToken);
         catalog.Invalidate();
         keyStore.InvalidateAll();
         return Results.Ok(result);
@@ -718,7 +854,8 @@ public static class AdminEndpoints
         string? TeamId,
         string? DefaultApp,
         bool? IsAdmin,
-        bool? AllowLogging);
+        bool? AllowLogging,
+        string? Role);
 
     public sealed record UpdateKeyRequest(
         string? DefaultApp,

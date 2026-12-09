@@ -1,10 +1,11 @@
 using TokenGate.Core.Auth;
 using TokenGate.Core.Errors;
 using TokenGate.Core.Models;
+using TokenGate.Persistence.Auth;
 
 namespace TokenGate.Api.Middleware;
 
-/// <summary>Authenticates gateway keys for <c>/v1</c> and admin keys for <c>/admin</c>.</summary>
+/// <summary>Authenticates gateway keys for <c>/v1</c> and admin or viewer keys for <c>/admin</c>.</summary>
 public sealed class GatewayAuthenticationMiddleware
 {
     public const string PrincipalItemKey = "tg.principal";
@@ -18,9 +19,20 @@ public sealed class GatewayAuthenticationMiddleware
         _logger = logger;
     }
 
-    public async Task InvokeAsync(HttpContext context, IApiKeyStore keyStore)
+    public async Task InvokeAsync(
+        HttpContext context,
+        IApiKeyStore keyStore,
+        ApiKeyUsageTracker usageTracker)
     {
         var isAdminPath = context.Request.Path.StartsWithSegments("/admin");
+        var isSetupPath = context.Request.Path.StartsWithSegments("/admin/v1/setup");
+
+        if (isSetupPath)
+        {
+            await _next(context);
+            return;
+        }
+
         if (!isAdminPath && !context.Request.Path.StartsWithSegments("/v1"))
         {
             await _next(context);
@@ -49,15 +61,31 @@ public sealed class GatewayAuthenticationMiddleware
             return;
         }
 
-        if (isAdminPath && !principal.IsAdmin)
+        if (isAdminPath && !principal.CanReadAdmin)
         {
-            await WriteErrorAsync(context, GatewayException.Forbidden("An admin key is required for this endpoint."));
+            await WriteErrorAsync(context, GatewayException.Forbidden("An admin or viewer key is required for this endpoint."));
             return;
         }
 
+        if (isAdminPath && !principal.IsAdmin && !IsReadMethod(context.Request.Method))
+        {
+            await WriteErrorAsync(context, GatewayException.Forbidden("A viewer key is read-only."));
+            return;
+        }
+
+        if (!isAdminPath && principal.IsViewer)
+        {
+            await WriteErrorAsync(context, GatewayException.Forbidden("A viewer key cannot call the gateway API."));
+            return;
+        }
+
+        usageTracker.MarkUsed(principal.KeyId);
         context.Items[PrincipalItemKey] = principal;
         await _next(context);
     }
+
+    private static bool IsReadMethod(string method) =>
+        HttpMethods.IsGet(method) || HttpMethods.IsHead(method);
 
     private static async Task WriteErrorAsync(HttpContext context, GatewayException exception)
     {

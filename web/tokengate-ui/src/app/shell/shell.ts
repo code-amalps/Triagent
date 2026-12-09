@@ -1,6 +1,6 @@
-import { Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { dateTime } from '../core/format';
 import { SessionService } from '../core/session.service';
 import { ThemeService } from '../core/theme.service';
 import { Icon, IconName } from '../shared/icon';
@@ -14,13 +14,15 @@ interface NavItem {
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, Icon],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })
 export class Shell {
   readonly session = inject(SessionService);
   readonly theme = inject(ThemeService);
+  private readonly router = inject(Router);
 
   readonly nav: NavItem[] = [
     { path: 'overview', label: 'Overview', icon: 'overview', hint: 'Spend and usage' },
@@ -28,12 +30,19 @@ export class Shell {
     { path: 'cache-routing', label: 'Cache & routing', icon: 'database', hint: 'Hits, routes' },
     { path: 'requests', label: 'Requests', icon: 'list', hint: 'Explorer' },
     { path: 'budgets', label: 'Budgets & alerts', icon: 'wallet', hint: 'Limits' },
+    { path: 'access', label: 'Tenants & teams', icon: 'key', hint: 'Ownership' },
+    { path: 'audit', label: 'Audit log', icon: 'list', hint: 'Every change' },
     { path: 'settings', label: 'Settings', icon: 'settings', hint: 'Keys, pricing, routing' },
   ];
 
   readonly sidebarOpen = signal(false);
-  readonly keyOpen = signal(false);
-  readonly keyDraft = signal('');
+  readonly accountOpen = signal(false);
+  readonly dateTime = dateTime;
+
+  readonly roleLabel = () => {
+    const role = this.session.role();
+    return role === 'admin' ? 'Admin' : role === 'viewer' ? 'Viewer' : 'Gateway';
+  };
 
   toggleSidebar(): void {
     this.sidebarOpen.update((open) => !open);
@@ -43,20 +52,19 @@ export class Shell {
     this.sidebarOpen.set(false);
   }
 
-  openKeyDialog(): void {
-    this.keyDraft.set(this.session.adminKey());
-    this.keyOpen.set(true);
+  openAccount(): void {
+    this.accountOpen.set(true);
   }
 
-  saveKey(): void {
-    this.session.save(this.keyDraft());
-    this.keyOpen.set(false);
-    window.location.reload();
+  signOut(): void {
+    this.accountOpen.set(false);
+    this.session.clear();
+    void this.router.navigate(['/login']);
   }
 
-  resetKey(): void {
-    this.session.resetToDev();
-    this.keyOpen.set(false);
-    window.location.reload();
+  switchKey(): void {
+    this.accountOpen.set(false);
+    this.session.clear();
+    void this.router.navigate(['/login']);
   }
 }
