@@ -2,7 +2,7 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-09 — M1-S01 schema/migration authored; Docker-backed migration verification pending.
+**Last updated:** 2026-12-09 — M1-S06 audit service authored; Docker-backed tenant read verification pending.
 **Overall:** 4/64 stories done · 0/10 gates verified · **Current milestone:** M1
 **Remote:** not yet pushed (see `OPEN_QUESTIONS.md` OQ-004)
 
@@ -71,7 +71,7 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 - [ ] M1-S03 — Authentication (AUTHORED: local JWT/OIDC validation and tests written; Docker credential-store test pending)
 - [x] M1-S04 — Authorization
 - [x] M1-S05 — Cross-cutting API behaviour
-- [ ] M1-S06 — Audit service
+- [ ] M1-S06 — Audit service (AUTHORED: tenant-scoped service, filters, pagination, and tests written; Docker integration pending)
 - [ ] M1-S07 — CRUD APIs
 - [ ] M1-S08 — OpenAPI and client contract
 - [ ] M1-S09 — Demo seeding
@@ -152,6 +152,7 @@ Run from the repository root in PowerShell 7:
 - **M1-S01** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and the Testcontainers migration/append-only audit tests, and logs to `evidence/_pending/<UTC-date-time>.log`).
 - **M1-S02** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this also runs the Testcontainers tenant-isolation test, and logs to `evidence/_pending/<UTC-date-time>.log`).
 - **M1-S03** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this also runs the Testcontainers credential-store test, and logs to `evidence/_pending/<UTC-date-time>.log`).
+- **M1-S06** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Testcontainers audit filtering, pagination, and tenant-isolation checks, and logs to `evidence/_pending/<UTC-date-time>.log`).
 
 Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records that Docker CLI was unavailable in this environment.
 
@@ -164,7 +165,7 @@ Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records th
 
 ## Next actions
 
-1. M1-S06 audit service
+1. M1-S07 CRUD APIs
 2. Owner verification for M0-S02/M0-S03/M1-S01/M1-S02/M1-S03: `./scripts/dev.ps1 verify`
 3. Owner verification for M0-S04/M0-S06/M0-S07: `git push -u origin master`, then confirm CI
 4. M0 milestone verification and tag after owner results

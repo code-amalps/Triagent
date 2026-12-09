@@ -10,9 +10,12 @@ using Triagent.Api.Authentication;
 using Triagent.Api.Authorization;
 using Triagent.Api.Endpoints;
 using Triagent.Api.Errors;
+using Triagent.Api.Auditing;
 using Triagent.Api.Validation;
 using FluentValidation;
 using Triagent.Application.Tenancy;
+using Triagent.Application.Auditing;
+using Triagent.Infrastructure.Auditing;
 using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Authentication.Allowlisted;
 
@@ -37,6 +40,7 @@ builder.Services.AddProblemDetails(options =>
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
 builder.Services.AddScoped(typeof(ValidationEndpointFilter<>));
+builder.Services.AddScoped<IAuditLog, AuditLogService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IJobTenantScope, JobTenantScope>();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();

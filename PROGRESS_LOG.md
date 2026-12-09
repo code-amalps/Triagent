@@ -119,6 +119,14 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Blocked/Risks: none for this story.
 - Next: M1-S06 audit service.
 
+## 2026-12-09 10:22 (UTC) — Codex — M1-S06 audit service
+- Stories: M1-S06 (AUTHORED; audit service, tenant-scoped filters, pagination, and API route written; Docker integration pending)
+- Commits: pending; push pending until a remote is configured
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 39 passed; license check → pass; tracker check → pass; `./scripts/dev.ps1 verify` → Docker CLI unavailable; log: `evidence/_pending/2026-12-09-102157.log`.
+- Decisions: audit writes accept no tenant identifier and rely on the JWT-backed tenant context and existing save interceptor; summaries must be minimal/redacted; audit reads inherit the EF tenant filter and support deterministic paginated filtering. No business write endpoints exist yet; M1-S07 handlers will call this service for each state change.
+- Blocked/Risks: PostgreSQL filter, pagination, and tenant isolation integration checks were authored but could not run without Docker Desktop. Owner command: `./scripts/dev.ps1 verify`.
+- Next: M1-S07 CRUD APIs.
+
 ## 2026-12-09 08:46 (UTC) — Codex — M0-S05 resume and verify command
 - Stories: M0-S05 confirmed complete; M0-S02/M0-S03/M0-S04 authored pending owner verification
 - Commits: pending

@@ -81,7 +81,7 @@ Roles: **V**iewer, **O**perator, **A**pprover, **Ad**min. Each role includes tho
 ### Audit, analytics, admin
 | Method | Path | Role | Notes |
 |---|---|---|---|
-| GET | `/audit-events` | V | filters: executionId, correlationId, entityType, entityId, actorType, from, to |
+| GET | `/audit-events` | V | filters: executionId, correlationId, entityType, entityId, actorType, from, to; page/pageSize |
 | GET | `/audit-events/export?format=csv` | V | same filters |
 | GET | `/analytics/summary?from=&to=` | V | counts by outcome, rates, latency p50/p95, tokens, cost, blocked actions |
 | GET | `/analytics/timeseries?metric=&interval=` | V | |

@@ -9,6 +9,7 @@ using Shouldly;
 using Triagent.Api.Authorization;
 using Triagent.Api.Endpoints;
 using Triagent.Api.Authentication;
+using Triagent.Application.Auditing;
 using Triagent.Infrastructure.Authentication.Allowlisted;
 using Xunit;
 
@@ -49,6 +50,7 @@ public sealed class AuthorizationTests
         builder.Services.AddSingleton(JwtAuthSettings.FromConfiguration(builder.Configuration, builder.Environment));
         builder.Services.AddScoped<AuthenticationUserStore>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
         builder.Services.AddScoped<DevJwtTokenIssuer>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
+        builder.Services.AddScoped<IAuditLog>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
         await using var app = builder.Build();
         app.MapTriagentEndpoints();
 
@@ -72,5 +74,6 @@ public sealed class AuthorizationTests
 
         endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/auth/me");
         endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/auth/login");
+        endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/audit-events");
     }
 }
