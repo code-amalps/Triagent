@@ -2,17 +2,18 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-09 — M0-S01 build scaffold started.
-**Overall:** 0/64 stories done · 0/10 gates verified · **Current milestone:** M0
+**Last updated:** 2026-12-09 — M0-S01 foundation done; M0-S02 doctor added.
+**Overall:** 1/64 stories done · 0/10 gates verified · **Current milestone:** M0
 **Remote:** not yet pushed (see `OPEN_QUESTIONS.md` OQ-004)
 
 **Status vocabulary:** `TODO` · `IN-PROGRESS` · `DONE` (implemented + tests pass locally) · `VERIFIED` (evidence committed in `evidence/`) · `AUTHORED` (written but cannot be verified in the build environment) · `BLOCKED` (needs a human action; say which)
 
 ## How to run right now
 
-**Build scaffold only; demo is not runnable yet.** Prerequisite: .NET SDK 10.0.401 or later in the 10.0 feature band.
+**Build scaffold only; demo is not runnable yet.** Prerequisites: .NET SDK 10.0.401 or later in the 10.0 feature band, Node/npm, Git, Docker Desktop. `doctor` is available now.
 
 ```powershell
+./scripts/dev.ps1 doctor
 dotnet restore Triagent.sln --ignore-failed-sources -m:1
 dotnet build Triagent.sln --no-restore -m:1
 ```
@@ -23,7 +24,7 @@ After M0-S03 this section must list the exact working demo commands, URLs, and l
 
 | Milestone | Title | Stories done | Status | Tag | Completed |
 |---|---|---|---|---|---|
-| M0 | Foundations | 0/7 | TODO | — | — |
+| M0 | Foundations | 1/7 | IN-PROGRESS | — | — |
 | M1 | Core platform | 0/11 | TODO | — | — |
 | M2 | Integration hub | 0/7 | TODO | — | — |
 | M3 | Agent execution | 0/8 | TODO | — | — |
@@ -54,8 +55,8 @@ G4(b) real-model evaluation and Azure deployment are expected to remain `AUTHORE
 Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the Definition of Done in `docs/00-MASTER_BUILD_PROMPT.md` §6 is met.
 
 ### M0 — Foundations
-- [ ] M0-S01 — Repo conventions and build baseline (IN-PROGRESS: solution builds; automated tests and CI verification remain)
-- [ ] M0-S02 — Dev script and doctor
+- [x] M0-S01 — Repo conventions and build baseline
+- [ ] M0-S02 — Dev script and doctor (IN-PROGRESS: Docker daemon path cannot be verified in this environment)
 - [ ] M0-S03 — Compose skeleton
 - [ ] M0-S04 — CI pipeline
 - [ ] M0-S05 — Tracker integrity check
@@ -146,11 +147,11 @@ _None yet._ (List items here that are written but could not be run/verified, wit
 
 ## Next actions
 
-1. M0-S01 Repo conventions and build baseline
-2. Complete M0-S01 automated test and CI requirements
-3. M0-S02 Dev script and doctor
-4. M0-S03 Compose skeleton
-5. M0-S04 Tracker integrity check
+1. Verify M0-S02 doctor with Docker Desktop running
+2. M0-S03 Compose skeleton
+3. M0-S04 CI pipeline
+4. M0-S05 Tracker integrity check
+5. M0-S06 Logging, correlation, telemetry skeleton
 
 ## Known issues
 
