@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore Triagent.sln --ignore-failed-sources -m:1
+      - name: Build
+        run: dotnet build Triagent.sln --configuration Release --no-restore -m:1
+      - name: Test
+        run: dotnet test Triagent.sln --configuration Release --no-build --no-restore -m:1
+      - name: Check package licenses
+        shell: pwsh
+        run: ./scripts/check-licenses.ps1
+      - name: Scan vulnerable packages
+        shell: pwsh
+        run: |
+          $projects = Get-ChildItem src, tools -Filter '*.csproj' -Recurse
+          foreach ($project in $projects) {
+            dotnet package list --project $project.FullName --vulnerable --include-transitive --no-restore
+            if ($LASTEXITCODE -ne 0) { throw "Vulnerability scan failed for $($project.Name)." }
+          }
+
+  docker:
+    name: Build Compose images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images
+        run: docker compose --file deploy/docker-compose.yml build
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  frontend:
+    name: Frontend build and dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Report frontend scaffold status
+        run: |
+          if [ -f web/triagent-web/package.json ]; then
+            echo "Angular package manifest found; frontend CI steps will be enabled with M1-S10."
+          else
+            echo "Angular is not scaffolded yet; frontend checks are deferred to M1-S10."
+          fi

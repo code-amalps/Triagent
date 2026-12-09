@@ -2,7 +2,7 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-09 — M0-S03 compose skeleton authored; Docker verification unavailable.
+**Last updated:** 2026-12-09 — M0-S04 CI workflow authored; hosted run pending.
 **Overall:** 1/64 stories done · 0/10 gates verified · **Current milestone:** M0
 **Remote:** not yet pushed (see `OPEN_QUESTIONS.md` OQ-004)
 
@@ -57,9 +57,9 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 
 ### M0 — Foundations
 - [x] M0-S01 — Repo conventions and build baseline
-- [ ] M0-S02 — Dev script and doctor (IN-PROGRESS: Docker daemon path cannot be verified in this environment)
-- [ ] M0-S03 — Compose skeleton (IN-PROGRESS: Compose and smoke checks await Docker verification)
-- [ ] M0-S04 — CI pipeline
+- [ ] M0-S02 — Dev script and doctor (BLOCKED: Docker Desktop unavailable in this environment)
+- [ ] M0-S03 — Compose skeleton (BLOCKED: Compose and smoke checks require Docker Desktop)
+- [ ] M0-S04 — CI pipeline (IN-PROGRESS: workflow not run on GitHub; no remote configured)
 - [ ] M0-S05 — Tracker integrity check
 - [ ] M0-S06 — Logging, correlation, telemetry skeleton
 - [ ] M0-S07 — Project hygiene docs
@@ -148,11 +148,11 @@ _None yet._ (List items here that are written but could not be run/verified, wit
 
 ## Next actions
 
-1. Run `scripts/dev.ps1 doctor` with Docker Desktop running
-2. Run `scripts/dev.ps1 up` and `scripts/smoke.ps1` on Docker Desktop
-3. M0-S04 CI pipeline
-4. M0-S05 Tracker integrity check
-5. M0-S06 Logging, correlation, telemetry skeleton
+1. M0-S05 Tracker integrity check
+2. M0-S06 Logging, correlation, telemetry skeleton
+3. M0-S07 Project hygiene docs
+4. Verify M0-S02 doctor with Docker Desktop
+5. Verify M0-S03 compose startup and smoke checks with Docker Desktop
 
 ## Known issues
 

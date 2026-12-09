@@ -46,3 +46,19 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: Compose uses pinned major/minor image tags, dev-only `.env.example` values, and health checks; `up` waits for Compose health then runs `scripts/smoke.ps1`.
 - Blocked/Risks: Docker CLI is absent, so Compose config, image builds, health checks, and HTTP smoke checks have not run. No Git remote; push pending.
 - Next: run doctor, Compose startup, and smoke checks with Docker Desktop; then continue M0-S04.
+
+## 2026-12-09 08:37 (UTC) — Codex — M0-S03 environment blocker
+- Stories: M0-S02 (blocked: Docker Desktop unavailable), M0-S03 (blocked: Docker Desktop unavailable)
+- Commits: `aa3dec7 feat(m0-s03): add compose health skeleton`
+- Verification: .NET solution build → pass, 8 projects, 0 warnings, 0 errors; `scripts/dev.ps1 up` → exit 1 with an explicit missing-Docker message; license check → pass.
+- Decisions: proceeded to the next independent story per the master prompt's missing-prerequisite rule.
+- Blocked/Risks: compose configuration and service smoke tests require Docker Desktop; no remote is configured, so pushes remain pending.
+- Next: M0-S04 CI pipeline.
+
+## 2026-12-09 08:37 (UTC) — Codex — M0-S04 CI pipeline
+- Stories: M0-S04 (in progress)
+- Commits: pending
+- Verification: Python YAML parse of `.github/workflows/ci.yml` → pass; `scripts/check-licenses.ps1` → pass; vulnerability audit across 8 projects → no vulnerable packages found; GitHub-hosted CI not run.
+- Decisions: dependency vulnerability audit runs per project with `dotnet package list --project ... --no-restore`; frontend checks report deferred until M1-S10 creates the Angular app.
+- Blocked/Risks: no GitHub remote is configured, so hosted CI and pushes are pending; Docker unavailable for the local Compose build.
+- Next: M0-S05 tracker integrity check.
