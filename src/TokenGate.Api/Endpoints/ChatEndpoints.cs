@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using TokenGate.Api.Logging;
 using TokenGate.Api.Middleware;
 using TokenGate.Core;
 using TokenGate.Core.Auth;
@@ -42,6 +43,7 @@ public static class ChatEndpoints
         BudgetService budgets,
         IOptions<MockProviderOptions> mockOptions,
         IOptions<AuthOptions> authOptions,
+        PayloadLogger payloadLogger,
         ILoggerFactory loggerFactory)
     {
         var principal = context.Items[GatewayAuthenticationMiddleware.PrincipalItemKey] as GatewayPrincipal
@@ -114,6 +116,7 @@ public static class ChatEndpoints
                 cacheEligible,
                 refreshCache,
                 mockOptions.Value,
+                payloadLogger,
                 decision,
                 recordContext,
                 clientWantsUsage,
@@ -132,6 +135,7 @@ public static class ChatEndpoints
                     entry,
                     records,
                     recordContext,
+                    payloadLogger,
                     stopwatch,
                     logger);
                 return;
@@ -212,6 +216,12 @@ public static class ChatEndpoints
             cacheStatus: cacheEligible ? CacheStatuses.Miss : CacheStatuses.Bypass,
             decision: effective));
 
+        payloadLogger.Capture(
+            principal,
+            requestId,
+            request,
+            BuildResponseText(response.Choices.FirstOrDefault()?.Message));
+
         if (cacheKey is not null && cache.IsStorable(response.Choices.FirstOrDefault()?.FinishReason))
         {
             await StoreResponseAsync(
@@ -253,6 +263,7 @@ public static class ChatEndpoints
         bool cacheEligible,
         bool refreshCache,
         MockProviderOptions mockOptions,
+        PayloadLogger payloadLogger,
         RouteDecision decision,
         RecordContext recordContext,
         bool clientWantsUsage,
@@ -269,6 +280,7 @@ public static class ChatEndpoints
                     entry,
                     records,
                     recordContext,
+                    payloadLogger,
                     clientWantsUsage,
                     stopwatch,
                     logger);
@@ -391,6 +403,12 @@ public static class ChatEndpoints
                 finishReason: finishReason,
                 cacheStatus: cacheEligible ? CacheStatuses.Miss : CacheStatuses.Bypass));
 
+            payloadLogger.Capture(
+                recordContext.Principal,
+                recordContext.RequestId,
+                request,
+                BuildResponseText(content.ToString(), toolCalls));
+
             logger.LogInformation(
                 "chat.stream tenant={TenantId} request={RequestId} deployment={Deployment} fallbackFrom={FallbackFrom} promptTokens={PromptTokens} completionTokens={CompletionTokens} costUsd={CostUsd} estimated={Estimated}",
                 recordContext.Principal.TenantId,
@@ -475,6 +493,7 @@ public static class ChatEndpoints
         CacheEntry entry,
         IRequestRecordWriter records,
         RecordContext recordContext,
+        PayloadLogger payloadLogger,
         Stopwatch stopwatch,
         ILogger logger)
     {
@@ -498,6 +517,12 @@ public static class ChatEndpoints
             tokensSaved: entry.TokensSaved,
             costAvoidedUsd: entry.CostAvoidedUsd));
 
+        payloadLogger.Capture(
+            recordContext.Principal,
+            recordContext.RequestId,
+            recordContext.Request,
+            BuildResponseText(entry.Response.Choices.FirstOrDefault()?.Message));
+
         logger.LogInformation(
             "chat.cache.hit tenant={TenantId} request={RequestId} deployment={Deployment} tokensSaved={TokensSaved} costAvoidedUsd={CostAvoidedUsd} latencyMs={LatencyMs}",
             recordContext.Principal.TenantId,
@@ -515,6 +540,7 @@ public static class ChatEndpoints
         CacheEntry entry,
         IRequestRecordWriter records,
         RecordContext recordContext,
+        PayloadLogger payloadLogger,
         bool clientWantsUsage,
         Stopwatch stopwatch,
         ILogger logger)
@@ -554,6 +580,12 @@ public static class ChatEndpoints
                 cacheStatus: CacheStatuses.HitExact,
                 tokensSaved: entry.TokensSaved,
                 costAvoidedUsd: entry.CostAvoidedUsd));
+
+            payloadLogger.Capture(
+                recordContext.Principal,
+                recordContext.RequestId,
+                recordContext.Request,
+                BuildResponseText(entry.Response.Choices.FirstOrDefault()?.Message));
 
             logger.LogInformation(
                 "chat.cache.stream.hit tenant={TenantId} request={RequestId} deployment={Deployment} tokensSaved={TokensSaved} costAvoidedUsd={CostAvoidedUsd} latencyMs={LatencyMs}",
@@ -615,6 +647,20 @@ public static class ChatEndpoints
         }
 
         return message;
+    }
+
+    private static string? BuildResponseText(ChatMessage? message) =>
+        message is null ? null : BuildResponseText(message.GetText(), message.ToolCalls);
+
+    private static string? BuildResponseText(string content, List<JsonElement>? toolCalls)
+    {
+        if (toolCalls is { Count: > 0 })
+        {
+            var calls = JsonSerializer.Serialize(toolCalls, JsonDefaults.Api);
+            return string.IsNullOrEmpty(content) ? $"[tool_calls: {calls}]" : $"{content}\n[tool_calls: {calls}]";
+        }
+
+        return string.IsNullOrEmpty(content) ? null : content;
     }
 
     private static IEnumerable<ChatCompletionChunk> BuildReplayChunks(

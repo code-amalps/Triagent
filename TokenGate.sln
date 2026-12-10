@@ -37,6 +37,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "openai-dotnet-client", "ope
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenAiDotnetSample", "samples\openai-dotnet-client\OpenAiDotnetSample.csproj", "{FECD2438-AE72-47F2-B2A9-B583ABF877A2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TokenGate.Evaluation.Tests", "tests\TokenGate.Evaluation.Tests\TokenGate.Evaluation.Tests.csproj", "{AE37CBC6-E45E-4076-B6B0-4CF6276EB035}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -203,6 +205,18 @@ Global
 		{FECD2438-AE72-47F2-B2A9-B583ABF877A2}.Release|x64.Build.0 = Release|Any CPU
 		{FECD2438-AE72-47F2-B2A9-B583ABF877A2}.Release|x86.ActiveCfg = Release|Any CPU
 		{FECD2438-AE72-47F2-B2A9-B583ABF877A2}.Release|x86.Build.0 = Release|Any CPU
+		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035}.Debug|x64.Build.0 = Debug|Any CPU
+		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035}.Debug|x86.Build.0 = Debug|Any CPU
+		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035}.Release|x64.ActiveCfg = Release|Any CPU
+		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035}.Release|x64.Build.0 = Release|Any CPU
+		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035}.Release|x86.ActiveCfg = Release|Any CPU
+		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -222,5 +236,6 @@ Global
 		{685FE4FD-B3D6-4F6C-943F-3D6E8824EBAB} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{D35D8364-CE5F-7BDC-3912-1D132C752287} = {5D20AA90-6969-D8BD-9DCD-8634F4692FDA}
 		{FECD2438-AE72-47F2-B2A9-B583ABF877A2} = {D35D8364-CE5F-7BDC-3912-1D132C752287}
+		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

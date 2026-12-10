@@ -14,6 +14,8 @@ const summary: UsageSummary = {
   cacheHitRatio: 5 / 12,
   tokensSaved: 80,
   costAvoidedUsd: 0.21,
+  internalRequests: 0,
+  internalCostUsd: 0,
 };
 
 const series: UsageTimeSeriesPoint[] = [

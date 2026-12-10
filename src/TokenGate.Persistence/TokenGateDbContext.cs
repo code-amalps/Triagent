@@ -34,6 +34,14 @@ public sealed class TokenGateDbContext : DbContext
 
     public DbSet<RequestRecord> Requests => Set<RequestRecord>();
 
+    public DbSet<RequestPayloadEntity> RequestPayloads => Set<RequestPayloadEntity>();
+
+    public DbSet<FeedbackEntity> Feedback => Set<FeedbackEntity>();
+
+    public DbSet<EvalResultEntity> EvalResults => Set<EvalResultEntity>();
+
+    public DbSet<EvalRunEntity> EvalRuns => Set<EvalRunEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Tenant>(entity =>
@@ -156,6 +164,60 @@ public sealed class TokenGateDbContext : DbContext
             entity.HasIndex(x => new { x.ExperimentId, x.Variant });
         });
 
+        modelBuilder.Entity<RequestPayloadEntity>(entity =>
+        {
+            entity.ToTable("RequestPayloads");
+            entity.HasKey(x => x.RequestId);
+            entity.Property(x => x.RequestId).HasMaxLength(26);
+            entity.Property(x => x.TenantId).HasMaxLength(26).IsRequired();
+            entity.Property(x => x.PromptRedacted).IsRequired();
+            entity.HasIndex(x => x.ExpiresAt);
+            entity.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        });
+
+        modelBuilder.Entity<FeedbackEntity>(entity =>
+        {
+            entity.ToTable("Feedback");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedOnAdd();
+            entity.Property(x => x.RequestId).HasMaxLength(26).IsRequired();
+            entity.Property(x => x.Rating).HasMaxLength(10).IsRequired();
+            entity.Property(x => x.Comment).HasMaxLength(1000);
+            entity.HasIndex(x => x.RequestId);
+            entity.HasOne<RequestRecord>().WithMany().HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EvalResultEntity>(entity =>
+        {
+            entity.ToTable("EvalResults");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedOnAdd();
+            entity.Property(x => x.RequestId).HasMaxLength(26).IsRequired();
+            entity.Property(x => x.TenantId).HasMaxLength(26).IsRequired();
+            entity.Property(x => x.JudgeModel).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.RubricVersion).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Reasoning).HasMaxLength(2000);
+            entity.Property(x => x.JudgeError).HasMaxLength(200);
+            entity.HasIndex(x => x.RequestId);
+            entity.HasIndex(x => new { x.TenantId, x.CreatedAt });
+            entity.HasOne<RequestRecord>().WithMany().HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EvalRunEntity>(entity =>
+        {
+            entity.ToTable("EvalRuns");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(26);
+            entity.Property(x => x.TenantId).HasMaxLength(26).IsRequired();
+            entity.Property(x => x.ExperimentId).HasMaxLength(100);
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.JudgeModel).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.RubricVersion).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.CreatedBy).HasMaxLength(64);
+            entity.Property(x => x.Error).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        });
+
         if (IsSqlite())
         {
             // SQLite cannot aggregate decimals reliably. Store money as scaled integers so
@@ -201,6 +263,15 @@ public sealed class TokenGateDbContext : DbContext
             modelBuilder.Entity<ApiKeyEntity>().Property(x => x.RevokedAt).HasConversion(nullableDateConverter);
             modelBuilder.Entity<ApiKeyEntity>().Property(x => x.LastUsedAt).HasConversion(nullableDateConverter);
             modelBuilder.Entity<AuditEntry>().Property(x => x.CreatedAt).HasConversion(dateConverter);
+            modelBuilder.Entity<RequestPayloadEntity>().Property(x => x.ExpiresAt).HasConversion(dateConverter);
+            modelBuilder.Entity<RequestPayloadEntity>().Property(x => x.CreatedAt).HasConversion(dateConverter);
+            modelBuilder.Entity<FeedbackEntity>().Property(x => x.CreatedAt).HasConversion(dateConverter);
+            modelBuilder.Entity<EvalResultEntity>().Property(x => x.CreatedAt).HasConversion(dateConverter);
+            modelBuilder.Entity<EvalRunEntity>().Property(x => x.From).HasConversion(dateConverter);
+            modelBuilder.Entity<EvalRunEntity>().Property(x => x.To).HasConversion(dateConverter);
+            modelBuilder.Entity<EvalRunEntity>().Property(x => x.CreatedAt).HasConversion(dateConverter);
+            modelBuilder.Entity<EvalRunEntity>().Property(x => x.StartedAt).HasConversion(nullableDateConverter);
+            modelBuilder.Entity<EvalRunEntity>().Property(x => x.CompletedAt).HasConversion(nullableDateConverter);
         }
         else
         {

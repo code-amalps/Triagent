@@ -280,3 +280,74 @@ and team names are unique inside a tenant. Tenants and teams are renamed with `P
 recreated so ids and references stay stable. A tenant create request can also create its first
 team in the same transaction, which the setup and dashboard flows use. Viewers can list tenants
 and teams but only their own tenant; all writes remain admin-only.
+
+## D035 - Payload capture is opt-in, sampled and fail-open
+
+`PayloadLogging` controls capture globally and each key must also have `AllowLogging`. A request
+is captured only when both are on and the `SampleRate` sampler selects it. Redacted payloads are
+queued through a bounded channel and written by a background service; a full queue or a failing
+database increments `dropped`/`failed` and never blocks or fails the gateway response. The writer
+also redacts before enqueueing, so raw text never reaches persistence. Payloads carry an
+`ExpiresAt` computed from `RetentionDays`, and `PayloadRetentionService` deletes expired rows on
+an interval. The Requests drawer shows the redacted prompt, response, redaction count and
+retention deadline, or an explicit "not retained" explanation.
+
+## D036 - Redaction is best effort, checksum-validated and measured against a corpus
+
+`IRedactor`/`RegexRedactor` detect emails, E.164 and North-American phones, Luhn-valid payment
+cards, ISO 13616 IBANs, gateway/provider API key shapes, JWTs and operator-supplied custom
+patterns. Card and IBAN candidates are validated before replacement so dates, order ids,
+versions, UUIDs and non-Luhn digit strings survive. The 55-case corpus in
+`tests/TokenGate.Evaluation.Tests/RedactionCorpusTests.cs` mixes 30 false-positive traps with
+sensitive cases and scores case-level precision and recall independently; the suite asserts a
+95% floor and currently reports 100% for both. The gaps (names, addresses, unchecksummed account
+numbers, deliberate obfuscation) are documented in `docs/REDACTION.md`; redaction is a safety
+net, not a guarantee.
+
+## D037 - Judge calls reuse the gateway provider path and are excluded from savings
+
+`EvalWorker` samples logged, successful, non-internal requests and calls `IProviderExecutor`
+directly with the configured judge deployment (`Evaluation:JudgeDeployment`, default
+`mock-large`). It does not route through the public HTTP endpoint, so it cannot recurse into
+evaluation. Every judge call is recorded in `Requests` with `Internal = true`, `App =
+"evaluation"` and `Feature = "judge"`; cost is recorded, but internal rows are excluded from
+cache/token savings totals and surface as separate `internalRequests`/`internalCostUsd` summary
+fields. Automatic sampling runs on `WorkerIntervalSeconds` at `SampleRate`; manual runs are
+queued from `POST /admin/v1/evals/runs`.
+
+## D038 - The judge rubric is versioned and strict JSON only
+
+Rubric `v1` lives in `JudgeRubric` with a stable `Version`, a marker string used by the mock
+provider to recognise judge calls, and an explicit schema
+(`correctness`, `helpfulness`, `groundedness|null`, `reasoning`). Parsing is strict: one JSON
+object, no markdown fences, no trailing commentary, no unknown keys, no fractional scores, and
+1–5 bounds. A failed parse triggers exactly one retry; a second failure persists an
+`EvalResults` row with `JudgeError` instead of inventing a score. Bumping the rubric requires a
+new `Version` so historical rows stay explainable.
+
+## D039 - Variant comparison reports mean, std dev, bootstrap CI, percentiles and feedback
+
+`GET /admin/v1/evals/compare` groups non-internal requests by `variant` (falling back to the
+served deployment), joins judge results and feedback, and returns per variant: request/judged
+counts, mean of correctness and helpfulness, sample standard deviation, a deterministic 95%
+bootstrap mean interval (1000 resamples, fixed seed), per-dimension averages, thumbs up/down and
+ratio, total and per-1k cost, p50/p95 latency, a 1–5 score distribution and the five lowest-scoring
+examples with redacted prompt excerpts. Request counts include unjudged traffic so cost and
+latency remain representative; score metrics use only judged rows.
+
+## D040 - Demo A/B data is explicit and deterministic
+
+Fresh databases have no evaluation data, so the Evaluations page exposes an admin-only "Seed demo
+A/B data" action backed by `POST /admin/v1/evals/demo-seed`. It writes 40 deterministic requests
+for experiment `homepage` (20 `mock-small`, 20 `mock-large`) plus payloads, judge scores,
+feedback and a completed run, and is idempotent per tenant. This avoids silently mixing synthetic
+rows into normal seeding and keeps the numbers explainable: the mock judge scores `mock-large`
+higher than `mock-small`.
+
+## D041 - Evaluation configuration is ordinary appsettings
+
+`PayloadLogging`, `Evaluation` and `Redaction` are bound from configuration and reported by
+`GET /admin/v1/runtime`; no new config store was invented. Defaults are logging enabled, 30-day
+retention, 5% automatic judge sampling, a 60-second worker interval and a 25-request batch. The
+dashboard's Settings page shows the effective values and rubric version, and custom redaction
+patterns are a simple name/regex list.

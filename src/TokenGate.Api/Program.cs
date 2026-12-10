@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TokenGate.Api.Auth;
 using TokenGate.Api.Endpoints;
+using TokenGate.Api.Logging;
 using TokenGate.Api.Middleware;
 using TokenGate.Api.Routing;
 using TokenGate.Cache;
@@ -18,10 +19,12 @@ using TokenGate.Core.Pricing;
 using TokenGate.Core.Providers;
 using TokenGate.Core.Resilience;
 using TokenGate.Core.Routing;
+using TokenGate.Evaluation.Redaction;
 using TokenGate.Persistence;
 using TokenGate.Persistence.Auth;
 using TokenGate.Providers;
 using TokenGate.Providers.Mock;
+using TokenGate.Workers.Evaluation;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -42,6 +45,9 @@ builder.Services.Configure<RedisOptions>(builder.Configuration.GetSection("Redis
 builder.Services.Configure<MockProviderOptions>(builder.Configuration.GetSection("Providers:Mock"));
 builder.Services.Configure<OpenAiCompatibleOptions>(builder.Configuration.GetSection("Providers:OpenAICompat"));
 builder.Services.Configure<AzureOpenAiOptions>(builder.Configuration.GetSection("Providers:AzureOpenAI"));
+builder.Services.Configure<PayloadLoggingOptions>(builder.Configuration.GetSection("PayloadLogging"));
+builder.Services.Configure<EvaluationOptions>(builder.Configuration.GetSection("Evaluation"));
+builder.Services.Configure<RedactionOptions>(builder.Configuration.GetSection("Redaction"));
 
 builder.Services.AddHttpClient("providers", client =>
 {
@@ -62,6 +68,10 @@ builder.Services.AddSingleton<CircuitBreaker>();
 builder.Services.AddSingleton<IProviderExecutor, ProviderExecutor>();
 builder.Services.AddSingleton<IDeploymentResolver, DeploymentResolver>();
 builder.Services.AddSingleton<IPricingService, DeploymentPricingService>();
+builder.Services.AddSingleton<IRedactor>(sp => new RegexRedactor(
+    sp.GetRequiredService<IOptions<RedactionOptions>>().Value.CustomPatterns));
+builder.Services.AddSingleton<PayloadLogger>();
+builder.Services.AddScoped<TokenGate.Api.Evaluation.EvalQueryService>();
 
 builder.Services.AddSingleton<InMemorySpendStore>();
 builder.Services.AddSingleton(sp => new RedisSpendStore(
@@ -102,6 +112,8 @@ builder.Services.AddTokenGateCache();
 builder.Services.AddSingleton<IApiKeyStore, CompositeApiKeyStore>();
 builder.Services.AddSingleton<ApiKeyUsageTracker>();
 builder.Services.AddHostedService<TokenGate.Api.Background.ApiKeyUsageFlushService>();
+builder.Services.AddSingleton<EvalWorker>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<EvalWorker>());
 
 var app = builder.Build();
 
@@ -155,7 +167,9 @@ app.MapGet("/readyz", async (TokenGateDbContext db, IRequestRecordWriter writer,
 
 app.MapChatEndpoints();
 app.MapModelsEndpoints();
+app.MapFeedbackEndpoints();
 app.MapAdminEndpoints();
+app.MapEvalEndpoints();
 app.MapAccessEndpoints();
 app.MapSetupEndpoints();
 

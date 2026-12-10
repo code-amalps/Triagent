@@ -22,6 +22,8 @@ export interface UsageSummary {
   cacheHitRatio: number;
   tokensSaved: number;
   costAvoidedUsd: number;
+  internalRequests: number;
+  internalCostUsd: number;
 }
 
 export interface UsageTimeSeriesPoint {
@@ -245,7 +247,116 @@ export interface RuntimeInfo {
     openAiCompat: boolean;
     azureOpenAi: boolean;
   };
-  payloadLogging: string;
+  payloadLogging: {
+    enabled: boolean;
+    sampleRate: number;
+    retentionDays: number;
+    maxPromptChars: number;
+    maxResponseChars: number;
+  };
+  evaluation: {
+    enabled: boolean;
+    sampleRate: number;
+    workerIntervalSeconds: number;
+    batchSize: number;
+    judgeDeployment: string;
+    rubricVersion: string;
+  };
+}
+
+export interface RequestPayloadDetail {
+  promptRedacted: string;
+  responseRedacted: string | null;
+  redactionCount: number;
+  expiresAt: string;
+}
+
+export interface FeedbackDetail {
+  id: number;
+  rating: 'up' | 'down' | string;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface EvalDetail {
+  id: number;
+  judgeModel: string;
+  rubricVersion: string;
+  correctness: number | null;
+  helpfulness: number | null;
+  groundedness: number | null;
+  reasoning: string | null;
+  judgeError: string | null;
+  createdAt: string;
+}
+
+export interface RequestDetail extends RequestRecord {
+  payload: RequestPayloadDetail | null;
+  feedback: FeedbackDetail[];
+  evaluations: EvalDetail[];
+}
+
+export interface VariantEvaluation {
+  variant: string;
+  requests: number;
+  judged: number;
+  judgeErrors: number;
+  meanScore: number | null;
+  standardDeviation: number | null;
+  ciLower: number | null;
+  ciUpper: number | null;
+  correctness: number | null;
+  helpfulness: number | null;
+  groundedness: number | null;
+  thumbsUp: number;
+  thumbsDown: number;
+  thumbsRatio: number | null;
+  costUsd: number;
+  costPer1kUsd: number;
+  p50LatencyMs: number;
+  p95LatencyMs: number;
+  scoreDistribution: number[];
+  worstExamples: WorstExample[];
+}
+
+export interface WorstExample {
+  requestId: string;
+  variant: string;
+  score: number;
+  promptExcerpt: string;
+  reasoning: string | null;
+}
+
+export interface EvalCompareResult {
+  experimentId: string | null;
+  from: string;
+  to: string;
+  variants: VariantEvaluation[];
+}
+
+export interface EvalRunRow {
+  id: string;
+  tenantId: string;
+  from: string;
+  to: string;
+  experimentId: string | null;
+  status: string;
+  judgeModel: string;
+  rubricVersion: string;
+  sampled: number;
+  evaluated: number;
+  errors: number;
+  createdBy: string | null;
+  error: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
+export interface EvalDemoResult {
+  experimentId: string;
+  requests: number;
+  message: string;
 }
 
 export interface BudgetInput {

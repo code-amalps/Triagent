@@ -34,7 +34,10 @@ public sealed class RuntimeAdminTests : IDisposable
             JsonValueKind.False);
         runtime.GetProperty("routing").GetProperty("deployments").GetArrayLength().Should().BePositive();
         runtime.GetProperty("providers").GetProperty("mock").GetBoolean().Should().BeTrue();
-        runtime.GetProperty("payloadLogging").GetString().Should().NotBeNullOrWhiteSpace();
+        runtime.GetProperty("payloadLogging").GetProperty("enabled").GetBoolean().Should().BeTrue();
+        runtime.GetProperty("payloadLogging").GetProperty("retentionDays").GetInt32().Should().BePositive();
+        runtime.GetProperty("evaluation").GetProperty("rubricVersion").GetString().Should().Be("v1");
+        runtime.GetProperty("evaluation").GetProperty("judgeDeployment").GetString().Should().NotBeNullOrWhiteSpace();
 
         PropertyNames(runtime.GetProperty("cache")).Should().NotContain("connectionString");
         PropertyNames(runtime.GetProperty("providers")).Should().Contain("openAiCompat");

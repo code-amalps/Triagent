@@ -4,7 +4,8 @@ TokenGate is an OpenAI-compatible LLM gateway. Point an existing OpenAI SDK at i
 only the base URL and key, and get response caching, cost-aware model routing, token and cost
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
-> **Status:** active build. P0-P6 (foundations through the Angular dashboard) are complete.
+> **Status:** active build. P0-P7 (foundations through payload logging, redaction and evaluation)
+> are complete.
 
 ## Why
 
@@ -57,13 +58,15 @@ npm install
 npm start                             # http://localhost:4200
 ```
 
-Pages: Overview, Spend breakdown, Cache & routing, Requests explorer, Budgets & alerts,
-Tenants & teams, Audit log and Settings (keys, pricing, routing JSON). Sign in with an admin key to
-manage the gateway, or a viewer key for read-only dashboards. The shell shows the active role and
-key prefix; **Sign out** clears the key. If the API has no admin key yet, the app opens the
-first-run wizard instead, creates the first tenant and admin key, and shows that key once. The
-development admin key from `appsettings.json` is still offered as a one-click sign-in while
-`Auth:DevAdminKey` is configured.
+Pages: Overview, Spend breakdown, Cache & routing, Requests explorer, Evaluations, Budgets &
+alerts, Tenants & teams, Audit log and Settings (keys, pricing, routing JSON). Request details show
+redacted prompt/response payloads, judge scores and user feedback. Evaluations compares prompt
+variants with bootstrap confidence intervals, score distributions and worst examples. Sign in with
+an admin key to manage the gateway, or a viewer key for read-only dashboards. The shell shows the
+active role and key prefix; **Sign out** clears the key. If the API has no admin key yet, the app
+opens the first-run wizard instead, creates the first tenant and admin key, and shows that key
+once. The development admin key from `appsettings.json` is still offered as a one-click sign-in
+while `Auth:DevAdminKey` is configured.
 
 `docker compose -f deploy/docker-compose.yml up --build` also runs the UI behind nginx on
 `http://localhost:8081`, proxying the API on the same origin.
@@ -71,6 +74,8 @@ development admin key from `appsettings.json` is still offered as a one-click si
 ### Screenshots
 
 ![Overview in light theme](docs/img/dashboard-overview-light.jpg)
+
+![Evaluations: variant comparison, bootstrap confidence intervals and worst examples](docs/img/dashboard-evaluations.jpg)
 
 | Spend breakdown | Cache & routing |
 |---|---|
@@ -96,7 +101,8 @@ cd web/tokengate-ui; npm test
 ```
 
 Configuration lives in `src/TokenGate.Api/appsettings.json`; secrets belong in environment
-variables or a local, git-ignored file. See `docs/DECISIONS.md` for the running decision log.
+variables or a local, git-ignored file. See `docs/DECISIONS.md` for the running decision log and
+`docs/REDACTION.md` for the payload-redaction corpus, measured precision/recall and known gaps.
 
 ## License
 

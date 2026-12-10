@@ -29,6 +29,7 @@ export class Shell {
     { path: 'spend', label: 'Spend breakdown', icon: 'spend', hint: 'Teams, apps, models' },
     { path: 'cache-routing', label: 'Cache & routing', icon: 'database', hint: 'Hits, routes' },
     { path: 'requests', label: 'Requests', icon: 'list', hint: 'Explorer' },
+    { path: 'evaluations', label: 'Evaluations', icon: 'activity', hint: 'Quality and A/B' },
     { path: 'budgets', label: 'Budgets & alerts', icon: 'wallet', hint: 'Limits' },
     { path: 'access', label: 'Tenants & teams', icon: 'key', hint: 'Ownership' },
     { path: 'audit', label: 'Audit log', icon: 'list', hint: 'Every change' },

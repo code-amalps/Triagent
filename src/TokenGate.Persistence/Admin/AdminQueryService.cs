@@ -12,7 +12,9 @@ public sealed record UsageSummary(
     long CacheHits,
     double CacheHitRatio,
     long TokensSaved,
-    decimal CostAvoidedUsd);
+    decimal CostAvoidedUsd,
+    long InternalRequests,
+    decimal InternalCostUsd);
 
 /// <summary>One bucket in a usage time series.</summary>
 public sealed record UsageTimeSeriesPoint(
@@ -63,8 +65,13 @@ public sealed class AdminQueryService
         var cacheHits = await query.LongCountAsync(
             x => x.CacheStatus == CacheStatuses.HitExact || x.CacheStatus == CacheStatuses.HitSemantic,
             cancellationToken);
-        var tokensSaved = await query.SumAsync(x => (long)x.TokensSaved, cancellationToken);
-        var costAvoided = await query.SumAsync(x => x.CostAvoidedUsd, cancellationToken);
+        var tokensSaved = await query.Where(x => !x.Internal)
+            .SumAsync(x => (long)x.TokensSaved, cancellationToken);
+        var costAvoided = await query.Where(x => !x.Internal)
+            .SumAsync(x => x.CostAvoidedUsd, cancellationToken);
+        var internalRequests = await query.LongCountAsync(x => x.Internal, cancellationToken);
+        var internalCost = await query.Where(x => x.Internal)
+            .SumAsync(x => x.CostUsd, cancellationToken);
 
         return new UsageSummary(
             requests,
@@ -74,7 +81,9 @@ public sealed class AdminQueryService
             cacheHits,
             requests == 0 ? 0 : (double)cacheHits / requests,
             tokensSaved,
-            costAvoided);
+            costAvoided,
+            internalRequests,
+            internalCost);
     }
 
     public async Task<IReadOnlyList<UsageTimeSeriesPoint>> GetTimeSeriesAsync(

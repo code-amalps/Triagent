@@ -10,12 +10,15 @@ import {
   CacheStats,
   CreatedKey,
   DateRange,
+  EvalCompareResult,
+  EvalDemoResult,
+  EvalRunRow,
   MeteringStats,
   PageEnvelope,
   PriceRow,
   Profile,
+  RequestDetail,
   RequestPage,
-  RequestRecord,
   RoutingConfigResponse,
   RoutingVersionRow,
   RuntimeInfo,
@@ -139,8 +142,43 @@ export class ApiService {
     return this.http.get<RequestPage>(`${ADMIN}/requests`, { params });
   }
 
-  request(id: string): Observable<RequestRecord> {
-    return this.http.get<RequestRecord>(`${ADMIN}/requests/${id}`);
+  request(id: string): Observable<RequestDetail> {
+    return this.http.get<RequestDetail>(`${ADMIN}/requests/${id}`);
+  }
+
+  evalsCompare(
+    range: DateRange,
+    experiment?: string | null,
+    tenant?: string | null,
+  ): Observable<EvalCompareResult> {
+    let params = this.rangeParams(range);
+    if (experiment) {
+      params = params.set('experiment', experiment);
+    }
+    if (tenant) {
+      params = params.set('tenant', tenant);
+    }
+    return this.http.get<EvalCompareResult>(`${ADMIN}/evals/compare`, { params });
+  }
+
+  evalRuns(limit = 50): Observable<PageEnvelope<EvalRunRow>> {
+    return this.http.get<PageEnvelope<EvalRunRow>>(`${ADMIN}/evals/runs`, {
+      params: new HttpParams().set('limit', limit),
+    });
+  }
+
+  startEvalRun(body: {
+    from?: string | null;
+    to?: string | null;
+    tenantId?: string | null;
+    experimentId?: string | null;
+    limit?: number | null;
+  }): Observable<EvalRunRow> {
+    return this.http.post<EvalRunRow>(`${ADMIN}/evals/runs`, body);
+  }
+
+  seedEvalDemo(): Observable<EvalDemoResult> {
+    return this.http.post<EvalDemoResult>(`${ADMIN}/evals/demo-seed`, null);
   }
 
   keys(): Observable<PageEnvelope<ApiKeyRow>> {

@@ -41,6 +41,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/requests/requests').then((m) => m.RequestsPage),
       },
       {
+        path: 'evaluations',
+        title: 'Evaluations · TokenGate',
+        loadComponent: () =>
+          import('./pages/evaluations/evaluations').then((m) => m.EvaluationsPage),
+      },
+      {
         path: 'budgets',
         title: 'Budgets · TokenGate',
         loadComponent: () => import('./pages/budgets/budgets').then((m) => m.BudgetsPage),

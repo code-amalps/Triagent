@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Options;
 using TokenGate.Core.Models;
 using TokenGate.Core.Providers;
@@ -147,6 +148,11 @@ public sealed class MockProvider : IProvider
             return custom;
         }
 
+        if (TryBuildJudgeAnswer(call) is { } judgeAnswer)
+        {
+            return judgeAnswer;
+        }
+
         var prompt = call.Request.GetLastUserText().Trim();
         if (prompt.Length == 0)
         {
@@ -159,6 +165,44 @@ public sealed class MockProvider : IProvider
         }
 
         return $"Mock answer from {call.Deployment.Model ?? call.Deployment.Deployment ?? "mock"}: {prompt}";
+    }
+
+    /// <summary>
+    /// Deterministic judge output for development and tests. The larger mock deployment scores
+    /// higher than the small one so seeded A/B comparisons show an explainable difference.
+    /// Real deployments receive the normal provider path and real judge model.
+    /// </summary>
+    private static string? TryBuildJudgeAnswer(ProviderCall call)
+    {
+        var isJudge = call.Request.Messages.Any(message =>
+            message.Role == "system" &&
+            message.GetText().Contains("TOKENGATE_EVAL_JUDGE_V1", StringComparison.Ordinal));
+        if (!isJudge)
+        {
+            return null;
+        }
+
+        var user = call.Request.GetLastUserText();
+        var large = user.Contains("mock-large", StringComparison.OrdinalIgnoreCase);
+        var small = user.Contains("mock-small", StringComparison.OrdinalIgnoreCase);
+        var hasContext = user.Contains("\"hasContext\":true", StringComparison.OrdinalIgnoreCase);
+
+        var correctness = large ? 5 : small ? 3 : 4;
+        var helpfulness = large ? 5 : small ? 4 : 4;
+        int? groundedness = hasContext ? (large ? 5 : 4) : null;
+        var reasoning = large
+            ? "clear, complete and well grounded in the supplied answer"
+            : small
+                ? "answers the question but omits detail"
+                : "acceptable answer with minor gaps";
+
+        return JsonSerializer.Serialize(new
+        {
+            correctness,
+            helpfulness,
+            groundedness,
+            reasoning
+        });
     }
 
     private async Task ApplyLatencyAsync(ProviderCall call, CancellationToken cancellationToken)

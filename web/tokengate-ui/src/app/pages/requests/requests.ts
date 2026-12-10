@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ApiService, RequestFilter } from '../../core/api.service';
-import { RequestRecord } from '../../core/api.models';
+import { RequestDetail, RequestRecord } from '../../core/api.models';
 import {
   cacheStatusClass,
   dateTime,
@@ -251,12 +251,77 @@ import { RangePicker } from '../../shared/range-picker';
               </dl>
             </section>
 
+            <section class="stack">
+              <h3>Evaluation</h3>
+              @if (record.evaluations.length === 0) {
+                <p class="small muted">No judge result yet. The evaluation worker samples logged requests automatically.</p>
+              } @else {
+                @for (evaluation of record.evaluations; track evaluation.id) {
+                  <div class="inset-panel card-pad">
+                    <div class="row">
+                      <span class="badge badge-info">{{ evaluation.rubricVersion }}</span>
+                      <span class="small muted">{{ evaluation.judgeModel }}</span>
+                      <span class="spacer"></span>
+                      <span class="small muted">{{ dateTime(evaluation.createdAt) }}</span>
+                    </div>
+                    @if (evaluation.judgeError) {
+                      <p class="small" style="color: var(--danger-600)">Judge error: {{ evaluation.judgeError }}</p>
+                    } @else {
+                      <dl class="dl">
+                        <dt>Correctness</dt>
+                        <dd>{{ score(evaluation.correctness) }}</dd>
+                        <dt>Helpfulness</dt>
+                        <dd>{{ score(evaluation.helpfulness) }}</dd>
+                        <dt>Groundedness</dt>
+                        <dd>{{ score(evaluation.groundedness) }}</dd>
+                        <dt>Reasoning</dt>
+                        <dd>{{ evaluation.reasoning ?? '—' }}</dd>
+                      </dl>
+                    }
+                  </div>
+                }
+              }
+            </section>
+
+            <section class="stack">
+              <h3>Feedback</h3>
+              @if (record.feedback.length === 0) {
+                <p class="small muted">No user feedback for this request.</p>
+              } @else {
+                @for (item of record.feedback; track item.id) {
+                  <div class="inset-panel card-pad">
+                    <div class="row">
+                      <span class="badge" [class]="item.rating === 'up' ? 'badge-success' : 'badge-danger'">
+                        {{ item.rating === 'up' ? 'Thumbs up' : 'Thumbs down' }}
+                      </span>
+                      <span class="spacer"></span>
+                      <span class="small muted">{{ dateTime(item.createdAt) }}</span>
+                    </div>
+                    @if (item.comment) {
+                      <p class="small">{{ item.comment }}</p>
+                    }
+                  </div>
+                }
+              }
+            </section>
+
             <section class="inset-panel card-pad">
               <h3>Prompt &amp; response payload</h3>
-              <p class="small muted">
-                Redacted payload capture is delivered by the P7 logging pipeline. This P6 explorer shows
-                request metadata only.
-              </p>
+              @if (record.payload; as payload) {
+                <p class="small muted">
+                  Redacted copy · {{ integer(payload.redactionCount) }} redaction(s) · retained until
+                  {{ dateTime(payload.expiresAt) }}
+                </p>
+                <h4>Prompt</h4>
+                <pre class="payload">{{ payload.promptRedacted }}</pre>
+                <h4>Response</h4>
+                <pre class="payload">{{ payload.responseRedacted ?? '(no response was captured)' }}</pre>
+              } @else {
+                <p class="small muted">
+                  No payload was retained. Capture requires logging to be enabled on the key and the
+                  global sampler to select the request.
+                </p>
+              }
             </section>
           }
         </div>
@@ -274,6 +339,17 @@ import { RangePicker } from '../../shared/range-picker';
       tr.clickable:focus-visible {
         outline: 2px solid var(--accent-500);
         outline-offset: -2px;
+      }
+      pre.payload {
+        margin: var(--space-2) 0 var(--space-4);
+        padding: var(--space-3);
+        border-radius: var(--radius-md);
+        background: var(--bg-subtle);
+        font-size: var(--text-xs);
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: 18rem;
+        overflow: auto;
       }
     `,
   ],
@@ -296,7 +372,7 @@ export class RequestsPage {
   readonly error = signal<string | null>(null);
 
   readonly selected = signal<RequestRecord | null>(null);
-  readonly detail = signal<RequestRecord | null>(null);
+  readonly detail = signal<RequestDetail | null>(null);
   readonly detailLoading = signal(false);
 
   readonly integer = integer;
@@ -387,7 +463,7 @@ export class RequestsPage {
 
   open(record: RequestRecord): void {
     this.selected.set(record);
-    this.detail.set(record);
+    this.detail.set(null);
     this.detailLoading.set(true);
     this.api.request(record.id).subscribe({
       next: (full) => {
@@ -417,6 +493,10 @@ export class RequestsPage {
 
   cacheClass(status: string): string {
     return cacheStatusClass(status);
+  }
+
+  score(value: number | null): string {
+    return value === null ? '—' : `${value} / 5`;
   }
 
   private filter(): RequestFilter {

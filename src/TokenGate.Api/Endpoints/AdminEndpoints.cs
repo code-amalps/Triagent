@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TokenGate.Api.Auth;
@@ -123,13 +124,76 @@ public static class AdminEndpoints
 
     private static async Task<IResult> GetRequestAsync(
         string id,
+        HttpContext context,
         AdminQueryService queries,
+        TokenGateDbContext db,
         CancellationToken cancellationToken)
     {
         var record = await queries.GetRequestAsync(id, cancellationToken);
-        return record is null
-            ? Results.NotFound(new { error = "request_not_found" })
-            : Results.Ok(record);
+        if (record is null)
+        {
+            return Results.NotFound(new { error = "request_not_found" });
+        }
+
+        var principal = context.GetGatewayPrincipal();
+        if (!principal.IsAdmin && record.TenantId != principal.TenantId)
+        {
+            return Results.NotFound(new { error = "request_not_found" });
+        }
+
+        var payload = await db.RequestPayloads
+            .AsNoTracking()
+            .Where(item => item.RequestId == id)
+            .Select(item => new
+            {
+                item.PromptRedacted,
+                item.ResponseRedacted,
+                item.RedactionCount,
+                item.ExpiresAt
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var feedback = await db.Feedback
+            .AsNoTracking()
+            .Where(item => item.RequestId == id)
+            .OrderByDescending(item => item.CreatedAt)
+            .Select(item => new
+            {
+                item.Id,
+                item.Rating,
+                item.Comment,
+                item.CreatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        var evaluations = await db.EvalResults
+            .AsNoTracking()
+            .Where(item => item.RequestId == id)
+            .OrderByDescending(item => item.CreatedAt)
+            .Select(item => new
+            {
+                item.Id,
+                item.JudgeModel,
+                item.RubricVersion,
+                item.Correctness,
+                item.Helpfulness,
+                item.Groundedness,
+                item.Reasoning,
+                item.JudgeError,
+                item.CreatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        var node = JsonSerializer.SerializeToNode(record, JsonDefaults.Api)?.AsObject();
+        if (node is null)
+        {
+            return Results.Ok(record);
+        }
+
+        node["payload"] = payload is null ? null : JsonSerializer.SerializeToNode(payload, JsonDefaults.Api);
+        node["feedback"] = JsonSerializer.SerializeToNode(feedback, JsonDefaults.Api);
+        node["evaluations"] = JsonSerializer.SerializeToNode(evaluations, JsonDefaults.Api);
+        return Results.Json(node, JsonDefaults.Api);
     }
 
     private static async Task<IResult> ListKeysAsync(
@@ -712,7 +776,9 @@ public static class AdminEndpoints
         IOptions<BudgetOptions> budgets,
         IOptions<RoutingOptions> routing,
         IOptions<OpenAiCompatibleOptions> openAi,
-        IOptions<AzureOpenAiOptions> azure)
+        IOptions<AzureOpenAiOptions> azure,
+        IOptions<PayloadLoggingOptions> payloadLogging,
+        IOptions<EvaluationOptions> evaluation)
     {
         var cacheOptions = cache.Value;
         var budgetOptions = budgets.Value;
@@ -750,7 +816,23 @@ public static class AdminEndpoints
                 openAiCompat = !string.IsNullOrWhiteSpace(openAi.Value.ApiKey),
                 azureOpenAi = !string.IsNullOrWhiteSpace(azure.Value.ApiKey)
             },
-            payloadLogging = "Redacted prompt and response capture is delivered by the P7 logging pipeline."
+            payloadLogging = new
+            {
+                enabled = payloadLogging.Value.Enabled,
+                sampleRate = payloadLogging.Value.SampleRate,
+                retentionDays = payloadLogging.Value.RetentionDays,
+                maxPromptChars = payloadLogging.Value.MaxPromptChars,
+                maxResponseChars = payloadLogging.Value.MaxResponseChars
+            },
+            evaluation = new
+            {
+                enabled = evaluation.Value.Enabled,
+                sampleRate = evaluation.Value.SampleRate,
+                workerIntervalSeconds = evaluation.Value.WorkerIntervalSeconds,
+                batchSize = evaluation.Value.BatchSize,
+                judgeDeployment = evaluation.Value.JudgeDeployment,
+                rubricVersion = TokenGate.Evaluation.Evaluation.JudgeRubric.Version
+            }
         });
     }
 

@@ -112,8 +112,39 @@ import { Icon } from '../../shared/icon';
                   <dd>{{ info.providers.azureOpenAi ? 'Configured' : 'Not configured' }}</dd>
                 </div>
               </div>
+              <div class="stack">
+                <span class="stat-label">Payload logging</span>
+                <div class="dl">
+                  <dt>Enabled</dt>
+                  <dd>{{ info.payloadLogging.enabled ? 'Yes' : 'No' }}</dd>
+                  <dt>Sample rate</dt>
+                  <dd>{{ info.payloadLogging.sampleRate }}</dd>
+                  <dt>Retention</dt>
+                  <dd>{{ info.payloadLogging.retentionDays }} days</dd>
+                  <dt>Prompt cap</dt>
+                  <dd>{{ info.payloadLogging.maxPromptChars }} chars</dd>
+                </div>
+              </div>
+              <div class="stack">
+                <span class="stat-label">Evaluation</span>
+                <div class="dl">
+                  <dt>Enabled</dt>
+                  <dd>{{ info.evaluation.enabled ? 'Yes' : 'No' }}</dd>
+                  <dt>Sample rate</dt>
+                  <dd>{{ info.evaluation.sampleRate }}</dd>
+                  <dt>Judge</dt>
+                  <dd class="mono">{{ info.evaluation.judgeDeployment }}</dd>
+                  <dt>Rubric</dt>
+                  <dd>{{ info.evaluation.rubricVersion }}</dd>
+                  <dt>Batch</dt>
+                  <dd>{{ info.evaluation.batchSize }} · every {{ info.evaluation.workerIntervalSeconds }}s</dd>
+                </div>
+              </div>
             </div>
-            <p class="small muted" style="margin-top: var(--space-4)">{{ info.payloadLogging }}</p>
+            <p class="small muted" style="margin-top: var(--space-4)">
+              Payloads are redacted before persistence, never logged raw, and deleted after the retention
+              window. Judge calls are flagged internal and excluded from savings.
+            </p>
           </div>
         </section>
       }

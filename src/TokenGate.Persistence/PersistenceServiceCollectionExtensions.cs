@@ -54,6 +54,13 @@ public static class PersistenceServiceCollectionExtensions
         services.AddSingleton<IRequestRecordWriter>(sp => sp.GetRequiredService<ChannelRequestRecordWriter>());
         services.AddHostedService(sp => sp.GetRequiredService<ChannelRequestRecordWriter>());
 
+        services.AddSingleton(sp => new ChannelRequestPayloadWriter(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ChannelRequestPayloadWriter>>()));
+        services.AddSingleton<IRequestPayloadWriter>(sp => sp.GetRequiredService<ChannelRequestPayloadWriter>());
+        services.AddHostedService(sp => sp.GetRequiredService<ChannelRequestPayloadWriter>());
+        services.AddHostedService<PayloadRetentionService>();
+
         return services;
     }
 
