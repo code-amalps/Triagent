@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ApiService, RequestFilter } from '../../core/api.service';
 import { RequestDetail, RequestRecord } from '../../core/api.models';
+import { saveDownload } from '../../core/download';
 import {
   cacheStatusClass,
   dateTime,
@@ -31,6 +32,26 @@ import { RangePicker } from '../../shared/range-picker';
           <button type="button" class="btn btn-sm" (click)="reset()" [disabled]="loading()">
             <app-icon name="refresh" />
             Refresh
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            title="Download the filtered rows as CSV, including redacted payloads"
+            (click)="exportRequests('csv')"
+            [disabled]="exporting()"
+          >
+            <app-icon name="download" />
+            CSV
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            title="Download the filtered rows as JSON, including redacted payloads"
+            (click)="exportRequests('json')"
+            [disabled]="exporting()"
+          >
+            <app-icon name="download" />
+            JSON
           </button>
         </div>
       </div>
@@ -369,6 +390,7 @@ export class RequestsPage {
   readonly nextCursor = signal<string | null>(null);
   readonly loading = signal(false);
   readonly loadingMore = signal(false);
+  readonly exporting = signal(false);
   readonly error = signal<string | null>(null);
 
   readonly selected = signal<RequestRecord | null>(null);
@@ -457,6 +479,21 @@ export class RequestsPage {
       error: (error) => {
         this.error.set(describeError(error));
         this.loadingMore.set(false);
+      },
+    });
+  }
+
+  exportRequests(format: 'csv' | 'json'): void {
+    this.exporting.set(true);
+    this.error.set(null);
+    this.api.exportRequests(this.filter(), format).subscribe({
+      next: (response) => {
+        saveDownload(response, `tokengate-requests.${format}`);
+        this.exporting.set(false);
+      },
+      error: (error) => {
+        this.error.set(describeError(error));
+        this.exporting.set(false);
       },
     });
   }

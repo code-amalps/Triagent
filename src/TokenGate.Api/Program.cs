@@ -3,6 +3,8 @@ using System.Text.Encodings.Web;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.OpenApi;
+using Scalar.AspNetCore;
 using TokenGate.Api.Auth;
 using TokenGate.Api.Endpoints;
 using TokenGate.Api.Logging;
@@ -34,6 +36,26 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.PropertyNameCaseInsensitive = true;
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
     options.SerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
+});
+
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Info.Title = "TokenGate API";
+        document.Info.Description =
+            "OpenAI-compatible gateway API plus the admin console API. Use a gateway key for /v1 and an admin or viewer key for /admin/v1.";
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "TokenGate key",
+            Description = "Authorization: Bearer tg_..."
+        };
+        return Task.CompletedTask;
+    });
 });
 
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection("Auth"));
@@ -165,10 +187,17 @@ app.MapGet("/readyz", async (TokenGateDbContext db, IRequestRecordWriter writer,
     });
 });
 
+app.MapOpenApi("/openapi.json");
+app.MapScalarApiReference("/docs", options => options
+    .WithOpenApiRoutePattern("/openapi.json")
+    .AddPreferredSecuritySchemes(new[] { "Bearer" })
+    .WithTitle("TokenGate API"));
+
 app.MapChatEndpoints();
 app.MapModelsEndpoints();
 app.MapFeedbackEndpoints();
 app.MapAdminEndpoints();
+app.MapExportEndpoints();
 app.MapEvalEndpoints();
 app.MapAccessEndpoints();
 app.MapSetupEndpoints();

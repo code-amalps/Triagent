@@ -4,8 +4,8 @@ TokenGate is an OpenAI-compatible LLM gateway. Point an existing OpenAI SDK at i
 only the base URL and key, and get response caching, cost-aware model routing, token and cost
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
-> **Status:** active build. P0-P7 (foundations through payload logging, redaction and evaluation)
-> are complete.
+> **Status:** active build. P0-P7b (foundations through payload logging, redaction, evaluation,
+> data export and API docs) are complete.
 
 ## Why
 
@@ -67,6 +67,18 @@ active role and key prefix; **Sign out** clears the key. If the API has no admin
 opens the first-run wizard instead, creates the first tenant and admin key, and shows that key
 once. The development admin key from `appsettings.json` is still offered as a one-click sign-in
 while `Auth:DevAdminKey` is configured.
+
+Overview and Requests export the current filter as CSV or JSON. Usage exports contain the same
+summary or time-series rows the dashboard renders, so totals reconcile with the visible metrics.
+Request exports are capped at 10,000 rows and include only redacted payload copies, never raw
+prompt or response text.
+
+### API reference
+
+The OpenAPI document is published at `http://localhost:8080/openapi.json` and an interactive
+Scalar reference is served at `http://localhost:8080/docs`. Enter a gateway key for `/v1` or an
+admin/viewer key for `/admin/v1` in the bearer field. Docs pages are public; API calls still go
+through the normal key checks.
 
 `docker compose -f deploy/docker-compose.yml up --build` also runs the UI behind nginx on
 `http://localhost:8081`, proxying the API on the same origin.

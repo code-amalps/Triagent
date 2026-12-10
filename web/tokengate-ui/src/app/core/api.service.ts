@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
@@ -144,6 +144,25 @@ export class ApiService {
 
   request(id: string): Observable<RequestDetail> {
     return this.http.get<RequestDetail>(`${ADMIN}/requests/${id}`);
+  }
+
+  exportUsage(
+    range: DateRange,
+    format: 'csv' | 'json',
+  ): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${ADMIN}/export/usage`, {
+      params: this.rangeParams(range).set('format', format),
+      observe: 'response',
+      responseType: 'blob',
+    });
+  }
+
+  exportRequests(filter: RequestFilter, format: 'csv' | 'json'): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${ADMIN}/export/requests`, {
+      params: this.filterParams(filter).set('format', format),
+      observe: 'response',
+      responseType: 'blob',
+    });
   }
 
   evalsCompare(

@@ -888,7 +888,7 @@ public static class AdminEndpoints
         context.Items[GatewayAuthenticationMiddleware.PrincipalItemKey] as GatewayPrincipal
         ?? throw Core.Errors.GatewayException.Unauthorized();
 
-    private static UsageFilter ParseFilter(HttpContext context)
+    internal static UsageFilter ParseFilter(HttpContext context)
     {
         var now = DateTimeOffset.UtcNow;
         var from = ParseDate(context.Request.Query["from"]) ?? now.AddDays(-1);

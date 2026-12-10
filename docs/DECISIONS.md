@@ -321,7 +321,7 @@ Rubric `v1` lives in `JudgeRubric` with a stable `Version`, a marker string used
 provider to recognise judge calls, and an explicit schema
 (`correctness`, `helpfulness`, `groundedness|null`, `reasoning`). Parsing is strict: one JSON
 object, no markdown fences, no trailing commentary, no unknown keys, no fractional scores, and
-1–5 bounds. A failed parse triggers exactly one retry; a second failure persists an
+1-5 bounds. A failed parse triggers exactly one retry; a second failure persists an
 `EvalResults` row with `JudgeError` instead of inventing a score. Bumping the rubric requires a
 new `Version` so historical rows stay explainable.
 
@@ -331,7 +331,7 @@ new `Version` so historical rows stay explainable.
 served deployment), joins judge results and feedback, and returns per variant: request/judged
 counts, mean of correctness and helpfulness, sample standard deviation, a deterministic 95%
 bootstrap mean interval (1000 resamples, fixed seed), per-dimension averages, thumbs up/down and
-ratio, total and per-1k cost, p50/p95 latency, a 1–5 score distribution and the five lowest-scoring
+ratio, total and per-1k cost, p50/p95 latency, a 1-5 score distribution and the five lowest-scoring
 examples with redacted prompt excerpts. Request counts include unjudged traffic so cost and
 latency remain representative; score metrics use only judged rows.
 
@@ -351,3 +351,23 @@ higher than `mock-small`.
 retention, 5% automatic judge sampling, a 60-second worker interval and a 25-request batch. The
 dashboard's Settings page shows the effective values and rubric version, and custom redaction
 patterns are a simple name/regex list.
+
+## D042 - Exports reuse the dashboard query path and only emit redacted payloads
+
+`GET /admin/v1/export/usage` and `GET /admin/v1/export/requests` accept the same filters as the
+dashboard endpoints and call the same `AdminQueryService`, so exported totals reconcile by
+construction. Exports default to CSV (UTF-8 with BOM so Excel does not mangle redacted text) and
+also support `format=json`. Request exports are capped at 10,000 rows, include the `internal`
+flag so totals still reconcile, and include only `promptRedacted` / `responseRedacted` from
+`RequestPayloads`. Raw prompt and response text is never exported. Text cells that begin with a
+spreadsheet formula character (`=`, `+`, `-`, `@`) get a leading apostrophe in CSV so Excel cannot
+evaluate attacker-controlled metadata; JSON keeps the original value. `view=timeseries` exports
+the chart buckets instead of the summary row.
+
+## D043 - OpenAPI is served by the built-in ASP.NET Core document and rendered with Scalar
+
+`Microsoft.AspNetCore.OpenApi` publishes the document at `/openapi.json`, and `Scalar.AspNetCore`
+renders an interactive reference at `/docs` with a bearer-token input. Both pages are public like
+`/healthz`; the existing middleware still enforces keys on `/v1` and `/admin/v1`, so the docs can
+describe admin APIs without exposing data. The document adds a bearer security scheme and groups
+the existing minimal-API endpoints; no separate hand-maintained schema is kept.

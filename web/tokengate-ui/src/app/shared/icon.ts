@@ -18,6 +18,7 @@ export type IconName =
   | 'check'
   | 'search'
   | 'chevron-right'
+  | 'download'
   | 'activity';
 
 const PATHS: Record<IconName, string> = {
@@ -41,6 +42,7 @@ const PATHS: Record<IconName, string> = {
   check: 'M20 6L9 17l-5-5',
   search: 'M21 21l-4.3-4.3M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
   'chevron-right': 'M9 18l6-6-6-6',
+  download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
   activity: 'M22 12h-4l-3 9L9 3l-3 9H2',
 };
 

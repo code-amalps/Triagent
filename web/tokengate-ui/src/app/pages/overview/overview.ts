@@ -8,6 +8,7 @@ import {
   UsageTimeSeriesPoint,
 } from '../../core/api.models';
 import { baseChartOptions, chartPalette } from '../../core/charting';
+import { saveDownload } from '../../core/download';
 import {
   bucketForPreset,
   compact,
@@ -41,6 +42,26 @@ import { RangePicker } from '../../shared/range-picker';
           <button type="button" class="btn btn-sm" (click)="load()" [disabled]="loading()">
             <app-icon name="refresh" />
             Refresh
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            title="Download the current window as CSV"
+            (click)="exportUsage('csv')"
+            [disabled]="exporting()"
+          >
+            <app-icon name="download" />
+            CSV
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            title="Download the current window as JSON"
+            (click)="exportUsage('json')"
+            [disabled]="exporting()"
+          >
+            <app-icon name="download" />
+            JSON
           </button>
         </div>
       </div>
@@ -236,6 +257,7 @@ export class OverviewPage {
 
   readonly preset = signal<RangePreset>('24h');
   readonly loading = signal(false);
+  readonly exporting = signal(false);
   readonly error = signal<string | null>(null);
   readonly summary = signal<UsageSummary | null>(null);
   readonly series = signal<UsageTimeSeriesPoint[]>([]);
@@ -356,6 +378,22 @@ export class OverviewPage {
       error: (error) => {
         this.error.set(describeError(error));
         this.loading.set(false);
+      },
+    });
+  }
+
+  exportUsage(format: 'csv' | 'json'): void {
+    const range = rangeForPreset(this.preset());
+    this.exporting.set(true);
+    this.error.set(null);
+    this.api.exportUsage(range, format).subscribe({
+      next: (response) => {
+        saveDownload(response, `tokengate-usage.${format}`);
+        this.exporting.set(false);
+      },
+      error: (error) => {
+        this.error.set(describeError(error));
+        this.exporting.set(false);
       },
     });
   }

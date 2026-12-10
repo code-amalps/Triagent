@@ -146,6 +146,15 @@ public sealed class AdminQueryService
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<RequestRecord>> GetRequestsForExportAsync(
+        UsageFilter filter,
+        int limit,
+        CancellationToken cancellationToken) =>
+        await Apply(_db.Requests.AsNoTracking(), filter)
+            .OrderByDescending(x => x.Id)
+            .Take(Math.Clamp(limit, 1, 10_000))
+            .ToListAsync(cancellationToken);
+
     public Task<RequestRecord?> GetRequestAsync(string id, CancellationToken cancellationToken) =>
         _db.Requests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
