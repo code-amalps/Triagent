@@ -5,7 +5,32 @@ only the base URL and key, and get response caching, cost-aware model routing, t
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
 > **Status:** active build. P0-P8 (foundations through semantic caching, prompt trimming and
-> token policies) are complete.
+> token policies) are complete; compatibility hardening, benchmarking, deployment and release
+> engineering are in progress.
+
+## Progress
+
+| Phase | Scope | Status | Tag |
+|---|---|---|---|
+| P0 | Foundations, CI, compose, health check | Done | `p0-done` |
+| P1 | OpenAI-compatible core proxy, streaming | Done | `p1-done` |
+| P2 | Usage, pricing, persistence, async writer | Done | `p2-done` |
+| P3 | Exact cache, tenant isolation, fail-open | Done | `p3-done` |
+| P4 | Routing, fallback, resilience, experiments | Done | `p4-done` |
+| P5 | Budgets, spend counters, alerts | Done | `p5-done` |
+| P6 | Angular dashboard, charts, themes | Done | `p6-done` / `v0.1.0` |
+| P6b | Dashboard auth, roles, audit log, setup | Done | `p6b-done` |
+| P7 | Payload logging, redaction, evaluation | Done | `p7-done` |
+| P7b | CSV/JSON exports, OpenAPI reference | Done | `p7b-done` |
+| P8 | Semantic cache, trimming, token policies | Done | `p8-done` |
+| P8b | Compatibility hardening and SDK matrix | In progress | `p8b-done` |
+| P9 | Benchmark harness and report | Planned | `p9-done` |
+| P10 | Hardening, deployment, docs | Planned | `v1.0.0` |
+| P10b | Multi-instance and Helm | Planned | `p10b-done` |
+| P10c | Operations and production readiness | Planned | `p10c-done` |
+| P10d | Release engineering and community | Planned | `p10d-done` |
+| P11 | Optional Engram joint benchmark | Planned | `p11-done` |
+
 
 ## Why
 
@@ -43,7 +68,6 @@ curl http://localhost:8080/healthz
 | `src/TokenGate.Evaluation` | Judge prompts, scoring, comparison statistics |
 | `src/TokenGate.Benchmark` | Workload generator and benchmark runner |
 | `web/tokengate-ui` | Angular dashboard |
-| `docs/plan` | The full build plan and specifications |
 
 ## Dashboard
 

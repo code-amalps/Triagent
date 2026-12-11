@@ -36,6 +36,10 @@ src/TokenGate.Api/App_Data/
 docs/benchmark/raw/*.csv
 !docs/benchmark/raw/.gitkeep
 
+# Internal planning material (kept locally, not part of the public repo)
+tokengate-plan-pack/
+docs/plan/
+
 # OS
 .DS_Store
 Thumbs.db
