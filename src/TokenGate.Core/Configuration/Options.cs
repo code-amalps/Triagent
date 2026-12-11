@@ -155,7 +155,29 @@ public sealed class CacheOptions
 
     public bool SemanticEnabled { get; set; }
 
+    /// <summary>Default cosine-similarity threshold for semantic reuse.</summary>
     public double SemanticThreshold { get; set; } = 0.95;
+
+    /// <summary>Optional per-deployment threshold override, keyed by deployment name.</summary>
+    public Dictionary<string, double> SemanticThresholds { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Maximum conversation turns (non-system messages) eligible for semantic reuse.</summary>
+    public int SemanticMaxTurns { get; set; } = 10;
+
+    /// <summary>Time-to-live for semantic index entries.</summary>
+    public int SemanticTtlHours { get; set; } = 24;
+
+    /// <summary>Soft cap for the in-memory semantic index. Oldest entries are evicted first.</summary>
+    public int SemanticMaxEntries { get; set; } = 10_000;
+
+    /// <summary>Skip semantic reuse when the request defines tools; tool output is rarely interchangeable.</summary>
+    public bool SemanticExcludeTools { get; set; } = true;
+
+    /// <summary>Skip semantic reuse for structured response formats.</summary>
+    public bool SemanticExcludeResponseFormat { get; set; } = true;
+
+    /// <summary>Reject a candidate when the query and candidate contain different numeric/ID tokens.</summary>
+    public bool SemanticNumericGuard { get; set; } = true;
 
     /// <summary>Finish reasons that are safe to store and replay.</summary>
     public List<string> CacheableFinishReasons { get; set; } = ["stop", "tool_calls"];
@@ -163,8 +185,92 @@ public sealed class CacheOptions
     /// <summary>Upper bound for a single cache round trip before the gateway fails open.</summary>
     public int OperationTimeoutMs { get; set; } = 250;
 
+    /// <summary>Upper bound for embedding plus vector search before the semantic cache fails open.</summary>
+    public int SemanticTimeoutMs { get; set; } = 1_000;
+
     /// <summary>Soft cap for the in-memory store. Oldest entries are evicted first.</summary>
     public int MemoryMaxEntries { get; set; } = 10_000;
+
+    /// <summary>Returns the configured semantic threshold for a deployment.</summary>
+    public double GetSemanticThreshold(string? deployment)
+    {
+        if (!string.IsNullOrWhiteSpace(deployment))
+        {
+            foreach (var pair in SemanticThresholds)
+            {
+                if (string.Equals(pair.Key, deployment, StringComparison.OrdinalIgnoreCase))
+                {
+                    return pair.Value;
+                }
+            }
+        }
+
+        return SemanticThreshold;
+    }
+}
+
+/// <summary>Prompt-trimming policies applied before routing and cache lookup.</summary>
+public sealed class TrimmingOptions
+{
+    /// <summary>Master switch. When false the request is forwarded unchanged.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Keep only the most recent non-system messages.</summary>
+    public bool HistoryWindowEnabled { get; set; } = true;
+
+    /// <summary>Number of non-system messages retained when the history window is enabled.</summary>
+    public int HistoryWindowMessages { get; set; } = 12;
+
+    /// <summary>Remove duplicate non-system messages with identical text.</summary>
+    public bool DedupeContextEnabled { get; set; } = true;
+
+    /// <summary>Move system prompts to the front and normalize their whitespace for stable keys.</summary>
+    public bool StabilizeSystemPromptEnabled { get; set; } = true;
+
+    /// <summary>Cap <c>max_tokens</c> per route.</summary>
+    public bool MaxTokensCapEnabled { get; set; }
+
+    /// <summary>Default cap used when a route has no override.</summary>
+    public int DefaultMaxTokens { get; set; } = 1_024;
+
+    /// <summary>Per-deployment cap, keyed by deployment name.</summary>
+    public Dictionary<string, int> MaxTokensByRoute { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Returns the effective max-token cap for a deployment.</summary>
+    public int GetMaxTokens(string? deployment)
+    {
+        if (!string.IsNullOrWhiteSpace(deployment))
+        {
+            foreach (var pair in MaxTokensByRoute)
+            {
+                if (string.Equals(pair.Key, deployment, StringComparison.OrdinalIgnoreCase) && pair.Value > 0)
+                {
+                    return pair.Value;
+                }
+            }
+        }
+
+        return DefaultMaxTokens > 0 ? DefaultMaxTokens : 1_024;
+    }
+}
+
+/// <summary>Embedding provider configuration used by the semantic cache.</summary>
+public sealed class EmbeddingOptions
+{
+    /// <summary>Provider name: <c>Mock</c> or <c>OpenAICompat</c>.</summary>
+    public string Provider { get; set; } = "Mock";
+
+    public string Model { get; set; } = "text-embedding-3-small";
+
+    /// <summary>Vector dimension. The deterministic embedder uses this exact size.</summary>
+    public int Dimensions { get; set; } = 512;
+
+    /// <summary>Base URL for an OpenAI-compatible embedding endpoint.</summary>
+    public string? BaseUrl { get; set; }
+
+    public string? ApiKey { get; set; }
+
+    public int TimeoutMs { get; set; } = 2_000;
 }
 
 /// <summary>Database configuration.</summary>

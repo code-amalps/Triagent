@@ -20,7 +20,7 @@ Your next action is always the first unchecked box.
 - [x] P6b Dashboard auth, tenant and user management, audit log (tag p6b-done, release v0.1.0)
 - [x] P7 Logging, redaction, evaluation (tag p7-done)
 - [x] P7b Data export and API docs (tag p7b-done)
-- [ ] P8 Semantic cache, trimming, token policies
+- [x] P8 Semantic cache, trimming, token policies (tag p8-done)
 - [ ] P8b Compatibility hardening and matrix
 - [ ] P9 Benchmark harness and report
 - [ ] P10 Hardening, deployment, docs

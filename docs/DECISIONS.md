@@ -371,3 +371,77 @@ renders an interactive reference at `/docs` with a bearer-token input. Both page
 `/healthz`; the existing middleware still enforces keys on `/v1` and `/admin/v1`, so the docs can
 describe admin APIs without exposing data. The document adds a bearer security scheme and groups
 the existing minimal-API endpoints; no separate hand-maintained schema is kept.
+
+## D044 - Semantic reuse is scoped by an exact hash and only the last user turn may vary
+
+The exact cache stays the first lookup. A semantic candidate must first pass the existing exact
+eligibility rules plus `SemanticEligibility`: at most `SemanticMaxTurns` messages, at least one
+non-empty user turn, no tools when `SemanticExcludeTools` is set, no response format when
+`SemanticExcludeResponseFormat` is set, and no cache bypass directive. The semantic scope is a
+SHA-256 hash over the resolved deployment, the tool definitions, `tool_choice`, `response_format`
+and every message except the last user turn; that includes system, developer, earlier user and
+assistant history. Only the last user turn is embedded and compared. The tenant id, scope hash and
+a numeric/ID signature are stored as hard filters in the index, so a different tenant, system
+prompt, conversation history or route can never match even when the text is identical. The
+numeric guard extracts numbers, dates, order ids and similar identifiers from the candidate and
+request text and refuses reuse when the signatures differ, which catches high-similarity prompts
+such as "cancel order 100" versus "cancel order 200".
+
+## D045 - The deterministic embedder is a lexicon model, not a learned semantic model
+
+`DeterministicEmbedder` is the default embedder for development, tests and offline tuning. It
+lower-cases text, removes stop words, collapses a hand-maintained vocabulary into concepts,
+normalizes a few phrase patterns, and feature-hashes unigrams plus bigrams into a fixed-size
+vector with signed FNV-1a hashing. It is deterministic and dependency-free, which makes tests
+repeatable, but it only understands paraphrases that share vocabulary or known concepts. The
+tuning report labels every number as mock-only, and `EmbeddingOptions.Provider` selects
+`OpenAICompat` (`OpenAiEmbedder`) for production, where the provider's embedding model replaces
+it without changing the index or eligibility code.
+
+## D046 - The semantic index is in-memory by default and Redis Stack is an opt-in fallback
+
+`ISemanticIndex` has two implementations. `MemorySemanticIndex` is the default: a bounded,
+TTL-aware list scanned by cosine similarity, safe for a single process and adequate for
+development and tests. `RedisSemanticIndex` creates a Redis Stack HNSW index and stores one hash
+per entry with tenant, scope, numeric signature and vector fields; it is selected only when
+`Redis:Enabled` points at a Redis Stack instance. Vector operations are bounded by
+`SemanticTimeoutMs`, and any index error (connection, schema, timeout) fails open: the request
+proceeds to the provider, exact caching still works, and the index cools down briefly instead of
+retrying on every call. A cache failure never fails the user request.
+
+## D047 - Similarity is persisted and exposed on the response
+
+A semantic hit returns the exact cache entry with status `HIT-SEMANTIC`, adds
+`x-tg-similarity` with the cosine score rounded to four decimals, zero cost and the saved token
+count. `RequestRecord.Similarity` and `CachedPromptTokens` persist the same data so the dashboard,
+exports and benchmarks can audit why a response was reused. Providers that report
+`prompt_tokens_details.cached_tokens` have that count copied into usage and priced at
+`CachedInPer1MUsd`, falling back to the normal input price when a deployment does not define the
+cached rate; the mock provider exposes `Providers:Mock:CachedPromptTokens` to exercise the path.
+
+## D048 - Trimming runs before routing and every policy has a toggle
+
+`PromptTrimmer` runs before routing, budget reservation, exact lookup and semantic lookup, so the
+reduced prompt is what gets cached and billed. Policies are ordered: system-prompt stabilization
+(move system/developer messages to the front and normalize whitespace), dedupe of repeated
+non-system blocks, history window (keep system messages plus the newest
+`HistoryWindowMessages` non-system messages), then the per-route `max_tokens` cap. Each policy has
+its own `Trimming:*Enabled` flag, and `Trimming:Enabled=false` forwards the request unchanged.
+History and dedupe are skipped when the request defines tools, because dropping turns can break
+tool-call pairing. `docs/benchmark/trimming-eval.md` records the measured token reduction and
+structural retention for each policy; that retention is a necessary but not sufficient proxy, and
+the P9 harness owns the answer-quality comparison.
+
+## D049 - The threshold tuner is offline, reproducible and reports honestly
+
+`src/TokenGate.Benchmark` gains a `tune` action (also `trim` and `all`) driven by
+`scripts/semantic-tune.ps1`. It reads `docs/benchmark/semantic-pairs.json` (240 labeled pairs:
+120 same-answer and 120 different-answer across 12 support categories), scores every pair with
+the deterministic embedder, sweeps thresholds from 0.50 to 0.99, and writes
+`docs/benchmark/semantic-tuning.md`/`.csv` plus the trimming report. The chosen point maximizes
+F1 subject to false reuse of at most 5%, falling back to the lowest false-reuse point when no
+point qualifies. The tool reads the configured `Cache:SemanticThreshold` from `appsettings.json`
+and compares the configured and chosen points in the report. The current generated run chooses
+0.93 (precision 100%, recall 34.17%, false reuse 0%); the low recall is the honest cost of a
+lexicon embedder and is documented rather than tuned away. README and docs quote only these
+generated figures.

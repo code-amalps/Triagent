@@ -17,6 +17,9 @@ public sealed class MockProviderOptions
     public int StreamChunkDelayMs { get; set; }
 
     public int StreamChunkWords { get; set; } = 6;
+
+    /// <summary>Simulated provider prompt-cache hits. Clamped to the prompt token count.</summary>
+    public int CachedPromptTokens { get; set; }
 }
 
 /// <summary>
@@ -64,12 +67,7 @@ public sealed class MockProvider : IProvider
                     FinishReason = "stop"
                 }
             ],
-            Usage = new Usage
-            {
-                PromptTokens = promptTokens,
-                CompletionTokens = completionTokens,
-                TotalTokens = promptTokens + completionTokens
-            },
+            Usage = BuildUsage(promptTokens, completionTokens),
             SystemFingerprint = "mock-fp"
         };
     }
@@ -130,15 +128,28 @@ public sealed class MockProvider : IProvider
             Created = created,
             Model = model,
             Choices = [new ChunkChoice { Index = 0, Delta = new ChatDelta(), FinishReason = "stop" }],
-            Usage = includeUsage
-                ? new Usage
-                {
-                    PromptTokens = promptTokens,
-                    CompletionTokens = completionTokens,
-                    TotalTokens = promptTokens + completionTokens
-                }
-                : null
+            Usage = includeUsage ? BuildUsage(promptTokens, completionTokens) : null
         };
+    }
+
+    private Usage BuildUsage(int promptTokens, int completionTokens)
+    {
+        var usage = new Usage
+        {
+            PromptTokens = promptTokens,
+            CompletionTokens = completionTokens,
+            TotalTokens = promptTokens + completionTokens
+        };
+
+        if (_options.CachedPromptTokens > 0)
+        {
+            usage.PromptTokensDetails = new PromptTokensDetails
+            {
+                CachedTokens = Math.Min(promptTokens, _options.CachedPromptTokens)
+            };
+        }
+
+        return usage;
     }
 
     private string BuildAnswer(ProviderCall call)

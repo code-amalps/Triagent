@@ -21,6 +21,9 @@ public static class ProductInfo
     /// <summary>Prefix used by budget spend counters.</summary>
     public const string SpendKeyPrefix = "tg:spend:";
 
+    /// <summary>Prefix used by semantic-cache vector index keys.</summary>
+    public const string SemanticKeyPrefix = "tg:semantic:";
+
     /// <summary>Virtual model aliases resolved by the router.</summary>
     public static readonly IReadOnlyList<string> VirtualAliases =
         ["tg-auto", "tg-cheap", "tg-premium"];

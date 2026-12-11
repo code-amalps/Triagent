@@ -4,8 +4,8 @@ TokenGate is an OpenAI-compatible LLM gateway. Point an existing OpenAI SDK at i
 only the base URL and key, and get response caching, cost-aware model routing, token and cost
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
-> **Status:** active build. P0-P7b (foundations through payload logging, redaction, evaluation,
-> data export and API docs) are complete.
+> **Status:** active build. P0-P8 (foundations through semantic caching, prompt trimming and
+> token policies) are complete.
 
 ## Why
 
@@ -72,6 +72,31 @@ Overview and Requests export the current filter as CSV or JSON. Usage exports co
 summary or time-series rows the dashboard renders, so totals reconcile with the visible metrics.
 Request exports are capped at 10,000 rows and include only redacted payload copies, never raw
 prompt or response text.
+
+### Semantic cache and prompt trimming
+
+The exact cache stays the first lookup. When `Cache:SemanticEnabled` is on, an eligible request
+is embedded and matched against the tenant's indexed entries; only the last user message may
+vary, while the system/developer prompts, earlier conversation history, tools, response format
+and resolved deployment are part of an exact scope hash. A mismatch in numbers or identifiers
+(for example `order 100` vs `order 200`) never reuses. Hits return `x-tg-cache: HIT-SEMANTIC`, the
+cosine score in `x-tg-similarity`, zero cost and the saved token count. The in-memory index is the
+default; Redis Stack HNSW is opt-in, and any index failure fails open to the provider.
+
+The offline tuner in `src/TokenGate.Benchmark` sweeps thresholds over
+`docs/benchmark/semantic-pairs.json` (240 labeled pairs, 120 reusable and 120 must-not-reuse
+across 12 support categories). The generated run chooses `0.93`: precision 100.00%, recall
+34.17% and false-reuse 0.00%. Those numbers are for the deterministic development embedder, not
+a production embedding model; the low recall is reported rather than hidden. See
+`docs/benchmark/semantic-tuning.md` and `.csv`, and regenerate with
+`./scripts/semantic-tune.ps1`.
+
+Trimming runs before routing and caching so the reduced prompt is what gets billed and cached.
+History window, duplicate-context removal, system-prompt stabilization and per-route `max_tokens`
+each have an independent toggle. On the synthetic six-scenario corpus the history window alone
+removed 53.8% of prompt tokens and all policies together removed 56.1%, with structural retention
+in 6/6 scenarios; `docs/benchmark/trimming-eval.md` records every policy and its limits. Structural
+retention is not an answer-quality claim; the P9 benchmark owns that comparison.
 
 ### API reference
 

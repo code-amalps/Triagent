@@ -778,7 +778,9 @@ public static class AdminEndpoints
         IOptions<OpenAiCompatibleOptions> openAi,
         IOptions<AzureOpenAiOptions> azure,
         IOptions<PayloadLoggingOptions> payloadLogging,
-        IOptions<EvaluationOptions> evaluation)
+        IOptions<EvaluationOptions> evaluation,
+        IOptions<TrimmingOptions> trimming,
+        ISemanticCache semanticCache)
     {
         var cacheOptions = cache.Value;
         var budgetOptions = budgets.Value;
@@ -792,7 +794,23 @@ public static class AdminEndpoints
                 enabled = cacheOptions.Enabled,
                 maxTemperature = cacheOptions.MaxTemperature,
                 ttlHours = cacheOptions.TtlHours,
-                semanticEnabled = cacheOptions.SemanticEnabled
+                semanticEnabled = cacheOptions.SemanticEnabled,
+                semanticEmbedder = semanticCache.EmbedderName,
+                semanticIndex = semanticCache.ProviderName,
+                semanticThreshold = cacheOptions.SemanticThreshold,
+                semanticMaxTurns = cacheOptions.SemanticMaxTurns,
+                semanticThresholds = cacheOptions.SemanticThresholds
+            },
+            trimming = new
+            {
+                enabled = trimming.Value.Enabled,
+                historyWindowEnabled = trimming.Value.HistoryWindowEnabled,
+                historyWindowMessages = trimming.Value.HistoryWindowMessages,
+                dedupeContextEnabled = trimming.Value.DedupeContextEnabled,
+                stabilizeSystemPromptEnabled = trimming.Value.StabilizeSystemPromptEnabled,
+                maxTokensCapEnabled = trimming.Value.MaxTokensCapEnabled,
+                defaultMaxTokens = trimming.Value.DefaultMaxTokens,
+                maxTokensByRoute = trimming.Value.MaxTokensByRoute
             },
             budgets = new
             {
@@ -838,26 +856,76 @@ public static class AdminEndpoints
 
     private static async Task<IResult> GetCacheStatsAsync(
         IChatCache cache,
-        CancellationToken cancellationToken) =>
-        Results.Ok(await cache.GetStatsAsync(cancellationToken));
+        ISemanticCache semanticCache,
+        TrimmingMetrics trimming,
+        CancellationToken cancellationToken)
+    {
+        var exact = await cache.GetStatsAsync(cancellationToken);
+        var semantic = await semanticCache.GetStatsAsync(cancellationToken);
+        var trim = trimming.Snapshot();
+
+        return Results.Ok(new
+        {
+            provider = exact.Provider,
+            enabled = exact.Enabled,
+            hits = exact.Hits,
+            misses = exact.Misses,
+            bypasses = exact.Bypasses,
+            stores = exact.Stores,
+            errors = exact.Errors,
+            hitRatio = exact.HitRatio,
+            entries = exact.Entries,
+            approximateBytes = exact.ApproximateBytes,
+            tokensSaved = exact.TokensSaved,
+            costAvoidedUsd = exact.CostAvoidedUsd,
+            semantic = new
+            {
+                provider = semantic.Provider,
+                embedder = semantic.Embedder,
+                enabled = semantic.Enabled,
+                hits = semantic.Hits,
+                misses = semantic.Misses,
+                bypasses = semantic.Bypasses,
+                stores = semantic.Stores,
+                errors = semantic.Errors,
+                hitRatio = semantic.HitRatio,
+                averageSimilarity = semantic.AverageSimilarity,
+                entries = semantic.Entries,
+                approximateBytes = semantic.ApproximateBytes
+            },
+            trimming = new
+            {
+                calls = trim.Calls,
+                changed = trim.Changed,
+                messagesRemoved = trim.MessagesRemoved,
+                promptTokensRemoved = trim.PromptTokensRemoved,
+                historyTrims = trim.HistoryTrims,
+                deduped = trim.Deduped,
+                stabilized = trim.Stabilized,
+                maxTokensCapped = trim.MaxTokensCapped
+            }
+        });
+    }
 
     private static async Task<IResult> PurgeCacheAsync(
         HttpContext context,
         TokenGateDbContext db,
         IChatCache cache,
+        ISemanticCache semanticCache,
         CancellationToken cancellationToken)
     {
         var tenant = EmptyToNull(context.Request.Query["tenant"]);
         var removed = await cache.PurgeAsync(tenant, cancellationToken);
+        var semanticRemoved = await semanticCache.PurgeAsync(tenant, cancellationToken);
         AuditRecorder.Record(
             db,
             context,
             "cache.purge",
             "cache",
             tenant,
-            new { tenant, purged = removed });
+            new { tenant, purged = removed, semanticPurged = semanticRemoved });
         await db.SaveChangesAsync(cancellationToken);
-        return Results.Ok(new { purged = removed, tenant });
+        return Results.Ok(new { purged = removed, semanticPurged = semanticRemoved, tenant });
     }
 
     private static async Task<IResult> SeedAsync(

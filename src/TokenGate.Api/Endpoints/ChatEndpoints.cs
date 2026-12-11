@@ -40,6 +40,8 @@ public static class ChatEndpoints
         IPricingCatalog pricingCatalog,
         IRequestRecordWriter records,
         IChatCache cache,
+        ISemanticCache semanticCache,
+        PromptTrimmer trimmer,
         BudgetService budgets,
         IOptions<MockProviderOptions> mockOptions,
         IOptions<AuthOptions> authOptions,
@@ -54,6 +56,18 @@ public static class ChatEndpoints
         var headers = CollectGatewayHeaders(context);
         var policyOverride = headers.GetValueOrDefault(TokenGateHeaders.RoutePolicy);
         var decision = resolver.Resolve(request, policyOverride, headers);
+        var trimResult = trimmer.Trim(request, decision.DeploymentName);
+        request = trimResult.Request;
+        if (trimResult.Changed)
+        {
+            var rerouted = resolver.Resolve(request, policyOverride, headers);
+            if (rerouted.DeploymentName != decision.DeploymentName)
+            {
+                trimmer.ApplyMaxTokensCap(request, rerouted.DeploymentName);
+                decision = rerouted;
+            }
+        }
+
         var app = headers.GetValueOrDefault(TokenGateHeaders.App) ?? principal.DefaultApp;
 
         var requestId = Ulid.NewUlid();
@@ -64,6 +78,7 @@ public static class ChatEndpoints
 
         var cacheDirective = headers.GetValueOrDefault(TokenGateHeaders.Cache);
         var cacheEligible = cache.IsEligible(request, cacheDirective);
+        var semanticEligible = semanticCache.IsEligible(request, cacheDirective);
         var cacheKey = cacheEligible
             ? cache.BuildKey(principal.TenantId, decision.DeploymentName, request)
             : null;
@@ -72,6 +87,11 @@ public static class ChatEndpoints
         if (!cacheEligible)
         {
             cache.RecordBypass();
+        }
+
+        if (cacheEligible && !semanticEligible)
+        {
+            semanticCache.RecordBypass();
         }
 
         if (request.Stream && !clientWantsUsage)
@@ -111,9 +131,11 @@ public static class ChatEndpoints
                 pricingCatalog,
                 records,
                 cache,
+                semanticCache,
                 budgets,
                 cacheKey,
                 cacheEligible,
+                semanticEligible,
                 refreshCache,
                 mockOptions.Value,
                 payloadLogger,
@@ -137,8 +159,33 @@ public static class ChatEndpoints
                     recordContext,
                     payloadLogger,
                     stopwatch,
-                    logger);
+                    logger,
+                    CacheStatuses.HitExact,
+                    similarity: null);
                 return;
+            }
+
+            if (semanticEligible)
+            {
+                var semanticHit = await semanticCache.LookupAsync(
+                    principal.TenantId,
+                    decision.DeploymentName,
+                    request,
+                    context.RequestAborted);
+                if (semanticHit is not null)
+                {
+                    await WriteCacheHitAsync(
+                        context,
+                        semanticHit.Entry,
+                        records,
+                        recordContext,
+                        payloadLogger,
+                        stopwatch,
+                        logger,
+                        CacheStatuses.HitSemantic,
+                        semanticHit.Similarity);
+                    return;
+                }
             }
         }
 
@@ -226,9 +273,12 @@ public static class ChatEndpoints
         {
             await StoreResponseAsync(
                 cache,
+                semanticCache,
+                semanticEligible,
                 cacheKey,
                 principal.TenantId,
                 effective.DeploymentName,
+                request,
                 response,
                 cost,
                 context.RequestAborted);
@@ -258,9 +308,11 @@ public static class ChatEndpoints
         IPricingCatalog pricingCatalog,
         IRequestRecordWriter records,
         IChatCache cache,
+        ISemanticCache semanticCache,
         BudgetService budgets,
         string? cacheKey,
         bool cacheEligible,
+        bool semanticEligible,
         bool refreshCache,
         MockProviderOptions mockOptions,
         PayloadLogger payloadLogger,
@@ -283,8 +335,34 @@ public static class ChatEndpoints
                     payloadLogger,
                     clientWantsUsage,
                     stopwatch,
-                    logger);
+                    logger,
+                    CacheStatuses.HitExact,
+                    similarity: null);
                 return;
+            }
+
+            if (semanticEligible)
+            {
+                var semanticHit = await semanticCache.LookupAsync(
+                    recordContext.Principal.TenantId,
+                    decision.DeploymentName,
+                    request,
+                    context.RequestAborted);
+                if (semanticHit is not null)
+                {
+                    await WriteStreamingCacheHitAsync(
+                        context,
+                        semanticHit.Entry,
+                        records,
+                        recordContext,
+                        payloadLogger,
+                        clientWantsUsage,
+                        stopwatch,
+                        logger,
+                        CacheStatuses.HitSemantic,
+                        semanticHit.Similarity);
+                    return;
+                }
             }
         }
 
@@ -446,9 +524,12 @@ public static class ChatEndpoints
 
                 await StoreResponseAsync(
                     cache,
+                    semanticCache,
+                    semanticEligible,
                     cacheKey,
                     recordContext.Principal.TenantId,
                     effective.DeploymentName,
+                    request,
                     cachedResponse,
                     cost,
                     CancellationToken.None);
@@ -495,14 +576,21 @@ public static class ChatEndpoints
         RecordContext recordContext,
         PayloadLogger payloadLogger,
         Stopwatch stopwatch,
-        ILogger logger)
+        ILogger logger,
+        string cacheStatus,
+        double? similarity)
     {
-        context.Response.Headers[TokenGateHeaders.Cache] = CacheStatuses.HitExact;
+        context.Response.Headers[TokenGateHeaders.Cache] = cacheStatus;
         context.Response.Headers[TokenGateHeaders.CostUsd] = FormatCost(0m);
         context.Response.Headers[TokenGateHeaders.TokensSaved] =
             entry.TokensSaved.ToString(CultureInfo.InvariantCulture);
         context.Response.Headers[TokenGateHeaders.ModelUsed] = entry.Deployment;
-        context.Response.Headers[TokenGateHeaders.RouteReason] = "cache:hit";
+        context.Response.Headers[TokenGateHeaders.RouteReason] =
+            cacheStatus == CacheStatuses.HitSemantic ? "cache:semantic-hit" : "cache:hit";
+        if (similarity is { } value)
+        {
+            context.Response.Headers[TokenGateHeaders.Similarity] = SemanticGuard.FormatSimilarity(value);
+        }
 
         var usage = entry.Response.Usage ?? new Usage();
         records.TryEnqueue(recordContext.CreateSuccess(
@@ -513,9 +601,10 @@ public static class ChatEndpoints
             latencyMs: stopwatch.ElapsedMilliseconds,
             ttfbMs: null,
             finishReason: entry.Response.Choices.FirstOrDefault()?.FinishReason,
-            cacheStatus: CacheStatuses.HitExact,
+            cacheStatus: cacheStatus,
             tokensSaved: entry.TokensSaved,
-            costAvoidedUsd: entry.CostAvoidedUsd));
+            costAvoidedUsd: entry.CostAvoidedUsd,
+            similarity: similarity));
 
         payloadLogger.Capture(
             recordContext.Principal,
@@ -524,10 +613,12 @@ public static class ChatEndpoints
             BuildResponseText(entry.Response.Choices.FirstOrDefault()?.Message));
 
         logger.LogInformation(
-            "chat.cache.hit tenant={TenantId} request={RequestId} deployment={Deployment} tokensSaved={TokensSaved} costAvoidedUsd={CostAvoidedUsd} latencyMs={LatencyMs}",
+            "chat.cache.hit tenant={TenantId} request={RequestId} deployment={Deployment} cache={Cache} similarity={Similarity} tokensSaved={TokensSaved} costAvoidedUsd={CostAvoidedUsd} latencyMs={LatencyMs}",
             recordContext.Principal.TenantId,
             recordContext.RequestId,
             entry.Deployment,
+            cacheStatus,
+            similarity,
             entry.TokensSaved,
             entry.CostAvoidedUsd,
             stopwatch.ElapsedMilliseconds);
@@ -543,14 +634,22 @@ public static class ChatEndpoints
         PayloadLogger payloadLogger,
         bool clientWantsUsage,
         Stopwatch stopwatch,
-        ILogger logger)
+        ILogger logger,
+        string cacheStatus,
+        double? similarity)
     {
-        context.Response.Headers[TokenGateHeaders.Cache] = CacheStatuses.HitExact;
+        context.Response.Headers[TokenGateHeaders.Cache] = cacheStatus;
         context.Response.Headers[TokenGateHeaders.CostUsd] = FormatCost(0m);
         context.Response.Headers[TokenGateHeaders.TokensSaved] =
             entry.TokensSaved.ToString(CultureInfo.InvariantCulture);
         context.Response.Headers[TokenGateHeaders.ModelUsed] = entry.Deployment;
-        context.Response.Headers[TokenGateHeaders.RouteReason] = "cache:hit";
+        context.Response.Headers[TokenGateHeaders.RouteReason] =
+            cacheStatus == CacheStatuses.HitSemantic ? "cache:semantic-hit" : "cache:hit";
+        if (similarity is { } value)
+        {
+            context.Response.Headers[TokenGateHeaders.Similarity] = SemanticGuard.FormatSimilarity(value);
+        }
+
         context.Response.ContentType = "text/event-stream";
         context.Response.Headers.CacheControl = "no-cache";
         context.Response.Headers["X-Accel-Buffering"] = "no";
@@ -577,9 +676,10 @@ public static class ChatEndpoints
                 latencyMs: stopwatch.ElapsedMilliseconds,
                 ttfbMs: ttfbMs,
                 finishReason: entry.Response.Choices.FirstOrDefault()?.FinishReason,
-                cacheStatus: CacheStatuses.HitExact,
+                cacheStatus: cacheStatus,
                 tokensSaved: entry.TokensSaved,
-                costAvoidedUsd: entry.CostAvoidedUsd));
+                costAvoidedUsd: entry.CostAvoidedUsd,
+                similarity: similarity));
 
             payloadLogger.Capture(
                 recordContext.Principal,
@@ -588,10 +688,12 @@ public static class ChatEndpoints
                 BuildResponseText(entry.Response.Choices.FirstOrDefault()?.Message));
 
             logger.LogInformation(
-                "chat.cache.stream.hit tenant={TenantId} request={RequestId} deployment={Deployment} tokensSaved={TokensSaved} costAvoidedUsd={CostAvoidedUsd} latencyMs={LatencyMs}",
+                "chat.cache.stream.hit tenant={TenantId} request={RequestId} deployment={Deployment} cache={Cache} similarity={Similarity} tokensSaved={TokensSaved} costAvoidedUsd={CostAvoidedUsd} latencyMs={LatencyMs}",
                 recordContext.Principal.TenantId,
                 recordContext.RequestId,
                 entry.Deployment,
+                cacheStatus,
+                similarity,
                 entry.TokensSaved,
                 entry.CostAvoidedUsd,
                 stopwatch.ElapsedMilliseconds);
@@ -603,7 +705,7 @@ public static class ChatEndpoints
                 "client_disconnected",
                 stopwatch.ElapsedMilliseconds,
                 entry.Response.Usage,
-                CacheStatuses.HitExact));
+                cacheStatus));
         }
     }
 
@@ -617,9 +719,12 @@ public static class ChatEndpoints
 
     private static async Task StoreResponseAsync(
         IChatCache cache,
+        ISemanticCache semanticCache,
+        bool semanticEligible,
         string cacheKey,
         string tenantId,
         string deployment,
+        ChatRequest request,
         ChatCompletionResponse response,
         decimal cost,
         CancellationToken cancellationToken)
@@ -636,6 +741,11 @@ public static class ChatEndpoints
         };
 
         await cache.StoreAsync(cacheKey, entry, cancellationToken);
+
+        if (semanticEligible)
+        {
+            await semanticCache.StoreAsync(tenantId, deployment, request, entry, cancellationToken);
+        }
     }
 
     private static ChatMessage BuildAssistantMessage(string content, List<JsonElement>? toolCalls)
@@ -837,6 +947,7 @@ public static class ChatEndpoints
             string cacheStatus = CacheStatuses.Miss,
             int tokensSaved = 0,
             decimal costAvoidedUsd = 0m,
+            double? similarity = null,
             RouteDecision? decision = null)
         {
             var record = CreateBase(200, null, latencyMs, usage, streamed, ttfbMs, cacheStatus, decision);
@@ -845,6 +956,7 @@ public static class ChatEndpoints
             record.FinishReason = finishReason;
             record.TokensSaved = tokensSaved;
             record.CostAvoidedUsd = costAvoidedUsd;
+            record.Similarity = similarity;
             return record;
         }
 

@@ -70,11 +70,27 @@ builder.Services.Configure<AzureOpenAiOptions>(builder.Configuration.GetSection(
 builder.Services.Configure<PayloadLoggingOptions>(builder.Configuration.GetSection("PayloadLogging"));
 builder.Services.Configure<EvaluationOptions>(builder.Configuration.GetSection("Evaluation"));
 builder.Services.Configure<RedactionOptions>(builder.Configuration.GetSection("Redaction"));
+builder.Services.Configure<TrimmingOptions>(builder.Configuration.GetSection("Trimming"));
+builder.Services.Configure<EmbeddingOptions>(builder.Configuration.GetSection("Embeddings"));
 
 builder.Services.AddHttpClient("providers", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(100);
 });
+
+builder.Services.AddHttpClient("embeddings", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
+
+var embeddingProvider = builder.Configuration["Embeddings:Provider"] ?? "Mock";
+if (embeddingProvider.Equals("OpenAICompat", StringComparison.OrdinalIgnoreCase) ||
+    embeddingProvider.Equals("OpenAI", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddSingleton<IEmbedder>(serviceProvider => new OpenAiEmbedder(
+        serviceProvider.GetRequiredService<IHttpClientFactory>(),
+        serviceProvider.GetRequiredService<IOptions<EmbeddingOptions>>().Value));
+}
 
 builder.Services.AddSingleton<MockProvider>();
 builder.Services.AddSingleton<IProvider>(sp => sp.GetRequiredService<MockProvider>());
@@ -131,6 +147,11 @@ builder.Services.AddScoped<BudgetService>();
 
 builder.Services.AddTokenGatePersistence();
 builder.Services.AddTokenGateCache();
+builder.Services.AddSingleton<TrimmingMetrics>();
+builder.Services.AddSingleton(serviceProvider => new PromptTrimmer(
+    serviceProvider.GetRequiredService<IOptions<TrimmingOptions>>().Value,
+    serviceProvider.GetRequiredService<TrimmingMetrics>(),
+    serviceProvider.GetRequiredService<IOptions<MockProviderOptions>>().Value.TokenPerWord));
 builder.Services.AddSingleton<IApiKeyStore, CompositeApiKeyStore>();
 builder.Services.AddSingleton<ApiKeyUsageTracker>();
 builder.Services.AddHostedService<TokenGate.Api.Background.ApiKeyUsageFlushService>();
