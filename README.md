@@ -4,9 +4,8 @@ TokenGate is an OpenAI-compatible LLM gateway. Point an existing OpenAI SDK at i
 only the base URL and key, and get response caching, cost-aware model routing, token and cost
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
-> **Status:** active build. P0-P8 (foundations through semantic caching, prompt trimming and
-> token policies) are complete; compatibility hardening, benchmarking, deployment and release
-> engineering are in progress.
+> **Status:** active build. P0-P9 (foundations through the benchmark harness and report) are
+> complete; deployment, release engineering and production readiness are in progress.
 
 ## Progress
 
@@ -24,7 +23,7 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | P7b | CSV/JSON exports, OpenAPI reference | Done | `p7b-done` |
 | P8 | Semantic cache, trimming, token policies | Done | `p8-done` |
 | P8b | Compatibility hardening and SDK matrix | Done | `p8b-done` |
-| P9 | Benchmark harness and report | Planned | `p9-done` |
+| P9 | Benchmark harness and report | Done | `p9-done` |
 | P10 | Hardening, deployment, docs | Planned | `v1.0.0` |
 | P10b | Multi-instance and Helm | Planned | `p10b-done` |
 | P10c | Operations and production readiness | Planned | `p10c-done` |
@@ -121,6 +120,30 @@ each have an independent toggle. On the synthetic six-scenario corpus the histor
 removed 53.8% of prompt tokens and all policies together removed 56.1%, with structural retention
 in 6/6 scenarios; `docs/benchmark/trimming-eval.md` records every policy and its limits. Structural
 retention is not an answer-quality claim; the P9 benchmark owns that comparison.
+
+## Benchmark
+
+`./scripts/bench.ps1` replays the gateway pipeline over three seeded synthetic workloads (W1
+support FAQ, W2 RAG Q&A, W3 mixed enterprise) and writes
+[`docs/benchmark/REPORT.md`](docs/benchmark/REPORT.md), raw per-request CSVs, per-seed summaries,
+bootstrap confidence intervals and SVG charts. The figures below come from that generated report
+(six conditions, three seeds, mock provider at the mock price table) and are not production
+claims:
+
+| Workload | C0 cost/request | C5 cost/request | Cost reduction | Cache hit | Answer-label agreement |
+|---|---|---|---|---|---|
+| W1 support FAQ (1,000 requests) | $0.0000519 | $0.0000026 | 95.0% | 79.9% | 100.00% |
+| W2 RAG Q&A (600 requests) | $0.0005542 | $0.0003941 | 28.9% | 0.0% | 100.00% |
+| W3 mixed enterprise (1,000 requests) | $0.0001905 | $0.0000597 | 68.7% | 40.0% | 100.00% |
+
+Isolated levers show where the saving comes from: exact caching alone cut W1 cost by 65.7% at a
+65.7% hit rate; adding semantic reuse raised W1 to 77.0% cost reduction; routing alone cut W2 by
+28.9% by sending short prompts to the cheap deployment; trimming alone cut W3 prompt tokens by
+23.8% and cost by 19.3%. Semantic false reuse was 0.00% on every workload. Answer-label agreement
+is a cache-correctness check on synthetic labels, not judged answer quality, and the mock does not
+model provider prompt caching or real embedding quality. A capped real-model probe
+(`-Mode real`) is implemented but was not executed here because no provider credentials are
+configured.
 
 ### OpenAI compatibility
 

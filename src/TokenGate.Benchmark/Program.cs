@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using TokenGate.Core.Caching;
@@ -8,15 +9,19 @@ using TokenGate.Core.Models;
 namespace TokenGate.Benchmark;
 
 /// <summary>
-/// Offline P8 tooling. <c>tune</c> sweeps semantic-reuse thresholds over the labeled paraphrase
+/// Offline tooling. <c>tune</c> sweeps semantic-reuse thresholds over the labeled paraphrase
 /// set and writes the precision/recall curve. <c>trim</c> measures each trimming policy's token
-/// reduction and structural retention on a fixed scenario corpus.
+/// reduction and structural retention on a fixed scenario corpus. <c>bench</c> replays the
+/// gateway pipeline over the P9 synthetic workloads and writes the mock benchmark report.
+/// <c>real</c> probes a running gateway under a hard spend cap.
 /// </summary>
 public static class Program
 {
     private const int MinimumPairs = 200;
     private const double MaximumFalseReuseRate = 0.05d;
     private const double FallbackConfiguredThreshold = 0.93d;
+
+    private static readonly int[] BenchmarkSeeds = [101, 202, 303];
 
     public static int Main(string[] args)
     {
@@ -34,12 +39,19 @@ public static class Program
                 case "trim":
                     Trim(benchmarkDirectory);
                     return 0;
+                case "bench":
+                    Bench(root, benchmarkDirectory);
+                    return 0;
+                case "real":
+                    return Real(root, args.Skip(1).ToArray());
                 case "all":
                     Tune(root, benchmarkDirectory);
                     Trim(benchmarkDirectory);
+                    Bench(root, benchmarkDirectory);
                     return 0;
                 default:
-                    Console.Error.WriteLine($"Unknown command '{command}'. Use: tune | trim | all");
+                    Console.Error.WriteLine(
+                        $"Unknown command '{command}'. Use: tune | trim | bench | real | all");
                     return 2;
             }
         }
@@ -48,6 +60,114 @@ public static class Program
             Console.Error.WriteLine(ex);
             return 1;
         }
+    }
+
+    private static void Bench(string root, string outputDirectory)
+    {
+        var appSettingsPath = Path.Combine(root, "src", "TokenGate.Api", "appsettings.json");
+        var runner = new BenchmarkRunner(appSettingsPath);
+
+        var runs = new List<BenchSeedRun>();
+        foreach (var seed in BenchmarkSeeds)
+        {
+            foreach (var workload in WorkloadGenerator.AllWorkloads)
+            {
+                var requests = WorkloadGenerator.Generate(seed, workload);
+                foreach (var condition in BenchmarkConditions.All)
+                {
+                    var run = runner.Run(workload, requests, condition, seed);
+                    runs.Add(run);
+                    Console.WriteLine(
+                        $"{workload} {condition.Id} seed={seed}: " +
+                        $"{run.Requests.Count(request => request.ExactHit)} exact, " +
+                        $"{run.Requests.Count(request => request.SemanticHit)} semantic, " +
+                        $"cost={run.Requests.Sum(request => request.CostUsd):0.000000} USD");
+                }
+            }
+        }
+
+        var premium = runner.Routing.Deployments[BenchmarkConditions.PremiumModel];
+        var cheap = runner.Routing.Deployments["mock-small"];
+        var setup = new BenchmarkSetup(
+            DateTimeOffset.UtcNow,
+            RuntimeInformation.FrameworkDescription,
+            RuntimeInformation.OSDescription,
+            BenchmarkSeeds,
+            WorkloadGenerator.AllWorkloads,
+            BenchmarkConditions.PremiumModel,
+            premium.Price.InPer1M,
+            premium.Price.OutPer1M,
+            cheap.Price.InPer1M,
+            cheap.Price.OutPer1M,
+            runner.CacheOptions.GetSemanticThreshold(BenchmarkConditions.PremiumModel));
+
+        BenchmarkReport.Write(outputDirectory, runs, setup, BenchmarkSeeds[0]);
+        var summaries = BenchmarkReport.Summarize(runs);
+        Console.WriteLine($"Wrote {Path.Combine(outputDirectory, "REPORT.md")} and the bench CSVs.");
+        Console.WriteLine(
+            $"C5 vs C0 cost per request: " +
+            string.Join(", ", summaries
+                .Where(summary => summary.ConditionId is "C0" or "C5")
+                .GroupBy(summary => summary.Workload)
+                .Select(group =>
+                {
+                    var baseline = group.First(summary => summary.ConditionId == "C0");
+                    var all = group.First(summary => summary.ConditionId == "C5");
+                    var reduction = baseline.CostPerRequest == 0d
+                        ? 0d
+                        : (baseline.CostPerRequest - all.CostPerRequest) / baseline.CostPerRequest;
+                    return $"{group.Key}={reduction:P1}";
+                })));
+    }
+
+    private static int Real(string root, string[] args)
+    {
+        if (!TryParseRealOptions(args, out var options, out var error))
+        {
+            Console.Error.WriteLine(error);
+            return 2;
+        }
+
+        Console.WriteLine($"Real run against {options.BaseUrl} with cap {options.MaxCost:0.00} USD.");
+        return RealBenchmark.RunAsync(root, options).GetAwaiter().GetResult();
+    }
+
+    private static bool TryParseRealOptions(string[] args, out RealBenchmark.Options options, out string error)
+    {
+        options = new RealBenchmark.Options(
+            Environment.GetEnvironmentVariable("TOKENGATE_BENCH_BASE_URL") ?? "http://localhost:8080/v1",
+            Environment.GetEnvironmentVariable("TOKENGATE_BENCH_API_KEY") ?? "tg_live_dev_only_change_me",
+            Environment.GetEnvironmentVariable("TOKENGATE_BENCH_PREMIUM_MODEL") ?? "tg-premium",
+            Environment.GetEnvironmentVariable("TOKENGATE_BENCH_AUTO_MODEL") ?? "tg-auto",
+            0.50m,
+            25);
+        error = string.Empty;
+
+        for (var index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--max-cost" when index + 1 < args.Length &&
+                                       decimal.TryParse(args[++index], NumberStyles.Number, CultureInfo.InvariantCulture, out var maxCost):
+                    options = options with { MaxCost = maxCost };
+                    break;
+                case "--per-workload" when index + 1 < args.Length &&
+                                          int.TryParse(args[++index], NumberStyles.Integer, CultureInfo.InvariantCulture, out var perWorkload):
+                    options = options with { PerWorkload = perWorkload };
+                    break;
+                case "--max-cost":
+                    error = "--max-cost needs a decimal value.";
+                    return false;
+                case "--per-workload":
+                    error = "--per-workload needs an integer value.";
+                    return false;
+                default:
+                    error = $"Unknown real-run option '{args[index]}'.";
+                    return false;
+            }
+        }
+
+        return true;
     }
 
     private static void Tune(string root, string outputDirectory)

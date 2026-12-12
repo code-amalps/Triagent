@@ -483,3 +483,34 @@ mock (OpenAI .NET 2.15.0 and OpenAI Python 3.67.0). Azure deployment paths and `
 overrides are verified with a capturing HTTP handler, not a live Azure account. Provider-specific
 extensions outside the matrix are not claimed; unsupported gateway shapes fail with an
 OpenAI-format error rather than being ignored.
+## D054 - The mock benchmark measures mechanics, not model quality
+
+P9 replays the real pipeline classes (routing engine, prompt trimmer, exact and semantic cache
+facades, pricing math) over seeded synthetic workloads with a deterministic simulated provider.
+Cost, hit rate, trimming and cache-correctness results are therefore real measurements of gateway
+mechanics, but they are not model-quality or production-bill claims. The report labels the run as
+mock everywhere, records the price table it used, and states that provider latency is excluded
+from the latency columns.
+
+## D055 - Answer labels define false reuse, and equal prompts must have equal labels
+
+Every benchmark request carries an `AnswerKey` embedded in the simulated response. A semantic hit
+whose key differs from the current request is false reuse. W1 paraphrases of one intent share a
+label because reuse there is correct; W2 and the W3 reasoning slice use unique labels so any reuse
+is false. Identical prompts must always carry the same label, which a generator test enforces:
+otherwise an exact cache hit would look like a quality failure when the workload is mislabeled.
+
+## D056 - The real run is a capped probe and was not executed here
+
+`./scripts/bench.ps1 -Mode real` replays a small subset against a running gateway and writes
+`docs/benchmark/real-run.csv`. A `SpendCap` checks the worst-case request cost before sending, so
+the configured cap cannot be exceeded even if the provider uses more tokens than expected. No real
+run is recorded because this environment has no provider credentials; the report says so instead
+of reusing mock numbers as real ones.
+
+## D057 - README benchmark figures are copied from the generated report
+
+The README table is taken from the latest `docs/benchmark/REPORT.md` and its aggregate CSV. The
+generator owns the numbers; README wording only selects which measured rows to show. If a workload
+or price changes, the report and README must be regenerated together. Benchmark files are
+committed so the figures are auditable.

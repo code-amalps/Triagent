@@ -12,7 +12,7 @@
     ./scripts/semantic-tune.ps1 -Mode trim
 #>
 param(
-    [ValidateSet('tune', 'trim', 'all')]
+    [ValidateSet('tune', 'trim', 'bench', 'all')]
     [string]$Mode = 'tune'
 )
 
