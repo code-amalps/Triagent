@@ -1,4 +1,4 @@
-﻿using System.ClientModel;
+using System.ClientModel;
 using OpenAI;
 using OpenAI.Chat;
 

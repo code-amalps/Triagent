@@ -43,3 +43,63 @@ jobs:
         run: |
           dotnet list TokenGate.sln package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
           if grep -q "has the following vulnerable packages" vulnerable.txt; then exit 1; fi
+
+  bicep:
+    name: Bicep validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/cli@v2
+        with:
+          inlineScript: |
+            az bicep build --file deploy/azure/main.bicep --stdout > /dev/null
+
+  containers:
+    name: Container build and scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -f src/TokenGate.Api/Dockerfile -t tokengate-api:ci .
+      - name: Build dashboard image
+        run: docker build -f web/tokengate-ui/Dockerfile -t tokengate-ui:ci web/tokengate-ui
+      - name: Scan API image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: tokengate-api:ci
+          format: sarif
+          output: trivy-api.sarif
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Scan dashboard image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: tokengate-ui:ci
+          format: sarif
+          output: trivy-ui.sarif
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Upload container scan results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: container-scan-results
+          path: trivy-*.sarif
+          if-no-files-found: ignore
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml

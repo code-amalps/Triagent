@@ -15,6 +15,10 @@ RUN dotnet publish src/TokenGate.Api/TokenGate.Api.csproj -c Release -o /app --n
 
 # Runtime stage
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+LABEL org.opencontainers.image.title="TokenGate API" \
+      org.opencontainers.image.description="OpenAI-compatible LLM gateway with caching, routing, budgets and evaluation" \
+      org.opencontainers.image.source="https://github.com/code-amalps/TokenGate" \
+      org.opencontainers.image.licenses="MIT"
 WORKDIR /app
 ENV ASPNETCORE_URLS=http://+:8080
 ENV DOTNET_RUNNING_IN_CONTAINER=true

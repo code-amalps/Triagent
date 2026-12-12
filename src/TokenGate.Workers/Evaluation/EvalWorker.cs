@@ -447,18 +447,18 @@ public sealed class EvalWorker : BackgroundService
         string judgeModel,
         JudgeScore score,
         string? error) => new()
-    {
-        RequestId = candidate.RequestId,
-        TenantId = candidate.TenantId,
-        JudgeModel = judgeModel,
-        RubricVersion = JudgeRubric.Version,
-        Correctness = score.Correctness,
-        Helpfulness = score.Helpfulness,
-        Groundedness = score.Groundedness,
-        Reasoning = score.Reasoning,
-        JudgeError = error,
-        CreatedAt = DateTimeOffset.UtcNow
-    };
+        {
+            RequestId = candidate.RequestId,
+            TenantId = candidate.TenantId,
+            JudgeModel = judgeModel,
+            RubricVersion = JudgeRubric.Version,
+            Correctness = score.Correctness,
+            Helpfulness = score.Helpfulness,
+            Groundedness = score.Groundedness,
+            Reasoning = score.Reasoning,
+            JudgeError = error,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
 
     private async Task MarkRunFailedAsync(string runId, string error, CancellationToken cancellationToken)
     {

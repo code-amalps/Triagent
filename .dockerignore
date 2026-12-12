@@ -1,0 +1,10 @@
+.git
+.github
+.vs
+**/bin
+**/obj
+**/TestResults
+**/node_modules
+web/tokengate-ui/dist
+docs/benchmark/bench-requests.csv
+artifacts

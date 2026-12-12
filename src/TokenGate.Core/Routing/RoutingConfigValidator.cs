@@ -8,9 +8,16 @@ namespace TokenGate.Core.Routing;
 /// </summary>
 public static class RoutingConfigValidator
 {
-    public static IReadOnlyList<string> Validate(RoutingOptions options)
+    public static IReadOnlyList<string> Validate(
+        RoutingOptions options,
+        IReadOnlyCollection<string>? allowedProviderHosts = null)
     {
         var errors = new List<string>();
+
+        if (allowedProviderHosts is not null)
+        {
+            errors.AddRange(ProviderHostPolicy.Validate(options, allowedProviderHosts));
+        }
 
         if (options.Deployments.Count == 0)
         {

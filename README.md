@@ -4,8 +4,9 @@ TokenGate is an OpenAI-compatible LLM gateway. Point an existing OpenAI SDK at i
 only the base URL and key, and get response caching, cost-aware model routing, token and cost
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
-> **Status:** active build. P0-P9 (foundations through the benchmark harness and report) are
-> complete; deployment, release engineering and production readiness are in progress.
+> **Status:** P0-P10 complete through the v1.0.0 release candidate. Multi-instance deployment,
+> operations, and release engineering (P10b-P10d) are in progress. See
+> [Limitations](docs/LIMITATIONS.md) for verification gaps.
 
 ## Progress
 
@@ -24,11 +25,24 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | P8 | Semantic cache, trimming, token policies | Done | `p8-done` |
 | P8b | Compatibility hardening and SDK matrix | Done | `p8b-done` |
 | P9 | Benchmark harness and report | Done | `p9-done` |
-| P10 | Hardening, deployment, docs | Planned | `v1.0.0` |
+| P10 | Hardening, deployment, docs | Done | `v1.0.0` |
 | P10b | Multi-instance and Helm | Planned | `p10b-done` |
 | P10c | Operations and production readiness | Planned | `p10c-done` |
 | P10d | Release engineering and community | Planned | `p10d-done` |
 | P11 | Optional Engram joint benchmark | Planned | `p11-done` |
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [Architecture](docs/ARCHITECTURE.md) | Components, request pipeline, caching, routing, failure behaviour |
+| [Configuration](docs/CONFIGURATION.md) | Every setting, default and environment override |
+| [Runbook](docs/RUNBOOK.md) | Operations, incident playbooks, key rotation, backup and restore |
+| [Security notes](docs/SECURITY.md) | Threat model, controls, checklist and residual risks |
+| [Limitations](docs/LIMITATIONS.md) | What is verified, what is not, and non-goals |
+| [Benchmark report](docs/benchmark/REPORT.md) | Generated P9 report, CIs, raw CSVs and charts |
+| [Azure deployment](deploy/azure/README.md) | Bicep template, dry-run and demo topology |
+| [Demo script](docs/DEMO.md) | Three-minute walkthrough and screenshot map |
 
 
 ## Why
@@ -47,12 +61,32 @@ cd TokenGate
 ./scripts/dev-up.ps1
 ```
 
-Without Docker the API still runs with the in-memory cache and SQLite:
+Without Docker the API still runs with the in-memory cache and SQLite. This is the fastest path
+to a running gateway:
 
 ```powershell
 dotnet run --project src/TokenGate.Api --urls http://localhost:8080
-curl http://localhost:8080/healthz
+Invoke-RestMethod http://localhost:8080/healthz
 ```
+
+Send a request with the development key:
+
+```powershell
+$body = @{
+  model = 'tg-auto'
+  messages = @(@{ role = 'user'; content = 'hello' })
+} | ConvertTo-Json
+
+Invoke-RestMethod http://localhost:8080/v1/chat/completions `
+  -Method Post `
+  -Headers @{ Authorization = 'Bearer tg_live_dev_only_change_me' } `
+  -ContentType 'application/json' `
+  -Body $body
+```
+
+The response carries `x-tg-cache`, `x-tg-model-used` and `x-tg-cost-usd` so the routing and
+cost decisions are visible without the dashboard. The development keys in `appsettings.json` are
+documented placeholders; replace them before exposing the gateway.
 
 ## Repository layout
 
@@ -66,6 +100,8 @@ curl http://localhost:8080/healthz
 | `src/TokenGate.Workers` | Async writer, eval worker, rollup, alerts |
 | `src/TokenGate.Evaluation` | Judge prompts, scoring, comparison statistics |
 | `src/TokenGate.Benchmark` | Workload generator and benchmark runner |
+| `src/TokenGate.LoadTest` | Dependency-free HTTP load generator |
+| `deploy` | Compose topology, Azure Bicep template and deploy script |
 | `web/tokengate-ui` | Angular dashboard |
 
 ## Dashboard
@@ -208,12 +244,53 @@ through the normal key checks.
 Dark theme shares the same tokens and chart palette: see
 [`docs/img/dashboard-overview-dark.jpg`](docs/img/dashboard-overview-dark.jpg).
 
+## Hardening and operations
+
+- **Limits**: a per-key token-bucket rate limiter (`600` requests/minute, burst `120` by
+  default), a 1 MB request-body ceiling, a 120 s request timeout, and a bounded telemetry queue
+  that drops records instead of slowing responses. Rejections use the OpenAI error envelope and
+  standard `x-ratelimit-*` / `Retry-After` headers.
+- **SSRF guard**: every provider endpoint is checked against `Providers:AllowedHosts` at startup
+  and on each admin routing update. Non-HTTPS is accepted only for loopback development.
+- **Graceful shutdown**: in-flight requests and the metering writer get
+  `Limits:ShutdownTimeoutSeconds` (30 s) to drain.
+- **Containers**: the API runs as a non-root user; the dashboard runs as the unprivileged nginx
+  image on port 8080. CI builds both images and scans them with Trivy, and validates the Bicep
+  template.
+- **Load test**: `./scripts/loadtest.ps1` publishes the API, drives a closed-loop HTTP workload
+  and records throughput, p50/p95/p99 latency and the sampled working set in
+  [`docs/benchmark/load-test.md`](docs/benchmark/load-test.md). The committed run is a
+  single-machine loopback with the mock provider; it is an overhead check, not a capacity claim.
+- **Azure demo**: `deploy/azure/main.bicep` provisions Container Apps, Azure SQL, Redis, Key
+  Vault, Log Analytics and Application Insights. `./deploy/azure/deploy.ps1 -DryRun` validates the
+  template without Azure credentials. See the [deployment notes](deploy/azure/README.md).
+
+### Security and privacy
+
+Gateway keys are stored as hashes and shown once. Admin, viewer and gateway roles are separate.
+Tenant id is part of every cache key and Redis prefix, provider credentials never enter the
+database or logs, payload logging is per-key and redacted before storage, and budgets are
+enforced server-side. The full threat model, evidence map and residual risks are in
+[`docs/SECURITY.md`](docs/SECURITY.md); redaction precision, recall and gaps are in
+[`docs/REDACTION.md`](docs/REDACTION.md).
+
+### Limitations
+
+The benchmark is a deterministic **mock** run and quality means answer-label agreement, not
+judged model quality. No real-provider run, live Redis Stack HNSW check, SQL Server migration or
+Azure deployment is claimed here; those gaps and the behavioural limits (per-process rate
+limiting, per-replica semantic cache on plain Redis, best-effort telemetry) are listed in
+[`docs/LIMITATIONS.md`](docs/LIMITATIONS.md).
+
 ## Development
 
 ```powershell
 dotnet build TokenGate.sln
 dotnet test TokenGate.sln
 cd web/tokengate-ui; npm test
+./scripts/bench.ps1          # regenerate the benchmark report and CSVs
+./scripts/loadtest.ps1       # record a loopback load test
+./deploy/azure/deploy.ps1 -DryRun
 ```
 
 Configuration lives in `src/TokenGate.Api/appsettings.json`; secrets belong in environment

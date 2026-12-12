@@ -67,6 +67,7 @@ public sealed class TokenGateApiFactory : WebApplicationFactory<Program>
                 ["Routing:Resilience:RetryCount"] = "0",
                 ["Routing:Resilience:RetryBaseDelayMs"] = "1",
                 ["Redis:Enabled"] = "false",
+                ["RateLimit:Enabled"] = "false",
                 ["Providers:Mock:DefaultLatencyMs"] = "0",
                 ["Providers:Mock:StreamChunkDelayMs"] = "0",
                 ["Auth:DevTenantKey"] = TenantKey,

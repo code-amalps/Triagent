@@ -514,3 +514,41 @@ The README table is taken from the latest `docs/benchmark/REPORT.md` and its agg
 generator owns the numbers; README wording only selects which measured rows to show. If a workload
 or price changes, the report and README must be regenerated together. Benchmark files are
 committed so the figures are auditable.
+## D058 - Limits are applied by middleware, not only by Kestrel
+
+Request size, timeout and rate-limit decisions are enforced in middleware that reads
+`IOptions<LimitOptions>` / `IOptions<RateLimitOptions>` at request time. Kestrel still receives
+the body ceiling at startup, but the middleware is what produces the OpenAI-format `413` and
+`504` and what lets tests override the limits. The per-key limiter is a process-local token
+bucket; with multiple replicas the effective limit scales with the replica count until a shared
+limiter is added.
+
+## D059 - Provider endpoints are allowlisted at startup and on admin updates
+
+`Providers:AllowedHosts` is checked for the configured OpenAI-compatible, Azure OpenAI and
+embedding endpoints at startup and for every deployment in an admin routing update. A loopback
+HTTP endpoint is allowed for development; everything else must be HTTPS. An empty allowlist is
+treated as "unrestricted" for backward compatibility, but the shipped configuration always sets
+one.
+
+## D060 - The load test is a loopback overhead check, not a capacity claim
+
+`scripts/loadtest.ps1` publishes the API, disables rate limiting, uses the mock provider at 0 ms
+and drives a closed-loop HTTP workload. It records throughput, percentiles and a sampled working
+set in `docs/benchmark/load-test.md`. The committed run is useful for detecting pipeline
+regressions on one machine; it is not a production capacity or provider-latency measurement.
+
+## D061 - Azure is a demo topology with explicit caveats
+
+The Bicep template provisions Container Apps, Azure SQL, Basic Redis, Key Vault, Log Analytics
+and Application Insights. It uses public ingress, the Azure-services SQL firewall rule and
+deployment-parameter secrets because a private production topology is out of scope for this
+release. These choices are documented; the template is validated with `bicep build`, and the
+deploy script supports a credential-free dry run. Basic Redis has no RediSearch module, so the
+semantic cache falls back to the per-replica in-memory index.
+
+## D062 - Telemetry is opt-in through the standard connection string
+
+The API registers Azure Monitor OpenTelemetry only when
+`APPLICATIONINSIGHTS_CONNECTION_STRING` is set. Tests and local runs stay offline and do not need
+an exporter. The Bicep template supplies the connection string from Key Vault.

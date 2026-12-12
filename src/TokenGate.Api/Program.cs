@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Text.Encodings.Web;
 using System.Text.Json.Serialization;
+using Azure.Monitor.OpenTelemetry.AspNetCore;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
@@ -9,6 +11,7 @@ using TokenGate.Api.Auth;
 using TokenGate.Api.Endpoints;
 using TokenGate.Api.Logging;
 using TokenGate.Api.Middleware;
+using TokenGate.Api.RateLimiting;
 using TokenGate.Api.Routing;
 using TokenGate.Cache;
 using TokenGate.Core;
@@ -16,7 +19,9 @@ using TokenGate.Core.Auth;
 using TokenGate.Core.Budgets;
 using TokenGate.Core.Caching;
 using TokenGate.Core.Configuration;
+using TokenGate.Core.Errors;
 using TokenGate.Core.Metering;
+using TokenGate.Core.Models;
 using TokenGate.Core.Pricing;
 using TokenGate.Core.Providers;
 using TokenGate.Core.Resilience;
@@ -30,7 +35,48 @@ using TokenGate.Workers.Evaluation;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var limitOptions = builder.Configuration.GetSection("Limits").Get<LimitOptions>() ?? new LimitOptions();
+builder.WebHost.ConfigureKestrel(options =>
+{
+    if (limitOptions.MaxRequestBodyBytes > 0)
+    {
+        options.Limits.MaxRequestBodySize = limitOptions.MaxRequestBodyBytes;
+    }
+});
+
+builder.Services.AddOptions<HostOptions>()
+    .Configure<IOptions<LimitOptions>>((options, limits) =>
+        options.ShutdownTimeout = TimeSpan.FromSeconds(Math.Max(1, limits.Value.ShutdownTimeoutSeconds)));
+builder.Services.Configure<LimitOptions>(builder.Configuration.GetSection("Limits"));
+builder.Services.Configure<RateLimitOptions>(builder.Configuration.GetSection("RateLimit"));
+builder.Services.AddSingleton<KeyRateLimiter>();
+builder.Services.AddRequestTimeouts(options =>
+{
+    var limits = builder.Configuration.GetSection("Limits").Get<LimitOptions>() ?? new LimitOptions();
+    options.DefaultPolicy = new RequestTimeoutPolicy
+    {
+        Timeout = TimeSpan.FromSeconds(Math.Max(1, limits.RequestTimeoutSeconds)),
+        TimeoutStatusCode = StatusCodes.Status504GatewayTimeout,
+        WriteTimeoutResponse = context =>
+        {
+            context.Response.ContentType = "application/json";
+            return context.Response.WriteAsJsonAsync(
+                OpenAiErrorEnvelope.Create(
+                    "The request exceeded the gateway timeout.",
+                    "server_error",
+                    "request_timeout"),
+                JsonDefaults.Api);
+        }
+    };
+});
+
 builder.Services.AddProblemDetails();
+var telemetryConnectionString = builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"];
+if (!string.IsNullOrWhiteSpace(telemetryConnectionString))
+{
+    builder.Services.AddOpenTelemetry().UseAzureMonitor(options =>
+        options.ConnectionString = telemetryConnectionString);
+}
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.PropertyNameCaseInsensitive = true;
@@ -160,10 +206,36 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<EvalWorker>());
 
 var app = builder.Build();
 
+var allowedProviderHosts = app.Configuration.GetSection("Providers:AllowedHosts").Get<string[]>() ?? [];
+var providerHostErrors = new List<string>();
+foreach (var (name, url) in new[]
+         {
+             ("Providers:OpenAICompat:BaseUrl", app.Configuration["Providers:OpenAICompat:BaseUrl"]),
+             ("Providers:AzureOpenAI:Endpoint", app.Configuration["Providers:AzureOpenAI:Endpoint"]),
+             ("Embeddings:BaseUrl", app.Configuration["Embeddings:BaseUrl"])
+         })
+{
+    if (!ProviderHostPolicy.IsAllowed(url, allowedProviderHosts))
+    {
+        providerHostErrors.Add($"{name} is not on Providers:AllowedHosts: {url}");
+    }
+}
+
+var configuredRouting = app.Configuration.GetSection("Routing").Get<RoutingOptions>() ?? new RoutingOptions();
+providerHostErrors.AddRange(ProviderHostPolicy.Validate(configuredRouting, allowedProviderHosts));
+if (providerHostErrors.Count > 0)
+{
+    throw new InvalidOperationException(
+        "Provider endpoint validation failed: " + string.Join(" | ", providerHostErrors));
+}
+
 await DatabaseInitializer.InitializeAsync(app.Services);
 
 app.UseMiddleware<GatewayExceptionMiddleware>();
+app.UseMiddleware<RequestSizeLimitMiddleware>();
+app.UseRequestTimeouts();
 app.UseMiddleware<GatewayAuthenticationMiddleware>();
+app.UseMiddleware<KeyRateLimitMiddleware>();
 
 var version = Assembly.GetExecutingAssembly()
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion

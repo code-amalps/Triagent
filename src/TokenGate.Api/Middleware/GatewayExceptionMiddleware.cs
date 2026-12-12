@@ -41,6 +41,15 @@ public sealed class GatewayExceptionMiddleware
             var envelope = OpenAiErrorEnvelope.Create("The request body is not valid JSON.", "invalid_request_error", "invalid_json");
             await WriteAsync(context, 400, envelope);
         }
+        catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            _logger.LogWarning("Rejected an oversized request body.");
+            var envelope = OpenAiErrorEnvelope.Create(
+                "The request body is too large.",
+                "invalid_request_error",
+                "request_too_large");
+            await WriteAsync(context, StatusCodes.Status413PayloadTooLarge, envelope);
+        }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
             // Client disconnected; nothing to write.

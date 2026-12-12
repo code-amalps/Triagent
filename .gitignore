@@ -32,6 +32,9 @@ appsettings.Development.local.json
 *.db-wal
 src/TokenGate.Api/App_Data/
 
+# Deployment artifacts
+deploy/azure/.last-deployment.json
+
 # Benchmark output
 docs/benchmark/raw/*.csv
 !docs/benchmark/raw/.gitkeep

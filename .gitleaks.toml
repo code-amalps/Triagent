@@ -1,0 +1,20 @@
+# Gitleaks configuration.
+# The repository intentionally ships documented development-only bootstrap keys. They are not
+# usable secrets; production deployments generate random keys (see deploy/azure/deploy.ps1).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented development defaults and generated artifacts"
+paths = [
+  '''src/TokenGate.Api/appsettings\.json''',
+  '''src/TokenGate.Api/appsettings\.Development\.json''',
+  '''docs/.*''',
+  '''samples/.*''',
+  '''web/.*''',
+]
+regexes = [
+  '''dev_only_change_me''',
+  '''dev-only-secret-change-me''',
+  '''test-secret''',
+]

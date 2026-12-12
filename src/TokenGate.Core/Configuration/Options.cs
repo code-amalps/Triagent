@@ -297,3 +297,28 @@ public sealed class RedisOptions
 
     public string ConnectionString { get; set; } = string.Empty;
 }
+
+/// <summary>Per-key request rate limiting and request safety limits.</summary>
+public sealed class RateLimitOptions
+{
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Steady-state requests per minute allowed for one gateway key.</summary>
+    public int RequestsPerMinute { get; set; } = 600;
+
+    /// <summary>Maximum burst a key may send before the steady rate applies.</summary>
+    public int Burst { get; set; } = 120;
+}
+
+/// <summary>Hard request limits enforced by the API host.</summary>
+public sealed class LimitOptions
+{
+    /// <summary>Maximum request body size in bytes. Applies to the OpenAI-compatible endpoints.</summary>
+    public long MaxRequestBodyBytes { get; set; } = 1_000_000;
+
+    /// <summary>End-to-end request timeout in seconds.</summary>
+    public int RequestTimeoutSeconds { get; set; } = 120;
+
+    /// <summary>Grace period for in-flight work and the metering drain on shutdown.</summary>
+    public int ShutdownTimeoutSeconds { get; set; } = 30;
+}

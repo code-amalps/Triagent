@@ -1,9 +1,9 @@
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using TokenGate.Core;
 using TokenGate.Core.Models;
 using TokenGate.Core.Providers;
 using TokenGate.Core.Tokens;
-using TokenGate.Core;
 
 namespace TokenGate.Providers.Mock;
 

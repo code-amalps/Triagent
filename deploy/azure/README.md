@@ -1,0 +1,80 @@
+# Azure demo deployment
+
+`main.bicep` deploys a single-region demo of TokenGate:
+
+- Azure Container Apps environment with two apps (API and Angular dashboard)
+- Azure SQL Database (serverless, auto-pause)
+- Azure Cache for Redis (Basic by default)
+- Key Vault with the connection strings, bootstrap keys and user-hash secret
+- Log Analytics workspace and Application Insights
+- User-assigned managed identity with `Key Vault Secrets User`
+
+## Prerequisites
+
+- Azure CLI (`az`) and a signed-in subscription with permission to create role assignments.
+- Bicep is bundled with the CLI (`az bicep install` if prompted).
+- Container images reachable from Azure. The defaults point at
+  `ghcr.io/code-amalps/tokengate-api:latest` and `.../tokengate-ui:latest`; pass `-ImageApi` and
+  `-ImageUi` to override. The repository does not currently publish those images from CI, so
+  build and push them first (or use your own registry and update the parameters).
+- An OpenAI-compatible key if you want real models. Without it the demo keeps the mock
+  deployments from `appsettings.json` and still exercises every gateway feature.
+
+## Validate without Azure credentials
+
+```powershell
+./deploy/azure/deploy.ps1 -DryRun
+```
+
+The script runs `az bicep build` and prints the planned resource group, images and region without
+calling Azure. `az bicep build --file deploy/azure/main.bicep` also works on its own.
+
+## Deploy
+
+```powershell
+$env:TOKENGATE_SQL_PASSWORD = '<long random password>'
+$env:OPENAI_API_KEY = 'sk-...'          # optional
+./deploy/azure/deploy.ps1 -ResourceGroup tokengate-demo -Location swedencentral
+```
+
+The script generates bootstrap tenant/admin keys when `TOKENGATE_TENANT_KEY` /
+`TOKENGATE_ADMIN_KEY` are absent and writes them, together with the endpoints, to
+`deploy/azure/.last-deployment.json` (gitignored). Treat that file as a secret.
+
+## Smoke test
+
+```powershell
+$api = (Get-Content deploy/azure/.last-deployment.json | ConvertFrom-Json).apiUrl
+Invoke-RestMethod "$api/healthz"
+Invoke-RestMethod "$api/readyz"
+$body = @{ model = 'tg-auto'; messages = @(@{ role = 'user'; content = 'hello' }) } | ConvertTo-Json
+Invoke-RestMethod "$api/v1/chat/completions" -Method Post `
+  -Headers @{ Authorization = 'Bearer <tenant key>' } `
+  -ContentType 'application/json' -Body $body
+```
+
+Open the dashboard URL and sign in with the admin key. The dashboard talks to the API through
+the same Container Apps environment; `API_HOST` is set to the API app name.
+
+## Cost and teardown
+
+The demo is intentionally small but not free. Expect a few US dollars per day when idle:
+Container Apps consumption, SQL serverless (auto-pauses after 60 minutes), Basic Redis, Key
+Vault operations and Log Analytics ingestion. Delete everything with:
+
+```powershell
+az group delete --name tokengate-demo --yes --no-wait
+```
+
+## What this template does not do
+
+- No private networking, private endpoints or VNet integration.
+- No custom domains or managed certificates; Container Apps supplies the HTTPS endpoint.
+- No CI/CD identity federation; the deploy script uses your signed-in CLI session.
+- No multi-region or zone redundancy.
+- Secrets passed as deployment parameters appear in Azure deployment history. For production,
+  create the Key Vault secrets out of band and reference them, or deploy through a pipeline with
+  short-lived OIDC credentials and a private parameter store.
+- The Basic Redis tier does not provide the RediSearch module, so the semantic cache falls back
+  to the in-process index on each replica. Use Azure Managed Redis with the search module (or a
+  self-hosted Redis Stack) if shared semantic reuse matters.

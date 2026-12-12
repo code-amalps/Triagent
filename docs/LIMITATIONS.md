@@ -1,0 +1,62 @@
+# Limitations and non-goals
+
+This file records what TokenGate does **not** prove, so the rest of the documentation can stay
+precise. It is updated as gaps close.
+
+## Verification gaps
+
+| Area | Status | Detail |
+|---|---|---|
+| Real-model benchmark | Not executed | The capped probe exists (`./scripts/bench.ps1 -Mode real`) but this environment has no provider credentials. All committed benchmark numbers are from the deterministic mock harness. |
+| Docker image build | Not executed locally | Docker Desktop was unavailable in the development environment. Dockerfiles are checked in and CI builds and scans them, but no local image digest is recorded here. |
+| Redis Stack HNSW | Not executed locally | The semantic cache falls back to the in-memory brute-force index. The Redis Stack path is covered by unit tests with fakes, not by a live module check. |
+| SQL Server schema | Not executed locally | Persistence is tested on SQLite. The SQL Server provider is wired and used by the Bicep template, but no migration was applied to a live SQL Server here. |
+| Azure deployment | Dry-run only | `deploy/azure/main.bicep` compiles with Bicep 0.49.2 and the deploy script validates before calling Azure. No subscription was used, so no deployed URL or screenshot is claimed. |
+| Entra ID / OIDC | Deferred | Bootstrap keys and database keys are implemented. Enterprise SSO is on the roadmap, not in the current auth path. |
+
+## Benchmark and load-test scope
+
+- The P9 benchmark replays the real gateway classes with a **simulated provider at 0 ms
+  latency**. It measures cache, routing, trimming, pricing and cache correctness. It does not
+  measure provider latency, model quality, provider prompt-cache behaviour or production bills.
+- Quality is **answer-label agreement**, a false-reuse check on synthetic labels. It is not
+  LLM-as-judge answer quality. A real run is required before making quality claims.
+- W2 has zero cache hits by design: every question is unique, so only routing reduces cost.
+- The load test is a **single-machine loopback** run with the mock provider and rate limiting
+  disabled. It measures gateway overhead and stability, not network, TLS, container or provider
+  capacity.
+- Semantic latency is dominated by the in-memory brute-force index in the mock run; Redis Stack
+  HNSW numbers would differ and were not measured here.
+
+## Behavioural limits
+
+- **Rate limiting is per process.** With N replicas a key can send roughly N times the configured
+  rate. Use an external limiter or a shared store before relying on hard quotas at scale.
+- **Semantic cache sharing** requires Redis Stack. A plain Redis instance or memory provider
+  gives each replica its own semantic index, so cross-replica reuse is not guaranteed.
+- **Spend counters** are best-effort under hard concurrency; budgets can overshoot by in-flight
+  requests. The admin UI and reconciliation reports are the source of truth.
+- **Telemetry is asynchronous.** A crash can lose buffered request rows. The writer exposes drop
+  and failure counters; it does not replay them.
+- **Payload logging and redaction are best-effort.** Redaction covers common patterns only; it
+  does not guarantee PII removal. Keys can opt out of payload logging.
+- **No multi-region failover.** The gateway is designed to run multiple replicas in one region;
+  cross-region routing and disaster recovery are out of scope.
+- **No OpenTelemetry GenAI semantic-convention spans.** Azure Monitor request/dependency
+  telemetry is exported when configured; model-level spans and token attributes are not.
+- **Streaming shutdown** waits for in-flight work up to the shutdown timeout; very long streams
+  can be cut off at that boundary.
+- **Provider compatibility** is limited to the matrix in the README. Unsupported OpenAI features
+  fail with a structured error rather than being silently ignored.
+- **Azure template is a demo.** Public ingress, a Basic Redis tier, the Azure-services SQL
+  firewall rule and deployment-history secrets are deliberate simplifications. A production
+  deployment needs private networking, managed identities end to end, secret rotation and a
+  reviewed network topology.
+
+## Non-goals
+
+- Being a drop-in replacement for every OpenAI endpoint (audio, images, files, batches and
+  assistants are out of scope).
+- Training or hosting models.
+- A general-purpose API gateway or WAF.
+- Billing-grade invoicing; costs are an attribution aid.

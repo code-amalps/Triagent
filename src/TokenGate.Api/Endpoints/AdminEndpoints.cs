@@ -682,11 +682,13 @@ public static class AdminEndpoints
         HttpContext context,
         RoutingOptions config,
         RoutingConfigStore store,
+        IConfiguration configuration,
         TokenGateDbContext db,
         CancellationToken cancellationToken)
     {
         config.NormalizeComparers();
-        var errors = RoutingConfigValidator.Validate(config);
+        var allowedHosts = configuration.GetSection("Providers:AllowedHosts").Get<string[]>() ?? [];
+        var errors = RoutingConfigValidator.Validate(config, allowedHosts);
         if (errors.Count > 0)
         {
             return Results.BadRequest(new { error = "invalid_routing_config", errors });
