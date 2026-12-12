@@ -445,3 +445,41 @@ and compares the configured and chosen points in the report. The current generat
 0.93 (precision 100%, recall 34.17%, false reuse 0%); the low recall is the honest cost of a
 lexicon embedder and is documented rather than tuned away. README and docs quote only these
 generated figures.
+## D050 - n, vision and generation parameters are explicit compatibility surfaces
+
+`n` accepts `1..8`. Values outside that range return `400 invalid_parameter` with `param=n`; the
+mock provider returns one choice per `n`, and any request with `n > 1` bypasses both the exact and
+semantic caches because the cache contract is one stored completion per key. Multi-part message
+content is passed through unchanged, but any non-text part (`image_url`, future audio/file parts)
+makes the request cache-ineligible, so vision answers are never replayed from a text cache. The
+historian `CacheEligibility` rule is the single place that decides this. `stop`, `logprobs` and
+`top_logprobs` are explicit request fields rather than extension data so trimming preserves them;
+the mock honours `stop` and emits deterministic logprobs for both streaming and non-streaming
+requests.
+
+## D051 - Tool calls are first-class and the mock produces deterministic calls
+
+The mock returns `tool_calls` with `finish_reason: tool_calls` whenever tools are present and
+`tool_choice` is not `none`; `tool_choice: required` with several tools returns two parallel calls.
+This lets contract tests and agents exercise the shape without a real model. The API, cache,
+streaming replay and payload logging all preserve `tool_calls` and tool-call deltas. Tool-call
+messages are storable under the existing `tool_calls` finish reason, while the semantic cache
+continues to exclude tool requests by default (`SemanticExcludeTools`).
+
+## D052 - Embeddings reuse the configured embedder and return an OpenAI envelope
+
+`POST /v1/embeddings` accepts a string or an array of up to 64 strings, rejects token arrays with
+`400 unsupported_parameter`, and returns `object: list` with per-index vectors and token usage.
+The endpoint uses the same `IEmbedder` selected for the semantic cache, so the deterministic mock
+and an OpenAI-compatible embedding provider share one code path. A requested `dimensions` value
+truncates or zero-pads and renormalizes the configured vector, matching the OpenAI convenience
+behaviour without pretending the model is different.
+
+## D053 - Compatibility claims are limited to what the repository tests
+
+The README compatibility matrix lists only behaviour covered by `CompatibilityTests` or
+`ProviderCompatibilityTests`, plus the two sample clients that were actually executed against the
+mock (OpenAI .NET 2.15.0 and OpenAI Python 3.67.0). Azure deployment paths and `api-version`
+overrides are verified with a capturing HTTP handler, not a live Azure account. Provider-specific
+extensions outside the matrix are not claimed; unsupported gateway shapes fail with an
+OpenAI-format error rather than being ignored.

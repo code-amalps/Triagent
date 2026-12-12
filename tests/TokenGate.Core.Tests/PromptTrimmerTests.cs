@@ -16,6 +16,35 @@ public sealed class PromptTrimmerTests
     }
 
     [Fact]
+    public void Trimming_preserves_generation_parameters()
+    {
+        var options = new TrimmingOptions
+        {
+            Enabled = true,
+            HistoryWindowEnabled = true,
+            HistoryWindowMessages = 1,
+            DedupeContextEnabled = true,
+            StabilizeSystemPromptEnabled = true
+        };
+        var trimmer = Create(options, out _);
+        var request = Request(
+            ChatMessage.Text("user", "one"),
+            ChatMessage.Text("assistant", "answer one"),
+            ChatMessage.Text("user", "two"));
+        request.N = 2;
+        request.Logprobs = true;
+        request.TopLogprobs = 3;
+        request.Stop = System.Text.Json.JsonSerializer.SerializeToElement("END");
+
+        var result = trimmer.Trim(request, "mock-small");
+
+        result.Request.N.Should().Be(2);
+        result.Request.Logprobs.Should().BeTrue();
+        result.Request.TopLogprobs.Should().Be(3);
+        result.Request.Stop!.Value.GetString().Should().Be("END");
+    }
+
+    [Fact]
     public void Disabled_trimmer_returns_the_original_request_unchanged()
     {
         var options = new TrimmingOptions { Enabled = false };

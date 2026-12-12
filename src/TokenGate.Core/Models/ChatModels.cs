@@ -49,6 +49,12 @@ public sealed class ChatRequest
     [JsonPropertyName("n")]
     public int? N { get; set; }
 
+    [JsonPropertyName("logprobs")]
+    public bool? Logprobs { get; set; }
+
+    [JsonPropertyName("top_logprobs")]
+    public int? TopLogprobs { get; set; }
+
     [JsonPropertyName("user")]
     public string? User { get; set; }
 
@@ -100,6 +106,34 @@ public sealed class ChatMessage
         Role = role,
         Content = JsonSerializer.SerializeToElement(content, JsonDefaults.Api)
     };
+
+    /// <summary>True when the message contains image or other non-text content parts.</summary>
+    public bool HasNonTextContent()
+    {
+        if (Content is not { ValueKind: JsonValueKind.Array } content)
+        {
+            return false;
+        }
+
+        foreach (var part in content.EnumerateArray())
+        {
+            if (part.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            var type = part.TryGetProperty("type", out var typeElement) &&
+                       typeElement.ValueKind == JsonValueKind.String
+                ? typeElement.GetString()
+                : null;
+            if (!string.Equals(type, "text", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Extracts text from a string or multi-part content payload.</summary>
     public string GetText()

@@ -216,6 +216,7 @@ app.MapScalarApiReference("/docs", options => options
 
 app.MapChatEndpoints();
 app.MapModelsEndpoints();
+app.MapEmbeddingsEndpoints();
 app.MapFeedbackEndpoints();
 app.MapAdminEndpoints();
 app.MapExportEndpoints();

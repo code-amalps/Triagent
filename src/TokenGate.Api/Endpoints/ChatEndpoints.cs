@@ -885,12 +885,12 @@ public static class ChatEndpoints
             throw GatewayException.InvalidRequest("The 'messages' field must contain at least one message.", "messages", "messages_required");
         }
 
-        if (request.N is > 1)
+        if (request.N is < 1 or > 8)
         {
             throw GatewayException.InvalidRequest(
-                "The 'n' parameter greater than 1 is not supported by this gateway yet.",
+                "The 'n' parameter must be between 1 and 8.",
                 "n",
-                "unsupported_parameter");
+                "invalid_parameter");
         }
     }
 

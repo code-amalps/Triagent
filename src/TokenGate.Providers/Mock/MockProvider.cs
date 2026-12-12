@@ -49,25 +49,38 @@ public sealed class MockProvider : IProvider
         await ApplyLatencyAsync(call, cancellationToken);
         ThrowIfInjected(call);
 
-        var answer = BuildAnswer(call);
+        var toolCalls = BuildToolCalls(call);
+        var answer = toolCalls is null ? BuildAnswer(call) : string.Empty;
         var promptTokens = TokenEstimator.EstimatePrompt(call.Request, _options.TokenPerWord);
-        var completionTokens = TokenEstimator.Estimate(answer, _options.TokenPerWord);
+        var completionTokens = toolCalls is null
+            ? TokenEstimator.Estimate(answer, _options.TokenPerWord)
+            : TokenEstimator.Estimate(
+                string.Join(' ', toolCalls.Select(callElement => callElement.GetRawText())),
+                _options.TokenPerWord);
+        var count = ToolCount(call.Request.N);
+        var logprobs = call.Request.Logprobs == true ? BuildLogprobs(answer) : null;
+
+        var choices = new List<ChatChoice>(count);
+        for (var index = 0; index < count; index++)
+        {
+            choices.Add(new ChatChoice
+            {
+                Index = index,
+                Message = toolCalls is null
+                    ? ChatMessage.Text("assistant", answer)
+                    : new ChatMessage { Role = "assistant", ToolCalls = toolCalls },
+                FinishReason = toolCalls is null ? "stop" : "tool_calls",
+                Logprobs = logprobs
+            });
+        }
 
         return new ChatCompletionResponse
         {
             Id = "chatcmpl-" + Ulid.NewUlid(),
             Created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             Model = call.Deployment.Model ?? call.Request.Model,
-            Choices =
-            [
-                new ChatChoice
-                {
-                    Index = 0,
-                    Message = ChatMessage.Text("assistant", answer),
-                    FinishReason = "stop"
-                }
-            ],
-            Usage = BuildUsage(promptTokens, completionTokens),
+            Choices = choices,
+            Usage = BuildUsage(promptTokens, completionTokens * count),
             SystemFingerprint = "mock-fp"
         };
     }
@@ -80,46 +93,81 @@ public sealed class MockProvider : IProvider
         await ApplyLatencyAsync(call, cancellationToken);
         ThrowIfInjected(call);
 
-        var answer = BuildAnswer(call);
+        var toolCalls = BuildToolCalls(call);
+        var answer = toolCalls is null ? BuildAnswer(call) : string.Empty;
         var id = "chatcmpl-" + Ulid.NewUlid();
         var created = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var model = call.Deployment.Model ?? call.Request.Model;
+        var count = ToolCount(call.Request.N);
 
-        yield return new ChatCompletionChunk
+        foreach (var index in Enumerable.Range(0, count))
         {
-            Id = id,
-            Created = created,
-            Model = model,
-            Choices = [new ChunkChoice { Index = 0, Delta = new ChatDelta { Role = "assistant" } }]
-        };
-
-        var words = answer.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var chunkWords = Math.Max(1, _options.StreamChunkWords);
-        for (var offset = 0; offset < words.Length; offset += chunkWords)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (_options.StreamChunkDelayMs > 0)
-            {
-                await Task.Delay(_options.StreamChunkDelayMs, cancellationToken);
-            }
-
-            var content = string.Join(' ', words.Skip(offset).Take(chunkWords));
-            if (offset + chunkWords < words.Length)
-            {
-                content += " ";
-            }
-
             yield return new ChatCompletionChunk
             {
                 Id = id,
                 Created = created,
                 Model = model,
-                Choices = [new ChunkChoice { Index = 0, Delta = new ChatDelta { Content = content } }]
+                Choices = [new ChunkChoice { Index = index, Delta = new ChatDelta { Role = "assistant" } }]
+            };
+        }
+
+        if (toolCalls is null)
+        {
+            var words = answer.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var chunkWords = Math.Max(1, _options.StreamChunkWords);
+            for (var offset = 0; offset < words.Length; offset += chunkWords)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (_options.StreamChunkDelayMs > 0)
+                {
+                    await Task.Delay(_options.StreamChunkDelayMs, cancellationToken);
+                }
+
+                var content = string.Join(' ', words.Skip(offset).Take(chunkWords));
+                if (offset + chunkWords < words.Length)
+                {
+                    content += " ";
+                }
+
+                yield return new ChatCompletionChunk
+                {
+                    Id = id,
+                    Created = created,
+                    Model = model,
+                    Choices = Enumerable.Range(0, count)
+                        .Select(index => new ChunkChoice
+                        {
+                            Index = index,
+                            Delta = new ChatDelta { Content = content },
+                            Logprobs = call.Request.Logprobs == true ? BuildLogprobs(content) : null
+                        })
+                        .ToList()
+                };
+            }
+        }
+        else
+        {
+            yield return new ChatCompletionChunk
+            {
+                Id = id,
+                Created = created,
+                Model = model,
+                Choices = Enumerable.Range(0, count)
+                    .Select(index => new ChunkChoice
+                    {
+                        Index = index,
+                        Delta = new ChatDelta { ToolCalls = toolCalls }
+                    })
+                    .ToList()
             };
         }
 
         var promptTokens = TokenEstimator.EstimatePrompt(call.Request, _options.TokenPerWord);
-        var completionTokens = TokenEstimator.Estimate(answer, _options.TokenPerWord);
+        var completionTokens = toolCalls is null
+            ? TokenEstimator.Estimate(answer, _options.TokenPerWord)
+            : TokenEstimator.Estimate(
+                string.Join(' ', toolCalls.Select(callElement => callElement.GetRawText())),
+                _options.TokenPerWord);
         var includeUsage = call.Request.StreamOptions?.IncludeUsage == true;
 
         yield return new ChatCompletionChunk
@@ -127,8 +175,15 @@ public sealed class MockProvider : IProvider
             Id = id,
             Created = created,
             Model = model,
-            Choices = [new ChunkChoice { Index = 0, Delta = new ChatDelta(), FinishReason = "stop" }],
-            Usage = includeUsage ? BuildUsage(promptTokens, completionTokens) : null
+            Choices = Enumerable.Range(0, count)
+                .Select(index => new ChunkChoice
+                {
+                    Index = index,
+                    Delta = new ChatDelta(),
+                    FinishReason = toolCalls is null ? "stop" : "tool_calls"
+                })
+                .ToList(),
+            Usage = includeUsage ? BuildUsage(promptTokens, completionTokens * count) : null
         };
     }
 
@@ -154,28 +209,200 @@ public sealed class MockProvider : IProvider
 
     private string BuildAnswer(ProviderCall call)
     {
+        string answer;
         if (call.GatewayHeaders.TryGetValue("x-tg-mock-answer", out var custom) && !string.IsNullOrWhiteSpace(custom))
         {
-            return custom;
+            answer = custom;
         }
-
-        if (TryBuildJudgeAnswer(call) is { } judgeAnswer)
+        else if (TryBuildJudgeAnswer(call) is { } judgeAnswer)
         {
-            return judgeAnswer;
+            answer = judgeAnswer;
         }
-
-        var prompt = call.Request.GetLastUserText().Trim();
-        if (prompt.Length == 0)
+        else
         {
-            return $"Mock response from {call.Deployment.Model ?? call.Deployment.Deployment ?? "mock"}.";
+            var prompt = call.Request.GetLastUserText().Trim();
+            answer = prompt.Length == 0
+                ? $"Mock response from {call.Deployment.Model ?? call.Deployment.Deployment ?? "mock"}."
+                : $"Mock answer from {call.Deployment.Model ?? call.Deployment.Deployment ?? "mock"}: {Truncate(prompt, 160)}";
         }
 
-        if (prompt.Length > 160)
+        answer = ApplyStop(answer, call.Request.Stop);
+        if (IsJsonMode(call.Request.ResponseFormat))
         {
-            prompt = prompt[..160] + "...";
+            answer = JsonSerializer.Serialize(new { answer }, JsonDefaults.Api);
         }
 
-        return $"Mock answer from {call.Deployment.Model ?? call.Deployment.Deployment ?? "mock"}: {prompt}";
+        return answer;
+    }
+
+    /// <summary>
+    /// Deterministic tool-call output. The mock returns a tool call whenever tools are present
+    /// and <c>tool_choice</c> is not <c>none</c>; <c>required</c> with several tools returns two
+    /// parallel calls so clients can exercise that shape without a real model.
+    /// </summary>
+    private static List<JsonElement>? BuildToolCalls(ProviderCall call)
+    {
+        var tools = call.Request.Tools;
+        if (tools is not { Count: > 0 })
+        {
+            return null;
+        }
+
+        if (call.Request.ToolChoice is { } choice &&
+            choice.ValueKind == JsonValueKind.String &&
+            string.Equals(choice.GetString(), "none", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var names = tools
+            .Select(ToolName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => name!)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (names.Count == 0)
+        {
+            return null;
+        }
+
+        var requested = RequestedToolName(call.Request.ToolChoice);
+        if (requested is not null)
+        {
+            names = [requested];
+        }
+        else if (call.Request.ToolChoice is { ValueKind: JsonValueKind.String } requiredChoice &&
+                 string.Equals(requiredChoice.GetString(), "required", StringComparison.OrdinalIgnoreCase))
+        {
+            names = names.Take(2).ToList();
+        }
+        else
+        {
+            names = names.Take(1).ToList();
+        }
+
+        var query = Truncate(call.Request.GetLastUserText().Trim(), 80);
+        var arguments = JsonSerializer.Serialize(new { query }, JsonDefaults.Api);
+        return names
+            .Select(name => JsonSerializer.SerializeToElement(new
+            {
+                id = "call_" + Ulid.NewUlid(),
+                type = "function",
+                function = new { name, arguments }
+            }, JsonDefaults.Api))
+            .ToList();
+    }
+
+    private static string? ToolName(JsonElement tool)
+    {
+        if (tool.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        if (tool.TryGetProperty("function", out var function) &&
+            function.ValueKind == JsonValueKind.Object &&
+            function.TryGetProperty("name", out var functionName) &&
+            functionName.ValueKind == JsonValueKind.String)
+        {
+            return functionName.GetString();
+        }
+
+        return tool.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String
+            ? name.GetString()
+            : null;
+    }
+
+    private static string? RequestedToolName(JsonElement? toolChoice)
+    {
+        if (toolChoice is not { ValueKind: JsonValueKind.Object } choice)
+        {
+            return null;
+        }
+
+        if (choice.TryGetProperty("function", out var function) &&
+            function.ValueKind == JsonValueKind.Object &&
+            function.TryGetProperty("name", out var name) &&
+            name.ValueKind == JsonValueKind.String)
+        {
+            return name.GetString();
+        }
+
+        return null;
+    }
+
+    private static bool IsJsonMode(JsonElement? responseFormat)
+    {
+        if (responseFormat is not { ValueKind: JsonValueKind.Object } format ||
+            !format.TryGetProperty("type", out var type) ||
+            type.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        var value = type.GetString();
+        return string.Equals(value, "json_object", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "json_schema", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ApplyStop(string answer, JsonElement? stop)
+    {
+        if (stop is not { } value)
+        {
+            return answer;
+        }
+
+        var candidates = new List<string>();
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            candidates.Add(value.GetString() ?? string.Empty);
+        }
+        else if (value.ValueKind == JsonValueKind.Array)
+        {
+            candidates.AddRange(value.EnumerateArray()
+                .Where(item => item.ValueKind == JsonValueKind.String)
+                .Select(item => item.GetString() ?? string.Empty));
+        }
+
+        var cut = candidates
+            .Where(candidate => candidate.Length > 0)
+            .Select(candidate => answer.IndexOf(candidate, StringComparison.Ordinal))
+            .Where(index => index >= 0)
+            .DefaultIfEmpty(-1)
+            .Min();
+        return cut >= 0 ? answer[..cut] : answer;
+    }
+
+    private static int ToolCount(int? requested) =>
+        Math.Clamp(requested ?? 1, 1, 8);
+
+    private static JsonElement? BuildLogprobs(string answer)
+    {
+        if (string.IsNullOrEmpty(answer))
+        {
+            return null;
+        }
+
+        var tokens = answer.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var content = tokens.Select((token, index) => new
+        {
+            token,
+            logprob = -0.01d * (index + 1),
+            bytes = Array.Empty<int>(),
+            top_logprobs = Array.Empty<object>()
+        }).ToList();
+
+        return JsonSerializer.SerializeToElement(new { content, refusal = (object?)null }, JsonDefaults.Api);
+    }
+
+    private static string Truncate(string value, int max)
+    {
+        if (value.Length <= max)
+        {
+            return value;
+        }
+
+        return value[..max] + "...";
     }
 
     /// <summary>

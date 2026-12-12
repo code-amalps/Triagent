@@ -337,6 +337,8 @@ public sealed class PromptTrimmer
         Seed = request.Seed,
         Stop = request.Stop,
         N = request.N,
+        Logprobs = request.Logprobs,
+        TopLogprobs = request.TopLogprobs,
         User = request.User,
         Extra = request.Extra is null ? null : new Dictionary<string, JsonElement>(request.Extra)
     };

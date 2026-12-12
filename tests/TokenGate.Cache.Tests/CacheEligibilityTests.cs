@@ -51,6 +51,19 @@ public sealed class CacheEligibilityTests
         CacheEligibility.IsEligible(Options, request, cacheDirective: null).Should().BeFalse();
     }
 
+    [Fact]
+    public void Image_and_other_non_text_parts_are_not_eligible()
+    {
+        var request = Request(0.1);
+        request.Messages[0].Content = System.Text.Json.JsonSerializer.SerializeToElement(new object[]
+        {
+            new { type = "text", text = "Describe this" },
+            new { type = "image_url", image_url = new { url = "https://example.test/a.png" } }
+        });
+
+        CacheEligibility.IsEligible(Options, request, cacheDirective: null).Should().BeFalse();
+    }
+
     [Theory]
     [InlineData("stop", true)]
     [InlineData("tool_calls", true)]

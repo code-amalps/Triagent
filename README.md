@@ -23,7 +23,7 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | P7 | Payload logging, redaction, evaluation | Done | `p7-done` |
 | P7b | CSV/JSON exports, OpenAPI reference | Done | `p7b-done` |
 | P8 | Semantic cache, trimming, token policies | Done | `p8-done` |
-| P8b | Compatibility hardening and SDK matrix | In progress | `p8b-done` |
+| P8b | Compatibility hardening and SDK matrix | Done | `p8b-done` |
 | P9 | Benchmark harness and report | Planned | `p9-done` |
 | P10 | Hardening, deployment, docs | Planned | `v1.0.0` |
 | P10b | Multi-instance and Helm | Planned | `p10b-done` |
@@ -121,6 +121,38 @@ each have an independent toggle. On the synthetic six-scenario corpus the histor
 removed 53.8% of prompt tokens and all policies together removed 56.1%, with structural retention
 in 6/6 scenarios; `docs/benchmark/trimming-eval.md` records every policy and its limits. Structural
 retention is not an answer-quality claim; the P9 benchmark owns that comparison.
+
+### OpenAI compatibility
+
+The gateway implements the Chat Completions surface and validates every request before it reaches
+a provider. Anything the gateway cannot support returns an OpenAI-format error with a `param` and
+`code` instead of being silently ignored.
+
+| Surface | Behaviour |
+|---|---|
+| `POST /v1/chat/completions` | Non-streaming and SSE streaming, usage on the final chunk |
+| Tool calls | Single and parallel `tool_calls`, streaming deltas, `finish_reason: tool_calls` |
+| Structured outputs | `response_format` passthrough; the mock returns JSON for `json_object`/`json_schema` |
+| `n > 1` | Supported for `1..8`; always bypasses both caches |
+| Vision / image parts | Multi-part `image_url` content is passed through; cached only when all parts are text |
+| `stop`, `logprobs`, `top_logprobs` | Passed through; trimming preserves them |
+| `GET /v1/models` | Aliases and deployments visible to the key |
+| `POST /v1/embeddings` | String or string array input, optional `dimensions`, usage included |
+| Azure OpenAI | Deployment path and per-deployment `api-version` override verified by provider tests |
+| Unsupported shapes | `n` outside `1..8`, token-array embeddings and malformed input fail with 400 and `unsupported_parameter` |
+
+Tested clients:
+
+| Client | Version | Evidence |
+|---|---|---|
+| OpenAI .NET SDK | 2.15.0 | `samples/openai-dotnet-client` runs non-streaming and streaming against the mock |
+| OpenAI Python SDK | 3.67.0 | `samples/python-openai-client` runs non-streaming and streaming against the mock |
+| Raw OpenAI HTTP contract | — | `CompatibilityTests` covers tool calls, JSON mode, `n`, vision, stop, logprobs and embeddings |
+| Azure OpenAI HTTP | — | `ProviderCompatibilityTests` asserts deployment URL, `api-version` and body passthrough |
+
+The matrix is verified in this repository with `dotnet test` and the two sample clients. It is not
+a claim that every provider-specific extension is supported; unsupported parameters that are not
+on this list are rejected or passed through only when the underlying provider accepts them.
 
 ### API reference
 

@@ -17,8 +17,10 @@ public static class CacheEligibility
 
     /// <summary>
     /// A request is eligible when caching is enabled, the client did not ask to bypass,
-    /// <c>n</c> is not greater than one, and the effective temperature is at or below the
-    /// configured maximum. An absent temperature means the provider default of 1.0.
+    /// <c>n</c> is not greater than one, the request contains only text content, and the
+    /// effective temperature is at or below the configured maximum. An absent temperature means
+    /// the provider default of 1.0. Vision and other non-text content parts are never cached by
+    /// default because their extraction semantics are provider-specific.
     /// </summary>
     public static bool IsEligible(CacheOptions options, ChatRequest request, string? cacheDirective)
     {
@@ -28,6 +30,11 @@ public static class CacheEligibility
         }
 
         if (request.N is > 1)
+        {
+            return false;
+        }
+
+        if (request.Messages.Any(message => message.HasNonTextContent()))
         {
             return false;
         }
