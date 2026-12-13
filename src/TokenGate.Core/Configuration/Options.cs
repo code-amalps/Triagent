@@ -310,6 +310,21 @@ public sealed class RateLimitOptions
     public int Burst { get; set; } = 120;
 }
 
+/// <summary>
+/// Coordination for running more than one gateway replica against the same database.
+/// </summary>
+public sealed class ClusterOptions
+{
+    /// <summary>
+    /// Poll the persisted routing versions and apply updates made by other replicas.
+    /// Disable only for a single-instance deployment that never receives admin routing updates.
+    /// </summary>
+    public bool ConfigSyncEnabled { get; set; } = true;
+
+    /// <summary>Seconds between routing-version polls. This bounds propagation delay across replicas.</summary>
+    public int ConfigSyncSeconds { get; set; } = 5;
+}
+
 /// <summary>Hard request limits enforced by the API host.</summary>
 public sealed class LimitOptions
 {

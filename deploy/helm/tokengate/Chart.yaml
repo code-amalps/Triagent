@@ -1,0 +1,20 @@
+apiVersion: v2
+name: tokengate
+description: OpenAI-compatible LLM gateway with caching, routing, budgets and evaluation
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+home: https://github.com/code-amalps/TokenGate
+sources:
+  - https://github.com/code-amalps/TokenGate
+keywords:
+  - llm
+  - gateway
+  - openai
+  - caching
+  - observability
+maintainers:
+  - name: TokenGate
+    url: https://github.com/code-amalps/TokenGate
+annotations:
+  category: AI

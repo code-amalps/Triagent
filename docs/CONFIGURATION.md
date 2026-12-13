@@ -148,6 +148,21 @@ the semantic index falls back to the in-process brute-force store, which is per 
 | `/healthz` | Liveness: process is up. |
 | `/readyz` | Readiness: database, cache provider and metering counters. |
 
+## Multi-instance coordination
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Cluster:ConfigSyncEnabled` | `true` | Poll the `ConfigVersions` table and apply routing updates made by other replicas. |
+| `Cluster:ConfigSyncSeconds` | `5` | Poll interval. This is the worst-case delay before an admin routing update is live on every replica. |
+
+Admin routing updates are written to the database before they are applied locally, so a replica
+that restarts or misses the update catches up on the next poll. A malformed or invalid version is
+skipped and the last good configuration stays live.
+
+The metering writer is idempotent per request ULID. When a batch fails because another replica
+already inserted one of the rows, the writer retries row by row and keeps the rest of the batch.
+A genuine database outage still drops the batch without one connection attempt per row.
+
 ## Environment examples
 
 ```bash
@@ -160,4 +175,5 @@ export Cache__Provider=Redis
 export Auth__DevTenantKey='tg_live_...'
 export Auth__DevAdminKey='tg_admin_...'
 export Providers__OpenAICompat__ApiKey="$OPENAI_API_KEY"
+export Cluster__ConfigSyncSeconds=5
 ```

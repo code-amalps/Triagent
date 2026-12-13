@@ -4,8 +4,8 @@ TokenGate is an OpenAI-compatible LLM gateway. Point an existing OpenAI SDK at i
 only the base URL and key, and get response caching, cost-aware model routing, token and cost
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
-> **Status:** P0-P10 complete through the v1.0.0 release candidate. Multi-instance deployment,
-> operations, and release engineering (P10b-P10d) are in progress. See
+> **Status:** P0-P10b complete through the v1.0.0 release candidate. Operations and release
+> engineering (P10c-P10d) are in progress. See
 > [Limitations](docs/LIMITATIONS.md) for verification gaps.
 
 ## Progress
@@ -26,7 +26,7 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | P8b | Compatibility hardening and SDK matrix | Done | `p8b-done` |
 | P9 | Benchmark harness and report | Done | `p9-done` |
 | P10 | Hardening, deployment, docs | Done | `v1.0.0` |
-| P10b | Multi-instance and Helm | Planned | `p10b-done` |
+| P10b | Multi-instance and Helm | Done | `p10b-done` |
 | P10c | Operations and production readiness | Planned | `p10c-done` |
 | P10d | Release engineering and community | Planned | `p10d-done` |
 | P11 | Optional Engram joint benchmark | Planned | `p11-done` |
@@ -42,6 +42,7 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | [Limitations](docs/LIMITATIONS.md) | What is verified, what is not, and non-goals |
 | [Benchmark report](docs/benchmark/REPORT.md) | Generated P9 report, CIs, raw CSVs and charts |
 | [Azure deployment](deploy/azure/README.md) | Bicep template, dry-run and demo topology |
+| [Helm chart](deploy/helm/tokengate/README.md) | Kubernetes install, multi-replica caveats and the kind smoke test |
 | [Demo script](docs/DEMO.md) | Three-minute walkthrough and screenshot map |
 
 
@@ -101,7 +102,7 @@ documented placeholders; replace them before exposing the gateway.
 | `src/TokenGate.Evaluation` | Judge prompts, scoring, comparison statistics |
 | `src/TokenGate.Benchmark` | Workload generator and benchmark runner |
 | `src/TokenGate.LoadTest` | Dependency-free HTTP load generator |
-| `deploy` | Compose topology, Azure Bicep template and deploy script |
+| `deploy` | Compose topology, Azure Bicep template, Helm chart and deploy scripts |
 | `web/tokengate-ui` | Angular dashboard |
 
 ## Dashboard
@@ -264,6 +265,11 @@ Dark theme shares the same tokens and chart palette: see
 - **Azure demo**: `deploy/azure/main.bicep` provisions Container Apps, Azure SQL, Redis, Key
   Vault, Log Analytics and Application Insights. `./deploy/azure/deploy.ps1 -DryRun` validates the
   template without Azure credentials. See the [deployment notes](deploy/azure/README.md).
+- **Multi-instance**: routing updates are persisted and every replica polls the newest version
+  (`Cluster:ConfigSyncSeconds`, 5 s by default); the metering writer is idempotent per request
+  ULID; Redis shares the exact cache and spend counters. The [Helm chart](deploy/helm/tokengate/README.md)
+  runs 2 replicas with probes, HPA, PodDisruptionBudget and non-root security contexts, and
+  `deploy/kind/smoke.ps1` documents the two-replica kind acceptance test.
 
 ### Security and privacy
 
@@ -291,6 +297,7 @@ cd web/tokengate-ui; npm test
 ./scripts/bench.ps1          # regenerate the benchmark report and CSVs
 ./scripts/loadtest.ps1       # record a loopback load test
 ./deploy/azure/deploy.ps1 -DryRun
+helm lint deploy/helm/tokengate
 ```
 
 Configuration lives in `src/TokenGate.Api/appsettings.json`; secrets belong in environment

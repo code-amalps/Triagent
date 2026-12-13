@@ -86,6 +86,28 @@ in-flight requests and the metering writer. A second signal terminates immediate
   shows the period, spent amount and remaining amount.
 - Increasing the limit takes effect on the next request; spend is reconciled from request rows.
 
+### Replicas disagree about routing
+
+- An admin routing update is persisted, then each replica applies it on its next
+  `Cluster:ConfigSyncSeconds` poll (default 5 s). Short delays are expected; check `createdAt`
+  and `version` in `GET /admin/v1/routing/versions`.
+- A version that fails validation is skipped and the previous config stays live; look for
+  `Routing version <n> failed validation` in the logs.
+- If a replica never catches up, confirm it can read `ConfigVersions` (`/readyz` database check)
+  and that `Cluster:ConfigSyncEnabled` is not `false` for that deployment.
+- To force a full resync, restart the replica; it applies the newest version at startup.
+
+### Kubernetes pods not becoming ready
+
+- `kubectl describe pod` — check the startup probe on `/healthz` first, then the readiness probe
+  on `/readyz`.
+- `/readyz` reports database and cache state. A database connection string problem keeps the pod
+  unready even though the process is alive.
+- SQLite on a ReadWriteOnce volume only works when both replicas land on the same node. On a
+  multi-node cluster switch to SQL Server, or the second pod stays `Pending` on the volume.
+- With 2 replicas and a PodDisruptionBudget of `minAvailable: 1`, a node drain moves one pod at a
+  time. That is intentional.
+
 ## Key management
 
 ### Bootstrap keys
@@ -125,8 +147,23 @@ Validation failures return `400 invalid_routing_config` with a list of errors an
 Each accepted update stores a version; `GET /admin/v1/routing/versions` lists them. To roll
 back, fetch the previous version and PUT it again.
 
-## Deploy and roll back (Azure Container Apps)
+## Deploy and roll back (Kubernetes)
 
+```powershell
+helm upgrade --install tokengate deploy/helm/tokengate -n tokengate --create-namespace --wait
+kubectl rollout status deployment/tokengate-tokengate-api -n tokengate
+kubectl get pods -n tokengate -l app.kubernetes.io/instance=tokengate
+```
+
+- The chart runs 2 API replicas, an HPA (CPU 70%, min 2, max 10) and a PodDisruptionBudget
+  (`minAvailable: 1`). Rolling updates use `maxUnavailable: 0`.
+- Routing and cache consistency across replicas need Redis and a shared database; see
+  `deploy/helm/tokengate/README.md`.
+- Roll back with `helm rollback tokengate <revision>` or redeploy the previous image tag.
+- The single-node kind smoke test (`deploy/kind/smoke.ps1`) checks two replicas, a shared cache
+  hit and routing propagation.
+
+## Deploy and roll back (Azure Container Apps)
 ```powershell
 ./deploy/azure/deploy.ps1 -DryRun
 ./deploy/azure/deploy.ps1 -ResourceGroup tokengate-demo

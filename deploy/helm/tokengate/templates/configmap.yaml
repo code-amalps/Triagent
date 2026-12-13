@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tokengate.fullname" . }}-config
+  labels:
+    {{- include "tokengate.labels" . | nindent 4 }}
+data:
+  ASPNETCORE_ENVIRONMENT: "Production"
+  ASPNETCORE_URLS: "http://+:8080"
+
+  Database__Provider: {{ .Values.database.provider | quote }}
+  Database__ConnectionString: {{ .Values.database.connectionString | quote }}
+  Database__AutoMigrate: {{ .Values.database.autoMigrate | quote }}
+
+  Redis__Enabled: {{ .Values.redis.enabled | quote }}
+  Redis__ConnectionString: {{ include "tokengate.redisConnection" . | quote }}
+  Cache__Provider: {{ .Values.cache.provider | quote }}
+  Cache__SemanticEnabled: {{ .Values.cache.semanticEnabled | quote }}
+  Cache__SemanticThreshold: {{ .Values.cache.semanticThreshold | quote }}
+  Cache__TtlHours: {{ .Values.cache.ttlHours | quote }}
+  Budgets__Store: {{ .Values.budgets.store | quote }}
+
+  RateLimit__Enabled: {{ .Values.rateLimit.enabled | quote }}
+  RateLimit__RequestsPerMinute: {{ .Values.rateLimit.requestsPerMinute | quote }}
+  RateLimit__Burst: {{ .Values.rateLimit.burst | quote }}
+
+  Cluster__ConfigSyncEnabled: {{ .Values.cluster.configSyncEnabled | quote }}
+  Cluster__ConfigSyncSeconds: {{ .Values.cluster.configSyncSeconds | quote }}
+
+  Limits__MaxRequestBodyBytes: {{ .Values.limits.maxRequestBodyBytes | quote }}
+  Limits__RequestTimeoutSeconds: {{ .Values.limits.requestTimeoutSeconds | quote }}
+  Limits__ShutdownTimeoutSeconds: {{ .Values.limits.shutdownTimeoutSeconds | quote }}
+
+  Auth__DevTenantId: {{ .Values.api.auth.devTenantId | quote }}
+  Auth__DevTenantName: {{ .Values.api.auth.devTenantName | quote }}
+
+  Providers__Mock__DefaultLatencyMs: {{ .Values.api.providers.mockLatencyMs | quote }}
+  Providers__OpenAICompat__BaseUrl: {{ .Values.api.providers.openAiCompat.baseUrl | quote }}
+  {{- range $index, $host := .Values.api.providers.allowedHosts }}
+  Providers__AllowedHosts__{{ $index }}: {{ $host | quote }}
+  {{- end }}

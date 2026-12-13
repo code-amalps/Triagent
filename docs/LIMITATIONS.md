@@ -12,6 +12,7 @@ precise. It is updated as gaps close.
 | Redis Stack HNSW | Not executed locally | The semantic cache falls back to the in-memory brute-force index. The Redis Stack path is covered by unit tests with fakes, not by a live module check. |
 | SQL Server schema | Not executed locally | Persistence is tested on SQLite. The SQL Server provider is wired and used by the Bicep template, but no migration was applied to a live SQL Server here. |
 | Azure deployment | Dry-run only | `deploy/azure/main.bicep` compiles with Bicep 0.49.2 and the deploy script validates before calling Azure. No subscription was used, so no deployed URL or screenshot is claimed. |
+| Kubernetes / Helm | Template-validated only | `helm lint`, `helm template` and kubeconform schema validation (Kubernetes 1.31) pass for the default values and for external-secret/ingress/Redis-disabled variants. The kind 2-replica smoke test (`deploy/kind/smoke.ps1`) was not executed here because no Docker daemon was available. |
 | Entra ID / OIDC | Deferred | Bootstrap keys and database keys are implemented. Enterprise SSO is on the roadmap, not in the current auth path. |
 
 ## Benchmark and load-test scope
@@ -32,6 +33,13 @@ precise. It is updated as gaps close.
 
 - **Rate limiting is per process.** With N replicas a key can send roughly N times the configured
   rate. Use an external limiter or a shared store before relying on hard quotas at scale.
+- **Routing propagation is eventually consistent.** A replica applies a remote admin update on its
+  next poll (`Cluster:ConfigSyncSeconds`, default 5 s). During that window two replicas can route
+  the same alias differently.
+- **The Helm chart defaults target a single-node demo.** SQLite on a ReadWriteOnce volume is
+  readable by both replicas on one node, but not from pods on different nodes; use SQL Server for
+  a multi-node cluster. The bundled Redis is plain Redis, so the chart disables the semantic cache
+  by default.
 - **Semantic cache sharing** requires Redis Stack. A plain Redis instance or memory provider
   gives each replica its own semantic index, so cross-replica reuse is not guaranteed.
 - **Spend counters** are best-effort under hard concurrency; budgets can overshoot by in-flight

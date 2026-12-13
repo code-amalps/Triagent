@@ -54,6 +54,28 @@ jobs:
           inlineScript: |
             az bicep build --file deploy/azure/main.bicep --stdout > /dev/null
 
+  helm:
+    name: Helm chart validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint chart
+        run: helm lint deploy/helm/tokengate
+      - name: Render default values
+        run: helm template tokengate deploy/helm/tokengate > /dev/null
+      - name: Render external secret and ingress
+        run: |
+          helm template tokengate deploy/helm/tokengate \
+            --set api.existingSecret=external-secret \
+            --set redis.enabled=false \
+            --set redis.connectionString=redis.example:6380 \
+            --set api.persistence.enabled=false \
+            --set ingress.enabled=true > /dev/null
+      - name: Validate rendered manifests against Kubernetes schemas
+        run: |
+          helm template tokengate deploy/helm/tokengate \
+            | docker run --rm -i ghcr.io/yannh/kubeconform:latest -strict -summary
+
   containers:
     name: Container build and scan
     runs-on: ubuntu-latest

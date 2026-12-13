@@ -138,6 +138,29 @@ updates. Non-HTTPS endpoints are accepted only for loopback development.
 `/readyz` reports database connectivity, cache provider and writer counters. `/healthz` is a
 cheap liveness probe.
 
+## Multiple replicas
+
+The gateway is stateless apart from its stores and can run as several replicas behind one service:
+
+- **Routing config**: an admin update is persisted to `ConfigVersions` before it is applied.
+  Each replica polls the newest version (`Cluster:ConfigSyncSeconds`, default 5 s) and applies it,
+  so an update reaches every replica without a restart. Invalid or malformed versions are
+  skipped; the last good config stays live.
+- **Exact cache**: shared through Redis, so any replica can serve a hit created by another.
+- **Semantic cache**: shared only when the backend is Redis Stack. Plain Redis and the memory
+  provider give each replica its own index.
+- **Spend and budgets**: `Budgets:Store=Redis` keeps counters shared. The memory store is
+  per replica and is only suitable for a single instance.
+- **Metering**: each replica has its own bounded queue and writer. Inserts are idempotent by
+  request ULID; a duplicate primary key is dropped individually while the rest of the batch is
+  written.
+- **Rate limiting**: the token bucket is process-local, so N replicas allow roughly N times the
+  configured rate. Use an external limiter for hard global quotas.
+
+The Helm chart in `deploy/helm/tokengate` encodes these defaults (2 API replicas, Redis-backed
+cache and spend, config sync, probes, HPA, PDB, non-root). See its README for the single-node
+kind smoke test and the multi-node caveats.
+
 ## Trust boundaries
 
 - Gateway keys are stored hashed; the plaintext is shown once at creation.

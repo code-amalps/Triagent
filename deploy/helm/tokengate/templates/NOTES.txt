@@ -1,0 +1,31 @@
+TokenGate is installed.
+
+Dashboard:
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+  http://{{ .host }}/
+{{- end }}
+{{- else }}
+  kubectl port-forward service/{{ include "tokengate.ui.fullname" . }} 8081:{{ .Values.ui.service.port }} -n {{ .Release.Namespace }}
+  Then open http://localhost:8081
+{{- end }}
+
+API (for SDK traffic):
+  kubectl port-forward service/{{ include "tokengate.api.fullname" . }} 8080:{{ .Values.api.service.port }} -n {{ .Release.Namespace }}
+  Then use http://localhost:8080/v1
+
+Bootstrap admin key (unless api.existingSecret is set):
+  kubectl get secret {{ include "tokengate.fullname" . }}-secrets -n {{ .Release.Namespace }} -o jsonpath='{.data.Auth__DevAdminKey}' | base64 -d
+
+Readiness:
+  kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+  kubectl port-forward service/{{ include "tokengate.api.fullname" . }} 8080:{{ .Values.api.service.port }} -n {{ .Release.Namespace }} &
+  curl http://localhost:8080/readyz
+
+Caveats:
+- Chart defaults use SQLite on a ReadWriteOnce volume. That works on a single-node kind
+  cluster; on a multi-node cluster point database.provider at SqlServer instead.
+- The bundled Redis is plain Redis, not Redis Stack, so semantic cache reuse is disabled by
+  default and would be per replica if enabled.
+- Rate limiting is per process; with {{ .Values.api.replicaCount }} replicas a key can send
+  roughly that multiple of RateLimit__RequestsPerMinute.

@@ -552,3 +552,36 @@ semantic cache falls back to the per-replica in-memory index.
 The API registers Azure Monitor OpenTelemetry only when
 `APPLICATIONINSIGHTS_CONNECTION_STRING` is set. Tests and local runs stay offline and do not need
 an exporter. The Bicep template supplies the connection string from Key Vault.
+## D063 - Routing updates propagate through database version polling
+
+Admin routing updates are written to `ConfigVersions` before they are applied. Every replica
+polls the newest version (`Cluster:ConfigSyncSeconds`, default 5 s) and applies it, instead of
+using Redis pub/sub. Polling works with SQLite and SQL Server, needs no extra infrastructure, and
+degrades safely: a failed poll keeps the last good configuration. The cost is up to one poll
+interval of cross-replica disagreement, which is recorded in `docs/LIMITATIONS.md`.
+
+## D064 - Metering inserts are idempotent per request ULID
+
+The request row primary key is the request ULID, which makes the insert naturally idempotent. If
+a batch fails with a duplicate-key shape (SQLite unique constraint, SQL Server duplicate key, or
+EF's duplicate-tracking error), the writer retries the rows individually and keeps the rest of
+the batch. A genuine database outage still drops the batch without attempting one connection per
+row, so an outage cannot stall the writer for minutes. Duplicate rows inside one batch are
+collapsed by ULID before the insert.
+
+## D065 - The Helm chart targets a single-node demo by default
+
+The chart defaults to SQLite on a ReadWriteOnce volume plus a bundled plain Redis, because that
+is the smallest self-contained topology that demonstrates cross-replica cache hits and routing
+propagation. On a single-node kind cluster both replicas can mount the volume. On a multi-node
+cluster the second pod cannot mount it, so the chart README requires SQL Server there. The
+bundled Redis has no RediSearch, so the chart disables the semantic cache by default rather than
+silently giving each replica its own index.
+
+## D066 - The kind smoke test is documented, not claimed as executed
+
+`deploy/kind/smoke.ps1` builds the images, installs the chart with 2 replicas and checks health,
+a shared exact-cache hit and routing-version convergence on both pods. It could not run in the
+development environment because no Docker daemon was available. CI validates the chart with
+`helm lint` and `helm template`; the runtime smoke test remains a documented acceptance step and
+is listed in `docs/LIMITATIONS.md`.

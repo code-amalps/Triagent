@@ -49,6 +49,7 @@ builder.Services.AddOptions<HostOptions>()
         options.ShutdownTimeout = TimeSpan.FromSeconds(Math.Max(1, limits.Value.ShutdownTimeoutSeconds)));
 builder.Services.Configure<LimitOptions>(builder.Configuration.GetSection("Limits"));
 builder.Services.Configure<RateLimitOptions>(builder.Configuration.GetSection("RateLimit"));
+builder.Services.Configure<ClusterOptions>(builder.Configuration.GetSection("Cluster"));
 builder.Services.AddSingleton<KeyRateLimiter>();
 builder.Services.AddRequestTimeouts(options =>
 {
@@ -146,6 +147,7 @@ builder.Services.AddSingleton<IProviderRegistry, ProviderRegistry>();
 builder.Services.AddSingleton<ConfiguredApiKeyStore>();
 builder.Services.AddSingleton<RoutingConfigStore>();
 builder.Services.AddSingleton<IResilienceOptionsProvider>(sp => sp.GetRequiredService<RoutingConfigStore>());
+builder.Services.AddHostedService<TokenGate.Api.Routing.RoutingConfigSynchronizer>();
 builder.Services.AddSingleton<RoutingEngine>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CircuitBreaker>();
