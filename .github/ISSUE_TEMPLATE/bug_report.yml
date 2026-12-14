@@ -1,0 +1,81 @@
+name: Bug report
+description: Report a reproducible defect in TokenGate
+title: "bug: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Do not paste gateway keys, provider keys, customer prompts or
+        personal data. Redact logs before attaching them. Security issues go through
+        [SECURITY.md](https://github.com/code-amalps/Triagent/blob/development/SECURITY.md),
+        not this form.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `GET /healthz` (`version`) or the dashboard footer.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment
+      options:
+        - Docker Compose
+        - Kubernetes / Helm
+        - Azure Container Apps
+        - Local (dotnet run)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider and database
+      description: For example "mock provider, SQLite" or "OpenAI-compatible, SQL Server".
+      placeholder: "mock, SQLite"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the exact request or admin action and the relevant configuration.
+      placeholder: |
+        1. Start with ...
+        2. POST /v1/chat/completions with ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Status code, error `type`/`code`, `x-request-id` if present, and redacted logs.
+    validations:
+      required: true
+  - type: textarea
+    id: checks
+    attributes:
+      label: Checks already run
+      description: For example `/readyz`, `/admin/v1/system/health`, cache purge, restart.
+      placeholder: |
+        /readyz: ...
+        /admin/v1/system/health: ...
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: I removed secrets and personal data from this report.
+          required: true
+        - label: I searched existing issues.
+          required: true

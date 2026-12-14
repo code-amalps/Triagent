@@ -15,6 +15,8 @@ precise. It is updated as gaps close.
 | SLOs and alerts | Template-validated only | The four scheduled-query alerts and the action group compile and are documented, but no alert was fired against live telemetry. The rehearsal is a functional check, not an SLO measurement. |
 | Kubernetes / Helm | Template-validated only | `helm lint`, `helm template` and kubeconform schema validation (Kubernetes 1.31) pass for the default values and for external-secret/ingress/Redis-disabled variants. The kind 2-replica smoke test (`deploy/kind/smoke.ps1`) was not executed here because no Docker daemon was available. |
 | Entra ID / OIDC | Deferred | Bootstrap keys and database keys are implemented. Enterprise SSO is on the roadmap, not in the current auth path. |
+| GitHub release automation | Not executed locally | `.github/workflows/release.yml` is defined for `v*` tags: it verifies the commit, publishes multi-arch images with SBOM/provenance and creates the Release. No GitHub Actions run or GHCR digest is recorded here; the first execution is the `v1.0.0` push. |
+| GitHub Pages deployment | Local build only | `mkdocs build --strict` passes locally and `.github/workflows/docs.yml` deploys the artifact. Pages must be set to **GitHub Actions** in the repository settings; no deployed Pages URL was verified here. |
 
 ## Benchmark and load-test scope
 

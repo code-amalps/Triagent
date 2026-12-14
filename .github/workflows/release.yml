@@ -1,0 +1,145 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify the tagged commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore
+        run: dotnet restore TokenGate.sln
+      - name: Format check
+        run: dotnet format TokenGate.sln --verify-no-changes --no-restore
+      - name: Build
+        run: dotnet build TokenGate.sln -c Release --no-restore
+      - name: Test
+        run: dotnet test TokenGate.sln -c Release --no-build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/tokengate-ui/package-lock.json
+      - name: Dashboard install
+        working-directory: web/tokengate-ui
+        run: npm ci
+      - name: Dashboard build
+        working-directory: web/tokengate-ui
+        run: npm run build
+      - name: Dashboard test
+        working-directory: web/tokengate-ui
+        run: npm test -- --watch=false
+
+  images:
+    name: Publish images
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      version: ${{ steps.api-meta.outputs.version }}
+      api_digest: ${{ steps.api.outputs.digest }}
+      ui_digest: ${{ steps.ui.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: API image metadata
+        id: api-meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/tokengate-api
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
+      - name: Build and push API image
+        id: api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/TokenGate.Api/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.api-meta.outputs.tags }}
+          labels: ${{ steps.api-meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.api-meta.outputs.version }}
+          provenance: mode=max
+          sbom: true
+      - name: Dashboard image metadata
+        id: ui-meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/tokengate-ui
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
+      - name: Build and push dashboard image
+        id: ui
+        uses: docker/build-push-action@v6
+        with:
+          context: web/tokengate-ui
+          file: web/tokengate-ui/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.ui-meta.outputs.tags }}
+          labels: ${{ steps.ui-meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.ui-meta.outputs.version }}
+          provenance: mode=max
+          sbom: true
+
+  release:
+    name: Create GitHub Release
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: TokenGate ${{ needs.images.outputs.version }}
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          body: |
+            ## Container images
+
+            Multi-arch images (`linux/amd64`, `linux/arm64`) with SBOM and provenance attestations:
+
+            | Image | Tag | Digest |
+            |---|---|---|
+            | API | `ghcr.io/${{ github.repository_owner }}/tokengate-api:${{ needs.images.outputs.version }}` | `${{ needs.images.outputs.api_digest }}` |
+            | Dashboard | `ghcr.io/${{ github.repository_owner }}/tokengate-ui:${{ needs.images.outputs.version }}` | `${{ needs.images.outputs.ui_digest }}` |
+
+            Verify an image with `docker buildx imagetools inspect <image>` or
+            `gh attestation verify oci://ghcr.io/${{ github.repository_owner }}/tokengate-api:${{ needs.images.outputs.version }} --owner ${{ github.repository_owner }}`.
+
+            ## Upgrade
+
+            Read the upgrade guide before deploying: https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/UPGRADING.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

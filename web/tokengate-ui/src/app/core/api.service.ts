@@ -13,6 +13,7 @@ import {
   EvalCompareResult,
   EvalDemoResult,
   EvalRunRow,
+  HealthInfo,
   MeteringStats,
   PageEnvelope,
   PriceRow,
@@ -296,6 +297,10 @@ export class ApiService {
 
   runtime(): Observable<RuntimeInfo> {
     return this.http.get<RuntimeInfo>(`${ADMIN}/runtime`);
+  }
+
+  health(): Observable<HealthInfo> {
+    return this.http.get<HealthInfo>('/healthz');
   }
 
   seed(): Observable<unknown> {

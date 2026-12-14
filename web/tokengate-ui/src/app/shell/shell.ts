@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ApiService } from '../core/api.service';
 import { dateTime } from '../core/format';
 import { SessionService } from '../core/session.service';
 import { ThemeService } from '../core/theme.service';
@@ -23,6 +24,15 @@ export class Shell {
   readonly session = inject(SessionService);
   readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
+  private readonly api = inject(ApiService);
+  readonly gatewayVersion = signal('');
+
+  constructor() {
+    this.api.health().subscribe({
+      next: (health) => this.gatewayVersion.set(health.version),
+      error: () => this.gatewayVersion.set(''),
+    });
+  }
 
   readonly nav: NavItem[] = [
     { path: 'overview', label: 'Overview', icon: 'overview', hint: 'Spend and usage' },

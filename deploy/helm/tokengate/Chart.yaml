@@ -4,9 +4,9 @@ description: OpenAI-compatible LLM gateway with caching, routing, budgets and ev
 type: application
 version: 1.0.0
 appVersion: "1.0.0"
-home: https://github.com/code-amalps/TokenGate
+home: https://github.com/code-amalps/Triagent
 sources:
-  - https://github.com/code-amalps/TokenGate
+  - https://github.com/code-amalps/Triagent
 keywords:
   - llm
   - gateway
@@ -15,6 +15,6 @@ keywords:
   - observability
 maintainers:
   - name: TokenGate
-    url: https://github.com/code-amalps/TokenGate
+    url: https://github.com/code-amalps/Triagent
 annotations:
   category: AI

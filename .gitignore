@@ -46,3 +46,5 @@ docs/plan/
 # OS
 .DS_Store
 Thumbs.db
+
+site/

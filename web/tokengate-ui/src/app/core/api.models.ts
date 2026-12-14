@@ -220,6 +220,13 @@ export interface MeteringStats {
   failed: number;
 }
 
+export interface HealthInfo {
+  status: string;
+  service: string;
+  version: string;
+  timestamp?: string;
+}
+
 export interface RuntimeInfo {
   cache: {
     provider: string;

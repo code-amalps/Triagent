@@ -1,0 +1,63 @@
+name: Feature request
+description: Suggest a capability, integration or improvement
+title: "feat: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem before the solution. Check
+        [ROADMAP.md](https://github.com/code-amalps/Triagent/blob/development/ROADMAP.md) and the
+        limitations in
+        [docs/LIMITATIONS.md](https://github.com/code-amalps/Triagent/blob/development/docs/LIMITATIONS.md)
+        first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Who is affected, in what situation, and what breaks or is expensive today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: API shape, configuration, dashboard or deployment impact.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing settings, workarounds or external tools.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Gateway / API compatibility
+        - Caching (exact or semantic)
+        - Routing / resilience
+        - Pricing / budgets / attribution
+        - Dashboard
+        - Logging / redaction / evaluation
+        - Deployment (Docker, Helm, Azure)
+        - Operations / observability
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: How would we verify it?
+      description: A test, a reproduction, a benchmark or an acceptance check. Do not propose unmeasured numbers.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: This is not a security vulnerability (those follow SECURITY.md).
+          required: true

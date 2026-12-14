@@ -1,0 +1,73 @@
+site_name: TokenGate
+site_description: OpenAI-compatible LLM gateway with caching, routing, budgets and evaluation
+site_url: https://code-amalps.github.io/Triagent/
+repo_url: https://github.com/code-amalps/Triagent
+repo_name: code-amalps/Triagent
+edit_uri: edit/development/docs/
+docs_dir: docs
+exclude_docs: |
+  plan/
+  benchmark/raw/
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.suggest
+    - search.highlight
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: black
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.details
+nav:
+  - Home: index.md
+  - Architecture: ARCHITECTURE.md
+  - Configuration: CONFIGURATION.md
+  - Operations:
+      - Runbook: RUNBOOK.md
+      - Migrations: MIGRATIONS.md
+      - Upgrading: UPGRADING.md
+      - SLOs and alerts: SLO.md
+      - Dashboards: DASHBOARDS.md
+      - Degradation matrix: DEGRADATION.md
+      - P10c rehearsal: operations/2026-12-14-p10c-rehearsal.md
+  - Security:
+      - Security notes: SECURITY.md
+      - Redaction: REDACTION.md
+  - Project:
+      - Limitations: LIMITATIONS.md
+      - Decisions: DECISIONS.md
+      - Releasing: RELEASING.md
+      - Demo: DEMO.md
+  - Benchmark:
+      - Report: benchmark/REPORT.md
+      - P1 overhead: benchmark/p1-overhead.md
+      - Load test: benchmark/load-test.md
+      - Semantic tuning: benchmark/semantic-tuning.md
+      - Trimming and evaluation: benchmark/trimming-eval.md

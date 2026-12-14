@@ -636,3 +636,52 @@ SQL Server paths (migrate, seed, config export/import, backup, key rotation, res
 The run and its timings are recorded in `docs/operations/2026-12-14-p10c-rehearsal.md`. Azure,
 Docker/kind, live Redis and a real provider remain unverified and are listed in
 `docs/LIMITATIONS.md`; the rehearsal is not a capacity or SLO claim.
+
+## D073 - Release tags are SemVer; milestone tags are internal
+
+Only `v<major>.<minor>.<patch>` tags are releases. They trigger image publication, a GitHub
+Release and the Pages deploy. The `p*-done` tags are build milestones used during development
+and do not publish artifacts. `docs/RELEASING.md` defines the version contract: API paths and
+documented fields, configuration keys, additive database migrations and deployment values.
+Deprecations get one minor release of notice before removal.
+
+## D074 - Release images are multi-arch with SBOM and provenance
+
+`.github/workflows/release.yml` builds `linux/amd64` and `linux/arm64` images with Buildx and
+pushes them to GHCR as `ghcr.io/<owner>/tokengate-api` and `tokengate-ui`. Each build sets
+`provenance: mode=max` and `sbom: true`; the digest is recorded in the GitHub Release. The
+version is passed as a build arg to `dotnet publish`, so the assembly informational version,
+`/healthz` and the dashboard footer agree. `latest` is published only for stable tags, not
+pre-releases.
+
+## D075 - The documentation site is MkDocs Material on GitHub Pages
+
+`mkdocs.yml` builds the `docs/` tree with navigation, search and link rewriting, which plain
+Jekyll does not do for `.md` links. `.github/workflows/docs.yml` builds with `--strict` on pushes
+to `main`/`development` and on `v*` tags, then deploys through the Pages Actions artifact. The
+workflow validates every pull request through the CI `docs` job. Internal `docs/plan/` and raw
+benchmark CSVs are excluded from the site.
+
+## D076 - The release tag is the version source of truth
+
+The pipeline passes the tag's version to the image build and to `dotnet publish`; the
+`Directory.Build.props` value is a local-build fallback. The dashboard does not embed a second
+version: the shell reads the public `/healthz` response and renders its `version` in the footer,
+so a stale image or a mixed rollout is visible. `/admin/v1/system/health` exposes the same value
+for operators.
+
+## D077 - The final v1.0.0 tag points at the P10d commit
+
+`v1.0.0` was created during P10 as a milestone marker before the release workflow existed, so it
+published no images, release notes or site. For the first real release the tag is re-pointed to
+the P10d commit and pushed once; this is the only tag rewrite in the project. It is done before
+any release artifact exists, and `CHANGELOG.md` records 1.0.0 as the first stable release. From
+1.0.1 onward tags are immutable.
+
+## D078 - The GitHub repository slug stays `code-amalps/Triagent`
+
+The product is TokenGate but the existing remote and Pages site live at the `Triagent` repository
+slug. Renaming the repository would break existing clones and URLs, so public links, the MkDocs
+`site_url` and the Helm chart metadata point at `https://github.com/code-amalps/Triagent` and
+`https://code-amalps.github.io/Triagent/`. Container package names remain `tokengate-api` and
+`tokengate-ui` because GHCR package names are independent of the repository name.

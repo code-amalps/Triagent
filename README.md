@@ -4,9 +4,9 @@ TokenGate is an OpenAI-compatible LLM gateway. Point an existing OpenAI SDK at i
 only the base URL and key, and get response caching, cost-aware model routing, token and cost
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
-> **Status:** P0-P10c complete through the v1.0.0 release candidate. Release engineering
-> (P10d) is in progress. See
-> [Limitations](docs/LIMITATIONS.md) for verification gaps.
+> **Status:** P0-P10d complete. TokenGate 1.0.0 is the first stable release. See
+> [Limitations](docs/LIMITATIONS.md) for verification gaps and [CHANGELOG.md](CHANGELOG.md) for
+> the release contents.
 
 ## Progress
 
@@ -28,7 +28,7 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | P10 | Hardening, deployment, docs | Done | `v1.0.0` |
 | P10b | Multi-instance and Helm | Done | `p10b-done` |
 | P10c | Operations and production readiness | Done | `p10c-done` |
-| P10d | Release engineering and community | Planned | `p10d-done` |
+| P10d | Release engineering and community | Done | `p10d-done` |
 | P11 | Optional Engram joint benchmark | Planned | `p11-done` |
 
 ## Documentation
@@ -42,6 +42,12 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | [SLOs](docs/SLO.md) | Objectives, error budgets and alert thresholds |
 | [Dashboards](docs/DASHBOARDS.md) | Gateway health payload and Azure Monitor panels |
 | [Degradation](docs/DEGRADATION.md) | What each dependency failure does and how to recover |
+| [Upgrading](docs/UPGRADING.md) | Upgrade order, compatibility and rollback |
+| [Releasing](docs/RELEASING.md) | SemVer policy, tags, images, SBOM and Pages |
+| [Changelog](CHANGELOG.md) | Release history |
+| [Roadmap](ROADMAP.md) | Direction and non-goals |
+| [Contributing](CONTRIBUTING.md) | Build, test and pull-request rules |
+| [Security policy](SECURITY.md) | Supported versions and private reporting |
 | [P10c rehearsal](docs/operations/2026-12-14-p10c-rehearsal.md) | Executed migrate/backup/restore run with observed output |
 | [Security notes](docs/SECURITY.md) | Threat model, controls, checklist and residual risks |
 | [Limitations](docs/LIMITATIONS.md) | What is verified, what is not, and non-goals |
@@ -62,7 +68,7 @@ the provider and makes those trade-offs visible and controllable.
 Prerequisites: .NET SDK 10, Node.js LTS (dashboard), Docker Desktop (optional, for Redis).
 
 ```powershell
-git clone https://github.com/code-amalps/TokenGate.git
+git clone https://github.com/code-amalps/Triagent.git TokenGate
 cd TokenGate
 ./scripts/dev-up.ps1
 ```
@@ -212,8 +218,8 @@ Tested clients:
 |---|---|---|
 | OpenAI .NET SDK | 2.15.0 | `samples/openai-dotnet-client` runs non-streaming and streaming against the mock |
 | OpenAI Python SDK | 3.67.0 | `samples/python-openai-client` runs non-streaming and streaming against the mock |
-| Raw OpenAI HTTP contract | — | `CompatibilityTests` covers tool calls, JSON mode, `n`, vision, stop, logprobs and embeddings |
-| Azure OpenAI HTTP | — | `ProviderCompatibilityTests` asserts deployment URL, `api-version` and body passthrough |
+| Raw OpenAI HTTP contract | â€” | `CompatibilityTests` covers tool calls, JSON mode, `n`, vision, stop, logprobs and embeddings |
+| Azure OpenAI HTTP | â€” | `ProviderCompatibilityTests` asserts deployment URL, `api-version` and body passthrough |
 
 The matrix is verified in this repository with `dotnet test` and the two sample clients. It is not
 a claim that every provider-specific extension is supported; unsupported parameters that are not
