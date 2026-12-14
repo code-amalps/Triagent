@@ -15,7 +15,10 @@ LABEL org.opencontainers.image.title="TokenGate dashboard" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.licenses="MIT"
 # The floating Alpine tag can lag patched packages; update them before adding the site.
+# The base image drops to UID 101, so elevate only for the package upgrade.
+USER root
 RUN apk upgrade --no-cache
+USER 101
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist/tokengate-ui/browser /usr/share/nginx/html
 ENV API_HOST=api:8080
