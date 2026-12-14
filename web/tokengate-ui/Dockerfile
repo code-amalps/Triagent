@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build
 
 # nginx-unprivileged runs as UID 101 and listens on 8080 without root.
-FROM nginxinc/nginx-unprivileged:1.30-alpine AS runtime
+FROM nginx/nginx-unprivileged:1.30-alpine AS runtime
 ARG VERSION=1.0.0
 LABEL org.opencontainers.image.title="TokenGate dashboard" \
       org.opencontainers.image.description="Angular operator console for the TokenGate LLM gateway" \
