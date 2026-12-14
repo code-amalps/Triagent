@@ -47,6 +47,30 @@ public sealed class RuntimeAdminTests : IDisposable
         element.EnumerateObject().Select(property => property.Name);
 
     [Fact]
+    public async Task System_health_reports_dashboard_fields_without_secrets()
+    {
+        using var response = await _admin.GetAsync("/admin/v1/system/health");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var health = await response.Content.ReadFromJsonAsync<JsonElement>();
+        health.GetProperty("status").GetString().Should().Be("ready");
+        health.GetProperty("version").GetString().Should().NotBeNullOrWhiteSpace();
+        health.GetProperty("replica").GetString().Should().NotBeNullOrWhiteSpace();
+        health.GetProperty("uptimeSeconds").GetInt64().Should().BeGreaterThanOrEqualTo(0);
+        health.GetProperty("checks").GetProperty("database").GetProperty("status").GetString().Should().Be("ready");
+        health.GetProperty("checks").GetProperty("database").GetProperty("latencyMs").GetInt64()
+            .Should().BeGreaterThanOrEqualTo(0);
+        health.GetProperty("checks").GetProperty("metering").GetProperty("written").GetInt64()
+            .Should().BeGreaterThanOrEqualTo(0);
+        health.GetProperty("routing").GetProperty("version").GetInt64().Should().BeGreaterThanOrEqualTo(0);
+        health.GetProperty("routing").GetProperty("aliases").GetInt32().Should().BePositive();
+
+        PropertyNames(health).Should().NotContain(name => name.Contains("key", StringComparison.OrdinalIgnoreCase));
+        PropertyNames(health.GetProperty("checks").GetProperty("cache"))
+            .Should().NotContain(name => name.Contains("connection", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public async Task Runtime_endpoint_requires_admin_key()
     {
         using var anonymous = _factory.CreateClient();

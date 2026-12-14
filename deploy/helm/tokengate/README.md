@@ -69,6 +69,31 @@ helm upgrade --install tokengate deploy/helm/tokengate \
 Helm stores chart values in release history; do not treat chart values as a secret manager.
 The default values are placeholders and are rejected only by your conscience, not by the API.
 
+## Migrations
+
+The default single-node SQLite path uses `database.autoMigrate=true`: the API applies the schema
+at startup against the mounted volume. That is the only correct option for SQLite here, because
+the migration Job does not mount the volume.
+
+For SQL Server, disable startup migration and run the chart's pre-install/pre-upgrade Job:
+
+```yaml
+database:
+  provider: SqlServer
+  connectionString: "Server=...;Database=tokengate;..."
+  autoMigrate: false
+migrations:
+  enabled: true
+api:
+  existingSecret: tokengate-secrets
+```
+
+The Job must read the connection string from `api.existingSecret`: a Helm pre-install hook runs
+before the chart creates its own Secret or ConfigMap. `migrations.enabled` therefore fails the
+template when `api.existingSecret` is empty, and also when `database.provider` is not `SqlServer`.
+See [docs/MIGRATIONS.md](../../../docs/MIGRATIONS.md) for rollback (restore the pre-upgrade
+backup) and expand/contract rules.
+
 ## Multi-replica behaviour
 
 | Concern | Default | Multi-replica consequence |

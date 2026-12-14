@@ -26,7 +26,12 @@ public static class PersistenceServiceCollectionExtensions
             var options = sp.GetRequiredService<IOptions<DatabaseOptions>>().Value;
             if (string.Equals(options.Provider, "SqlServer", StringComparison.OrdinalIgnoreCase))
             {
-                builder.UseSqlServer(options.ConnectionString);
+                // SQLite and SQL Server migrations are provider-specific, so SQL Server keeps its
+                // own migration set in a separate assembly. The assembly is referenced by the API
+                // so it is always present in the published output.
+                builder.UseSqlServer(
+                    options.ConnectionString,
+                    sql => sql.MigrationsAssembly("TokenGate.Persistence.SqlServer"));
                 return;
             }
 

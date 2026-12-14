@@ -4,8 +4,8 @@ TokenGate is an OpenAI-compatible LLM gateway. Point an existing OpenAI SDK at i
 only the base URL and key, and get response caching, cost-aware model routing, token and cost
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
-> **Status:** P0-P10b complete through the v1.0.0 release candidate. Operations and release
-> engineering (P10c-P10d) are in progress. See
+> **Status:** P0-P10c complete through the v1.0.0 release candidate. Release engineering
+> (P10d) is in progress. See
 > [Limitations](docs/LIMITATIONS.md) for verification gaps.
 
 ## Progress
@@ -27,7 +27,7 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | P9 | Benchmark harness and report | Done | `p9-done` |
 | P10 | Hardening, deployment, docs | Done | `v1.0.0` |
 | P10b | Multi-instance and Helm | Done | `p10b-done` |
-| P10c | Operations and production readiness | Planned | `p10c-done` |
+| P10c | Operations and production readiness | Done | `p10c-done` |
 | P10d | Release engineering and community | Planned | `p10d-done` |
 | P11 | Optional Engram joint benchmark | Planned | `p11-done` |
 
@@ -38,6 +38,11 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | [Architecture](docs/ARCHITECTURE.md) | Components, request pipeline, caching, routing, failure behaviour |
 | [Configuration](docs/CONFIGURATION.md) | Every setting, default and environment override |
 | [Runbook](docs/RUNBOOK.md) | Operations, incident playbooks, key rotation, backup and restore |
+| [Migrations](docs/MIGRATIONS.md) | Migration sets, Helm Job, rollback and expand/contract |
+| [SLOs](docs/SLO.md) | Objectives, error budgets and alert thresholds |
+| [Dashboards](docs/DASHBOARDS.md) | Gateway health payload and Azure Monitor panels |
+| [Degradation](docs/DEGRADATION.md) | What each dependency failure does and how to recover |
+| [P10c rehearsal](docs/operations/2026-12-14-p10c-rehearsal.md) | Executed migrate/backup/restore run with observed output |
 | [Security notes](docs/SECURITY.md) | Threat model, controls, checklist and residual risks |
 | [Limitations](docs/LIMITATIONS.md) | What is verified, what is not, and non-goals |
 | [Benchmark report](docs/benchmark/REPORT.md) | Generated P9 report, CIs, raw CSVs and charts |

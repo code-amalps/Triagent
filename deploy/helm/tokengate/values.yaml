@@ -78,7 +78,23 @@ api:
 database:
   provider: Sqlite
   connectionString: "Data Source=/data/tokengate.db"
+  # Set to false when the migration job below runs before the pods.
   autoMigrate: true
+
+# A pre-install/pre-upgrade Job that applies migrations and exits. It requires an existing
+# Secret (api.existingSecret) because pre-install hooks run before Helm creates chart resources.
+migrations:
+  enabled: false
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 3600
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
 
 cache:
   provider: Redis

@@ -34,8 +34,12 @@ calling Azure. `az bicep build --file deploy/azure/main.bicep` also works on its
 ```powershell
 $env:TOKENGATE_SQL_PASSWORD = '<long random password>'
 $env:OPENAI_API_KEY = 'sk-...'          # optional
-./deploy/azure/deploy.ps1 -ResourceGroup tokengate-demo -Location swedencentral
+./deploy/azure/deploy.ps1 -ResourceGroup tokengate-demo -Location swedencentral -AlertEmail ops@example.com
 ```
+
+Pass `-AlertEmail` to route the four SLO alerts by email; without it they remain in the portal.
+`-NoAlerts` creates the rules disabled for a short-lived demo. The thresholds and queries are in
+[docs/SLO.md](../../docs/SLO.md).
 
 The script generates bootstrap tenant/admin keys when `TOKENGATE_TENANT_KEY` /
 `TOKENGATE_ADMIN_KEY` are absent and writes them, together with the endpoints, to
@@ -70,6 +74,8 @@ az group delete --name tokengate-demo --yes --no-wait
 
 - No private networking, private endpoints or VNet integration.
 - No custom domains or managed certificates; Container Apps supplies the HTTPS endpoint.
+- The four alert rules are created, but no deployment in this repository has fired them against
+  real traffic. Treat the thresholds as reviewed defaults, not tuned production values.
 - No CI/CD identity federation; the deploy script uses your signed-in CLI session.
 - No multi-region or zone redundancy.
 - Secrets passed as deployment parameters appear in Azure deployment history. For production,

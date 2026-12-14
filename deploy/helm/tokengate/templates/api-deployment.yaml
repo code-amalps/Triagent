@@ -83,6 +83,11 @@ spec:
               port: http
             periodSeconds: 10
             failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                # Give the service endpoints time to remove this pod before SIGTERM.
+                command: ["sleep", "5"]
           resources:
             {{- toYaml .Values.api.resources | nindent 12 }}
           volumeMounts:

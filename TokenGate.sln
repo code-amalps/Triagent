@@ -43,6 +43,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TokenGate.Benchmark.Tests",
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TokenGate.LoadTest", "src\TokenGate.LoadTest\TokenGate.LoadTest.csproj", "{958B411C-D4C7-45BF-A398-22FD12217B54}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TokenGate.Persistence.SqlServer", "src\TokenGate.Persistence.SqlServer\TokenGate.Persistence.SqlServer.csproj", "{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -245,6 +247,18 @@ Global
 		{958B411C-D4C7-45BF-A398-22FD12217B54}.Release|x64.Build.0 = Release|Any CPU
 		{958B411C-D4C7-45BF-A398-22FD12217B54}.Release|x86.ActiveCfg = Release|Any CPU
 		{958B411C-D4C7-45BF-A398-22FD12217B54}.Release|x86.Build.0 = Release|Any CPU
+		{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C}.Debug|x64.Build.0 = Debug|Any CPU
+		{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C}.Debug|x86.Build.0 = Debug|Any CPU
+		{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C}.Release|x64.ActiveCfg = Release|Any CPU
+		{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C}.Release|x64.Build.0 = Release|Any CPU
+		{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C}.Release|x86.ActiveCfg = Release|Any CPU
+		{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -267,5 +281,6 @@ Global
 		{AE37CBC6-E45E-4076-B6B0-4CF6276EB035} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{1B03D98A-C516-4F9B-B46B-44F14147AE86} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{958B411C-D4C7-45BF-A398-22FD12217B54} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{4BA10CA7-E9B2-4E5B-B92A-AA6DED6A1B2C} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

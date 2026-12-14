@@ -1,0 +1,71 @@
+{{- if .Values.migrations.enabled }}
+{{- if not .Values.api.existingSecret }}
+{{- fail "migrations.enabled requires api.existingSecret: a pre-install hook runs before Helm creates the chart Secret, so the connection string must come from a Secret created out of band." }}
+{{- end }}
+{{- if ne .Values.database.provider "SqlServer" }}
+{{- fail "migrations.enabled is supported only for SQL Server. The Job does not mount the SQLite volume, so it would migrate an empty database instead of the live one." }}
+{{- end }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "tokengate.fullname" . }}-migrate
+  labels:
+    {{- include "tokengate.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: {{ .Values.migrations.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: {{ .Values.migrations.ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      labels:
+        {{- include "tokengate.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "tokengate.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        {{- with .Values.podSecurityContext }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      containers:
+        - name: migrate
+          image: {{ include "tokengate.api.image" . }}
+          imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+          command: ["dotnet", "TokenGate.Api.dll", "--migrate"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: "Production"
+            - name: Database__Provider
+              value: {{ .Values.database.provider | quote }}
+            - name: Database__AutoMigrate
+              value: "false"
+            - name: HOME
+              value: /tmp
+          envFrom:
+            - secretRef:
+                name: {{ .Values.api.existingSecret }}
+          resources:
+            {{- toYaml .Values.migrations.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}

@@ -74,7 +74,9 @@ public sealed class TokenGateDbContext : DbContext
             entity.Property(x => x.KeyHash).HasMaxLength(64).IsRequired();
             entity.HasIndex(x => x.KeyHash).IsUnique();
             entity.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne<Team>().WithMany().HasForeignKey(x => x.TeamId).OnDelete(DeleteBehavior.SetNull);
+            // SQL Server rejects the second cascade path Tenant -> Team -> ApiKey. The API refuses
+            // to delete a team while keys still reference it, so NO ACTION is the correct rule.
+            entity.HasOne<Team>().WithMany().HasForeignKey(x => x.TeamId).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<PriceEntity>(entity =>

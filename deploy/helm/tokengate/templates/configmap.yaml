@@ -9,11 +9,9 @@ data:
   ASPNETCORE_URLS: "http://+:8080"
 
   Database__Provider: {{ .Values.database.provider | quote }}
-  Database__ConnectionString: {{ .Values.database.connectionString | quote }}
   Database__AutoMigrate: {{ .Values.database.autoMigrate | quote }}
 
   Redis__Enabled: {{ .Values.redis.enabled | quote }}
-  Redis__ConnectionString: {{ include "tokengate.redisConnection" . | quote }}
   Cache__Provider: {{ .Values.cache.provider | quote }}
   Cache__SemanticEnabled: {{ .Values.cache.semanticEnabled | quote }}
   Cache__SemanticThreshold: {{ .Values.cache.semanticThreshold | quote }}

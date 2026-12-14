@@ -38,6 +38,8 @@ param(
     [string]$ImageApi = 'ghcr.io/code-amalps/tokengate-api:latest',
     [string]$ImageUi = 'ghcr.io/code-amalps/tokengate-ui:latest',
     [string]$OpenAiBaseUrl = 'https://api.openai.com/v1',
+    [string]$AlertEmail = '',
+    [switch]$NoAlerts,
     [switch]$DryRun
 )
 
@@ -90,6 +92,7 @@ if ($DryRun) {
     Write-Host "Would deploy to resource group '$ResourceGroup' in '$Location' using images:"
     Write-Host "  API: $ImageApi"
     Write-Host "  UI:  $ImageUi"
+    Write-Host "  SLO alerts: $(if ($NoAlerts) { 'created but disabled' } else { 'enabled' }); email: $(if ([string]::IsNullOrWhiteSpace($AlertEmail)) { 'portal only' } else { $AlertEmail })"
     Write-Host 'No Azure calls were made. Run without -DryRun to deploy.'
     exit 0
 }
@@ -137,6 +140,8 @@ $parameters = [ordered]@{
         adminKey = @{ value = $adminKey }
         userHashSecret = @{ value = $userHash }
         openAiApiKey = @{ value = $openAiKey }
+        alertEmail = @{ value = $AlertEmail }
+        alertsEnabled = @{ value = -not $NoAlerts }
     }
 }
 try {
@@ -173,6 +178,7 @@ $record = [ordered]@{
     redisHost = $outputs.redisHost.value
     keyVault = $outputs.keyVaultName.value
     applicationInsights = $outputs.applicationInsightsName.value
+    actionGroup = $outputs.actionGroupName.value
 }
 $record | ConvertTo-Json -Depth 4 | Set-Content -Path $outputFile -Encoding UTF8
 

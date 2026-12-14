@@ -136,7 +136,11 @@ updates. Non-HTTPS endpoints are accepted only for loopback development.
 | Provider | Completion | Retry then fall back through the chain; if every candidate fails, return an OpenAI-format error. |
 
 `/readyz` reports database connectivity, cache provider and writer counters. `/healthz` is a
-cheap liveness probe.
+cheap liveness probe. `GET /admin/v1/system/health` is the sanitized operator view: database
+latency, cache and semantic counters, metering counters, routing version and process uptime. It
+never returns key material or connection strings. The SLOs, dashboard panels and dependency
+degradation behaviour are documented in [SLO.md](SLO.md), [DASHBOARDS.md](DASHBOARDS.md) and
+[DEGRADATION.md](DEGRADATION.md).
 
 ## Multiple replicas
 

@@ -10,8 +10,9 @@ precise. It is updated as gaps close.
 | Real-model benchmark | Not executed | The capped probe exists (`./scripts/bench.ps1 -Mode real`) but this environment has no provider credentials. All committed benchmark numbers are from the deterministic mock harness. |
 | Docker image build | Not executed locally | Docker Desktop was unavailable in the development environment. Dockerfiles are checked in and CI builds and scans them, but no local image digest is recorded here. |
 | Redis Stack HNSW | Not executed locally | The semantic cache falls back to the in-memory brute-force index. The Redis Stack path is covered by unit tests with fakes, not by a live module check. |
-| SQL Server schema | Not executed locally | Persistence is tested on SQLite. The SQL Server provider is wired and used by the Bicep template, but no migration was applied to a live SQL Server here. |
-| Azure deployment | Dry-run only | `deploy/azure/main.bicep` compiles with Bicep 0.49.2 and the deploy script validates before calling Azure. No subscription was used, so no deployed URL or screenshot is claimed. |
+| SQL Server schema | LocalDB only | Migrations, backup and restore were executed against SQL Server 2025 LocalDB (`docs/operations/2026-12-14-p10c-rehearsal.md`). Azure SQL, failover and a production-sized database are not verified. |
+| Azure deployment | Dry-run only | `deploy/azure/main.bicep` compiles with Bicep 0.49.2 and the deploy script validates before calling Azure. No subscription was used, so no deployed URL, alert firing or screenshot is claimed. |
+| SLOs and alerts | Template-validated only | The four scheduled-query alerts and the action group compile and are documented, but no alert was fired against live telemetry. The rehearsal is a functional check, not an SLO measurement. |
 | Kubernetes / Helm | Template-validated only | `helm lint`, `helm template` and kubeconform schema validation (Kubernetes 1.31) pass for the default values and for external-secret/ingress/Redis-disabled variants. The kind 2-replica smoke test (`deploy/kind/smoke.ps1`) was not executed here because no Docker daemon was available. |
 | Entra ID / OIDC | Deferred | Bootstrap keys and database keys are implemented. Enterprise SSO is on the roadmap, not in the current auth path. |
 

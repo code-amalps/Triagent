@@ -43,6 +43,10 @@ jobs:
         run: |
           dotnet list TokenGate.sln package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
           if grep -q "has the following vulnerable packages" vulnerable.txt; then exit 1; fi
+      - name: Operations runbook rehearsal
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: ./scripts/verify-operations.ps1 -Configuration Release
 
   bicep:
     name: Bicep validation

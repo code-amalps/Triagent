@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
@@ -53,6 +54,7 @@ public static class AdminEndpoints
         admin.MapGet("/cache/stats", GetCacheStatsAsync);
         admin.MapPost("/cache/purge", PurgeCacheAsync);
         admin.MapGet("/metering/stats", GetMeteringStats);
+        admin.MapGet("/system/health", GetSystemHealthAsync);
         admin.MapGet("/runtime", GetRuntime);
         admin.MapPost("/seed", SeedAsync);
 
@@ -772,6 +774,116 @@ public static class AdminEndpoints
 
     private static IResult GetMeteringStats(IRequestRecordWriter writer) =>
         Results.Ok(writer.GetStats());
+
+    private static async Task<IResult> GetSystemHealthAsync(
+        TokenGateDbContext db,
+        IRequestRecordWriter writer,
+        IChatCache cache,
+        ISemanticCache semanticCache,
+        RoutingConfigStore routing,
+        IOptions<ClusterOptions> cluster,
+        IHostEnvironment environment,
+        CancellationToken cancellationToken)
+    {
+        var database = "ready";
+        var databaseLatencyMs = -1L;
+        try
+        {
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            if (!await db.Database.CanConnectAsync(cancellationToken))
+            {
+                database = "unavailable";
+            }
+
+            databaseLatencyMs = stopwatch.ElapsedMilliseconds;
+        }
+        catch (Exception)
+        {
+            database = "unavailable";
+        }
+
+        CacheStatsSnapshot? cacheStats = null;
+        try
+        {
+            cacheStats = await cache.GetStatsAsync(cancellationToken);
+        }
+        catch (Exception)
+        {
+            // Health must render even when a cache provider is down.
+        }
+
+        SemanticCacheStats? semanticStats = null;
+        try
+        {
+            semanticStats = await semanticCache.GetStatsAsync(cancellationToken);
+        }
+        catch (Exception)
+        {
+        }
+
+        var metering = writer.GetStats();
+        var version = Assembly.GetExecutingAssembly()
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? "0.1.0";
+
+        return Results.Ok(new
+        {
+            status = database == "ready" ? "ready" : "degraded",
+            service = ProductInfo.Name,
+            version,
+            environment = environment.EnvironmentName,
+            replica = Environment.GetEnvironmentVariable("HOSTNAME") ?? Environment.MachineName,
+            startedAt = ProcessStartTime(),
+            uptimeSeconds = (long)(DateTimeOffset.UtcNow - ProcessStartTime()).TotalSeconds,
+            checks = new
+            {
+                database = new { status = database, latencyMs = databaseLatencyMs },
+                cache = new
+                {
+                    provider = cache.ProviderName,
+                    enabled = cache.Enabled,
+                    hits = cacheStats?.Hits,
+                    misses = cacheStats?.Misses,
+                    hitRatio = cacheStats?.HitRatio,
+                    errors = cacheStats?.Errors
+                },
+                semanticCache = new
+                {
+                    provider = semanticCache.ProviderName,
+                    embedder = semanticCache.EmbedderName,
+                    entries = semanticStats?.Entries
+                },
+                metering = new
+                {
+                    metering.Enqueued,
+                    metering.Written,
+                    metering.Dropped,
+                    metering.Failed
+                }
+            },
+            routing = new
+            {
+                version = routing.Version,
+                aliases = routing.Current.Aliases.Count,
+                deployments = routing.Current.Deployments.Count,
+                configSyncEnabled = cluster.Value.ConfigSyncEnabled,
+                configSyncSeconds = cluster.Value.ConfigSyncSeconds
+            }
+        });
+    }
+
+    private static DateTimeOffset ProcessStartTime()
+    {
+        try
+        {
+            return new DateTimeOffset(System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime(),
+                TimeSpan.Zero);
+        }
+        catch (Exception)
+        {
+            return DateTimeOffset.UtcNow;
+        }
+    }
 
     private static IResult GetRuntime(
         IOptions<CacheOptions> cache,

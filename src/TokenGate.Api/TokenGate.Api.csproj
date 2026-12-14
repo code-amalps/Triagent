@@ -13,6 +13,7 @@
     <ProjectReference Include="..\TokenGate.Persistence\TokenGate.Persistence.csproj" />
     <ProjectReference Include="..\TokenGate.Workers\TokenGate.Workers.csproj" />
     <ProjectReference Include="..\TokenGate.Evaluation\TokenGate.Evaluation.csproj" />
+    <ProjectReference Include="..\TokenGate.Persistence.SqlServer\TokenGate.Persistence.SqlServer.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

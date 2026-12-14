@@ -11,6 +11,7 @@ using TokenGate.Api.Auth;
 using TokenGate.Api.Endpoints;
 using TokenGate.Api.Logging;
 using TokenGate.Api.Middleware;
+using TokenGate.Api.Operations;
 using TokenGate.Api.RateLimiting;
 using TokenGate.Api.Routing;
 using TokenGate.Cache;
@@ -208,6 +209,47 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<EvalWorker>());
 
 var app = builder.Build();
 
+// The migration job in Kubernetes and the deploy scripts run the published API with --migrate.
+// It applies pending migrations and exits before any hosted service or socket starts.
+if (args.Any(argument => string.Equals(argument, "--migrate", StringComparison.OrdinalIgnoreCase)))
+{
+    await DatabaseInitializer.MigrateAsync(app.Services, failFast: true);
+    Console.WriteLine("TokenGate database migrations applied.");
+    await app.DisposeAsync();
+    return;
+}
+
+var backupTarget = OptionValue(args, "--backup");
+var restoreSource = OptionValue(args, "--restore");
+if (backupTarget is not null || restoreSource is not null)
+{
+    try
+    {
+        if (backupTarget is not null)
+        {
+            await DatabaseOperations.BackupAsync(
+                app.Services,
+                backupTarget,
+                args.Any(argument => string.Equals(argument, "--force", StringComparison.OrdinalIgnoreCase)));
+        }
+        else
+        {
+            await DatabaseOperations.RestoreAsync(
+                app.Services,
+                restoreSource!,
+                args.Any(argument => string.Equals(argument, "--yes", StringComparison.OrdinalIgnoreCase)));
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine(ex.Message);
+        Environment.ExitCode = 1;
+    }
+
+    await app.DisposeAsync();
+    return;
+}
+
 var allowedProviderHosts = app.Configuration.GetSection("Providers:AllowedHosts").Get<string[]>() ?? [];
 var providerHostErrors = new List<string>();
 foreach (var (name, url) in new[]
@@ -293,12 +335,29 @@ app.MapModelsEndpoints();
 app.MapEmbeddingsEndpoints();
 app.MapFeedbackEndpoints();
 app.MapAdminEndpoints();
+app.MapConfigEndpoints();
 app.MapExportEndpoints();
 app.MapEvalEndpoints();
 app.MapAccessEndpoints();
 app.MapSetupEndpoints();
 
 app.Run();
+
+static string? OptionValue(string[] arguments, string name)
+{
+    var index = Array.FindIndex(arguments, argument => string.Equals(argument, name, StringComparison.OrdinalIgnoreCase));
+    if (index < 0)
+    {
+        return null;
+    }
+
+    if (index + 1 >= arguments.Length || arguments[index + 1].StartsWith("--", StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException($"{name} requires a value.");
+    }
+
+    return arguments[index + 1];
+}
 
 /// <summary>Exposed so integration tests can host the API with WebApplicationFactory.</summary>
 public partial class Program;

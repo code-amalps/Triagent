@@ -280,7 +280,10 @@ public sealed class DatabaseOptions
 
     public string ConnectionString { get; set; } = "Data Source=App_Data/tokengate.db";
 
-    /// <summary>Apply migrations (SQLite) or create the schema (other providers) on startup.</summary>
+    /// <summary>
+    /// Apply migrations on startup. Set to <c>false</c> when a deployment runs the migration job
+    /// (<c>--migrate</c>) before the API replicas start.
+    /// </summary>
     public bool AutoMigrate { get; set; } = true;
 
     /// <summary>Maximum number of request records written per database round trip.</summary>

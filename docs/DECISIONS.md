@@ -585,3 +585,54 @@ a shared exact-cache hit and routing-version convergence on both pods. It could 
 development environment because no Docker daemon was available. CI validates the chart with
 `helm lint` and `helm template`; the runtime smoke test remains a documented acceptance step and
 is listed in `docs/LIMITATIONS.md`.
+## D067 - SQL Server has a separate migration assembly
+
+EF Core resolves column types when a migration is generated, so a SQLite migration cannot simply
+be applied to SQL Server. `src/TokenGate.Persistence.SqlServer` holds the SQL Server design-time
+factory, initial migration and model snapshot; the API selects it from `Database:Provider`.
+`MigrationTests` asserts the selection and the generated SQL types. The cost is two snapshots to
+keep in sync; the benefit is a migration that applies cleanly on both providers instead of a
+hand-edited script.
+
+## D068 - Backup and restore are API CLI modes
+
+`--backup` and `--restore` run inside the API host, using `VACUUM INTO` for SQLite and
+`BACKUP DATABASE ... WITH COPY_ONLY, CHECKSUM` for SQL Server. This avoids requiring `sqlite3` or
+`sqlcmd` in the runtime image and keeps provider-specific safety checks in one place. Restores are
+verified before the live database is replaced (`RESTORE HEADERONLY` for SQL Server, an open-and-read
+check for SQLite) and require `--yes`. Managed Azure SQL does not permit `BACKUP DATABASE`; the
+documented Azure path is point-in-time restore.
+
+## D069 - The migration Job is opt-in and SQL Server only
+
+The Helm chart keeps `database.autoMigrate=true` for the single-node SQLite demo: the API applies
+the schema at startup and the data is on the pod's volume. The pre-install/pre-upgrade Job exists
+for SQL Server and requires `api.existingSecret`, because Helm hooks run before chart-created
+Secrets and ConfigMaps exist. The template fails fast when `migrations.enabled` is used with
+SQLite, since the Job does not mount the SQLite volume and would migrate an empty database.
+
+## D070 - Config bundles are additive and exclude secrets
+
+`GET /admin/v1/config/export` and `POST /admin/v1/config/import` move routing, pricing and budget
+scopes, not the database. The bundle excludes gateway keys, key hashes, provider credentials and
+the user-hash secret. Import is idempotent and never deletes: routing applies only when it differs
+from the newest persisted version, prices insert only when no identical effective-dated row
+exists, budgets insert only for a new scope. `dryRun=true` reports the planned changes. A bundle is
+not a backup; the database backup remains the full restore path.
+
+## D071 - SLOs are operating targets and alerts are log-query rules
+
+`docs/SLO.md` defines availability, latency, metering durability and readiness objectives with a
+30-day error budget. The Bicep template creates four workspace-based scheduled-query alerts and
+an action group over `AppRequests`, `AppTraces` and `ContainerAppSystemLogs_CL`. No production
+traffic was observed, so these are targets and thresholds, not measured results. The live
+dashboard uses the sanitized `/admin/v1/system/health` payload; the Azure panels use the same
+definitions.
+
+## D072 - The P10c runbook was rehearsed locally, not in production
+
+`scripts/verify-operations.ps1` and `scripts/verify-sqlserver.ps1` execute the full SQLite and
+SQL Server paths (migrate, seed, config export/import, backup, key rotation, restore, usage check).
+The run and its timings are recorded in `docs/operations/2026-12-14-p10c-rehearsal.md`. Azure,
+Docker/kind, live Redis and a real provider remain unverified and are listed in
+`docs/LIMITATIONS.md`; the rehearsal is not a capacity or SLO claim.

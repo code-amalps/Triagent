@@ -59,6 +59,12 @@ param redisSku string = 'Basic'
 @description('Redis capacity for the chosen SKU.')
 param redisCapacity int = 0
 
+@description('Email address for gateway health alerts. Leave empty to keep alerts in the portal only.')
+param alertEmail string = ''
+
+@description('Enable evaluation of the SLO alert rules.')
+param alertsEnabled bool = true
+
 var suffix = uniqueString(resourceGroup().id)
 var apiName = take('${namePrefix}-api-${suffix}', 32)
 var uiName = take('${namePrefix}-ui-${suffix}', 32)
@@ -498,10 +504,171 @@ resource uiApp 'Microsoft.App/containerApps@2024-03-01' = {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// SLO alert rules. Queries run against the workspace-based Application Insights tables
+// (AppRequests / AppTraces) and the Container Apps system log table. Thresholds match
+// docs/SLO.md and are intentionally conservative for a demo topology.
+// ---------------------------------------------------------------------------------------------
+
+resource actionGroup 'Microsoft.Insights/actionGroups@2023-09-01-preview' = {
+  name: take('${namePrefix}-ag-${suffix}', 64)
+  location: 'Global'
+  properties: {
+    groupShortName: take('tg-${suffix}', 12)
+    enabled: true
+    emailReceivers: empty(alertEmail) ? [] : [
+      {
+        name: 'gateway-oncall'
+        emailAddress: alertEmail
+        useCommonAlertSchema: true
+      }
+    ]
+  }
+}
+
+var actionGroupIds = [actionGroup.id]
+
+resource errorRateAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = {
+  name: take('${namePrefix}-5xx-rate-${suffix}', 260)
+  location: location
+  properties: {
+    displayName: 'TokenGate 5xx rate above 5%'
+    description: 'Server-side failure ratio over five minutes. Client 4xx responses are excluded.'
+    severity: 1
+    enabled: alertsEnabled
+    evaluationFrequency: 'PT1M'
+    windowSize: 'PT5M'
+    scopes: [insights.id]
+    autoMitigate: true
+    actions: {
+      actionGroups: actionGroupIds
+    }
+    criteria: {
+      allOf: [
+        {
+          query: 'AppRequests | where TimeGenerated > ago(5m) | summarize total = count(), failed = countif(Success == false and ResultCode !startswith "4") | extend ratio = failed * 100.0 / max(total, 1) | project ratio'
+          metricMeasureColumn: 'ratio'
+          timeAggregation: 'Average'
+          operator: 'GreaterThan'
+          threshold: 5
+          failingPeriods: {
+            numberOfEvaluationPeriods: 1
+            minFailingPeriodsToAlert: 1
+          }
+          dimensions: []
+        }
+      ]
+    }
+  }
+}
+
+resource latencyAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = {
+  name: take('${namePrefix}-p95-latency-${suffix}', 260)
+  location: location
+  properties: {
+    displayName: 'TokenGate p95 latency above 15s'
+    description: 'End-to-end p95 request duration over fifteen minutes. Provider latency is included.'
+    severity: 2
+    enabled: alertsEnabled
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    scopes: [insights.id]
+    autoMitigate: true
+    actions: {
+      actionGroups: actionGroupIds
+    }
+    criteria: {
+      allOf: [
+        {
+          query: 'AppRequests | where TimeGenerated > ago(15m) | summarize p95 = percentile(DurationMs, 95) | project p95'
+          metricMeasureColumn: 'p95'
+          timeAggregation: 'Average'
+          operator: 'GreaterThan'
+          threshold: 15000
+          failingPeriods: {
+            numberOfEvaluationPeriods: 1
+            minFailingPeriodsToAlert: 1
+          }
+          dimensions: []
+        }
+      ]
+    }
+  }
+}
+
+resource meteringDropAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = {
+  name: take('${namePrefix}-metering-drops-${suffix}', 260)
+  location: location
+  properties: {
+    displayName: 'TokenGate dropped metering rows'
+    description: 'The asynchronous writer dropped request records because a database write failed.'
+    severity: 2
+    enabled: alertsEnabled
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    scopes: [insights.id]
+    autoMitigate: true
+    actions: {
+      actionGroups: actionGroupIds
+    }
+    criteria: {
+      allOf: [
+        {
+          query: 'AppTraces | where TimeGenerated > ago(15m) | where Message contains "Dropped" and Message contains "request records" | summarize drops = count() | project drops'
+          metricMeasureColumn: 'drops'
+          timeAggregation: 'Count'
+          operator: 'GreaterThan'
+          threshold: 0
+          failingPeriods: {
+            numberOfEvaluationPeriods: 1
+            minFailingPeriodsToAlert: 1
+          }
+          dimensions: []
+        }
+      ]
+    }
+  }
+}
+
+resource readinessAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = {
+  name: take('${namePrefix}-probe-failures-${suffix}', 260)
+  location: location
+  properties: {
+    displayName: 'TokenGate readiness probe failing'
+    description: 'More than three Container Apps probe failures in fifteen minutes.'
+    severity: 2
+    enabled: alertsEnabled
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    scopes: [workspace.id]
+    autoMitigate: true
+    actions: {
+      actionGroups: actionGroupIds
+    }
+    criteria: {
+      allOf: [
+        {
+          query: 'ContainerAppSystemLogs_CL | where TimeGenerated > ago(15m) | where Reason_s == "ProbeFailed" | summarize failures = count() | project failures'
+          metricMeasureColumn: 'failures'
+          timeAggregation: 'Count'
+          operator: 'GreaterThan'
+          threshold: 3
+          failingPeriods: {
+            numberOfEvaluationPeriods: 1
+            minFailingPeriodsToAlert: 1
+          }
+          dimensions: []
+        }
+      ]
+    }
+  }
+}
+
 output apiUrl string = 'https://${apiApp.properties.configuration.ingress.fqdn}'
 output dashboardUrl string = 'https://${uiApp.properties.configuration.ingress.fqdn}'
 output sqlServer string = sql.properties.fullyQualifiedDomainName
 output redisHost string = redis.properties.hostName
 output keyVaultName string = vault.name
 output applicationInsightsName string = insights.name
+output actionGroupName string = actionGroup.name
 output tenantId string = tenantId

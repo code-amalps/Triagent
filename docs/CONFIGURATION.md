@@ -145,8 +145,40 @@ the semantic index falls back to the in-process brute-force store, which is per 
 |---|---|
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | When set, the API exports requests, dependencies and logs through Azure Monitor OpenTelemetry. Unset in tests and local runs. |
 | `Logging:LogLevel:Default` | Standard .NET logging level. |
-| `/healthz` | Liveness: process is up. |
+| `/healthz` | Liveness: process is up, plus service name and version. |
 | `/readyz` | Readiness: database, cache provider and metering counters. |
+| `/admin/v1/system/health` | Admin dashboard payload: database latency, cache and semantic counters, metering counters, routing version, replica and uptime. No secrets. |
+
+## Config transfer
+
+`GET /admin/v1/config/export` and `POST /admin/v1/config/import?dryRun=` move routing, pricing and
+budget scopes between installations. The bundle excludes gateway keys, key hashes, provider
+credentials and the user-hash secret. Import is additive and idempotent: routing is applied only
+when it differs from the newest persisted version, prices only when no identical effective-dated
+row exists, budgets only for a new tenant/team/app scope. Nothing is deleted.
+
+```powershell
+./scripts/config-export.ps1 -OutFile config/production.json
+./scripts/config-import.ps1 -InFile config/production.json -DryRun
+./scripts/config-import.ps1 -InFile config/production.json
+```
+
+The admin key is required (gateway keys receive `403` on `/admin` paths). See
+[RUNBOOK.md](RUNBOOK.md#config-export-and-import) for caveats.
+
+## Backup and migration environment
+
+The database CLI modes read the normal `Database:*` settings. The scripts in `scripts/` set them:
+
+| Mode | Purpose |
+|---|---|
+| `--migrate` | Apply the provider-specific migration set and exit. |
+| `--backup <path> [--force]` | SQLite `VACUUM INTO`; SQL Server `BACKUP DATABASE … WITH COPY_ONLY, CHECKSUM`. |
+| `--restore <path> --yes` | Verify and restore; destructive. |
+
+Alerting is configured at deployment time, not in the API: `alertEmail` and `alertsEnabled` in
+`deploy/azure/main.bicep` (or `-AlertEmail`/`-NoAlerts` on `deploy/azure/deploy.ps1`). See
+[SLO.md](SLO.md) for thresholds.
 
 ## Multi-instance coordination
 
