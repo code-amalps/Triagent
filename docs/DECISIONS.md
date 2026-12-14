@@ -659,8 +659,9 @@ pre-releases.
 `mkdocs.yml` builds the `docs/` tree with navigation, search and link rewriting, which plain
 Jekyll does not do for `.md` links. `.github/workflows/docs.yml` builds with `--strict` on pushes
 to `main`/`development` and on `v*` tags, then deploys through the Pages Actions artifact. The
-workflow validates every pull request through the CI `docs` job. Internal `docs/plan/` and raw
-benchmark CSVs are excluded from the site.
+workflow validates every pull request through the CI `docs` job. The repository's Pages site is
+configured with build type `workflow`, so the same job publishes it without a `gh-pages` branch.
+Internal `docs/plan/` and raw benchmark CSVs are excluded from the site.
 
 ## D076 - The release tag is the version source of truth
 
@@ -673,10 +674,13 @@ for operators.
 ## D077 - The final v1.0.0 tag points at the P10d commit
 
 `v1.0.0` was created during P10 as a milestone marker before the release workflow existed, so it
-published no images, release notes or site. For the first real release the tag is re-pointed to
-the P10d commit and pushed once; this is the only tag rewrite in the project. It is done before
-any release artifact exists, and `CHANGELOG.md` records 1.0.0 as the first stable release. From
-1.0.1 onward tags are immutable.
+published no images, release notes or site. For the first real release the tag was re-pointed to
+the P10d commit and pushed. That run failed in the release gate (a test that polled exports before
+the payload writer landed, and a Trivy action ref that does not exist) before producing any image
+or GitHub Release. Because no release object existed, the tag was re-pointed once more to the fix
+commit; no artifact predates either rewrite. Once the release completes, tags are immutable.
+`CHANGELOG.md` records 1.0.0 as the first stable release; from 1.0.1 onward tags cannot be
+rewritten.
 
 ## D078 - The GitHub repository slug stays `code-amalps/Triagent`
 
@@ -685,3 +689,12 @@ slug. Renaming the repository would break existing clones and URLs, so public li
 `site_url` and the Helm chart metadata point at `https://github.com/code-amalps/Triagent` and
 `https://code-amalps.github.io/Triagent/`. Container package names remain `tokengate-api` and
 `tokengate-ui` because GHCR package names are independent of the repository name.
+
+## D079 - Release gating runs on the default branch and pins action refs
+
+CI runs on pushes to `development` (the default branch) as well as `main` and the `v*`/`p*-done`
+tags, so the release suite is exercised before a tag is moved. Failed test cases are parsed from
+TRX files into GitHub error annotations because workflow logs require authentication. Third-party
+actions are pinned to refs that exist and are immutable: Trivy is `v0.36.0` at `ed142fd`. An
+unresolvable ref fails at "Set up job" with no container work and is a workflow bug, not a scan
+result. The scanner gate is only meaningful once the ref resolves.

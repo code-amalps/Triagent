@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, development]
     tags: ["v*", "p*-done"]
   pull_request:
 
@@ -31,6 +31,10 @@ jobs:
         run: dotnet build TokenGate.sln -c Release --no-restore
       - name: Test
         run: dotnet test TokenGate.sln -c Release --no-build --logger "trx;LogFileName=test-results.trx" --collect "XPlat Code Coverage"
+      - name: Report failed tests
+        if: failure()
+        shell: pwsh
+        run: ./scripts/ci/report-failed-tests.ps1
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
@@ -128,7 +132,7 @@ jobs:
       - name: Build dashboard image
         run: docker build -f web/tokengate-ui/Dockerfile -t tokengate-ui:ci web/tokengate-ui
       - name: Scan API image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: tokengate-api:ci
           format: sarif
@@ -137,7 +141,7 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
       - name: Scan dashboard image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: tokengate-ui:ci
           format: sarif

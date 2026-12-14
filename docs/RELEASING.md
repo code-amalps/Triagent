@@ -94,7 +94,9 @@ releases and do not publish images or notes. Only `v*` tags do.
 
 ## Required repository settings
 
-These are one-time settings in the GitHub UI; they are not stored in the repository:
+These are one-time settings in the GitHub UI; they are not stored in the repository. The
+`code-amalps/Triagent` repository is already configured this way; the list is the prerequisite for
+forks and mirrors:
 
 - Actions → General → Workflow permissions: read and write (the release workflow needs
   `contents: write` and `packages: write`; the job-level permissions are already declared).

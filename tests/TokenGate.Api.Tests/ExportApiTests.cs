@@ -71,9 +71,7 @@ public sealed class ExportApiTests : IClassFixture<TokenGateApiFactory>
         usageRow["completionTokens"].Should().Be(summary.GetProperty("completionTokens").GetInt64().ToString(CultureInfo.InvariantCulture));
         usageRow["costUsd"].Should().Be(summary.GetProperty("costUsd").GetDecimal().ToString(CultureInfo.InvariantCulture));
 
-        using var requestsJsonResponse = await admin.GetAsync($"/admin/v1/export/requests?{query}&format=json");
-        requestsJsonResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var rows = (await requestsJsonResponse.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToList();
+        var rows = await WaitForExportedRequestsAsync(admin, query, summary);
         rows.Should().HaveCount((int)summary.GetProperty("requests").GetInt64());
         rows.Should().OnlyContain(row => !row.GetProperty("internal").GetBoolean());
         foreach (var row in rows)
@@ -266,6 +264,33 @@ public sealed class ExportApiTests : IClassFixture<TokenGateApiFactory>
         }
 
         throw new TimeoutException($"Usage summary never reported {expectedRequests} requests.");
+    }
+
+    private async Task<List<JsonElement>> WaitForExportedRequestsAsync(
+        HttpClient admin,
+        string query,
+        JsonElement summary)
+    {
+        // Request rows and their redacted payloads are written by separate background writers,
+        // so the usage summary can be complete before every payload row has landed.
+        var expected = (int)summary.GetProperty("requests").GetInt64();
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(15);
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            using var response = await admin.GetAsync($"/admin/v1/export/requests?{query}&format=json");
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var rows = (await response.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToList();
+            if (rows.Count == expected
+                && rows.All(row => row.TryGetProperty("promptRedacted", out var prompt)
+                    && !string.IsNullOrEmpty(prompt.GetString())))
+            {
+                return rows;
+            }
+
+            await Task.Delay(100);
+        }
+
+        throw new TimeoutException($"Request export never contained {expected} redacted prompt rows.");
     }
 
     private static async Task<List<Dictionary<string, string>>> ReadCsvAsync(HttpResponseMessage response)
