@@ -26,7 +26,13 @@ LABEL org.opencontainers.image.title="TokenGate API" \
 WORKDIR /app
 ENV ASPNETCORE_URLS=http://+:8080
 ENV DOTNET_RUNNING_IN_CONTAINER=true
-RUN mkdir -p /data && chown app:app /data
+# Apply the base image's Ubuntu security updates before dropping root: the floating
+# :10.0 tag can lag the patched libc packages the vulnerability gate checks.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /data \
+    && chown app:app /data
 COPY --from=build /app .
 USER app
 EXPOSE 8080
