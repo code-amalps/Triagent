@@ -26,8 +26,8 @@ LABEL org.opencontainers.image.title="TokenGate API" \
 WORKDIR /app
 ENV ASPNETCORE_URLS=http://+:8080
 ENV DOTNET_RUNNING_IN_CONTAINER=true
-RUN adduser --disabled-password --gecos "" appuser && mkdir -p /data && chown appuser /data
+RUN mkdir -p /data && chown app:app /data
 COPY --from=build /app .
-USER appuser
+USER app
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "TokenGate.Api.dll"]
