@@ -7,9 +7,9 @@ cache hit replayed an answer that belongs to a different request.
 
 ## Summary
 
-- **W1 support FAQ**: all features together cut cost per request by 95.0% ($0.000052 → $0.000003), with 79.9% cache hit rate and 100.00% answer-label agreement.
-- **W2 RAG Q&A**: all features together cut cost per request by 28.9% ($0.000554 → $0.000394), with 0.0% cache hit rate and 100.00% answer-label agreement.
-- **W3 mixed enterprise**: all features together cut cost per request by 68.7% ($0.000191 → $0.000060), with 40.0% cache hit rate and 100.00% answer-label agreement.
+- **W1 support FAQ**: all features together cut cost per request by 95.0% ($0.000052 -> $0.000003), with 79.9% cache hit rate and 100.00% answer-label agreement.
+- **W2 RAG Q&A**: all features together cut cost per request by 28.9% ($0.000554 -> $0.000394), with 0.0% cache hit rate and 100.00% answer-label agreement.
+- **W3 mixed enterprise**: all features together cut cost per request by 68.7% ($0.000191 -> $0.000060), with 40.0% cache hit rate and 100.00% answer-label agreement.
 
 The reduction is a mock-workload result at the prices below. It is not a claim about a
 production model or provider bill.
@@ -116,14 +116,21 @@ Those numbers use the same deterministic embedder and are not a production embed
 
 ## Real-model run
 
-`./scripts/bench.ps1 -Mode real` replays a capped subset against a running gateway using an
-OpenAI-compatible deployment. It requires real credentials and a configured price table, and it
-stops before the configured spend cap. No real run was executed in this environment because no
-provider credentials are configured; `docs/benchmark/real-run.csv` is written when it is run.
+`./scripts/bench.ps1 -Mode real` replays a capped subset against a running gateway using
+configured deployments and a distinct judge deployment. It is gated by environment variables
+(`BENCH_SPEND_CAP_USD`, `TOKENGATE_BENCH_BASE_URL`, `TOKENGATE_BENCH_API_KEY`,
+`TOKENGATE_BENCH_PREMIUM_MODEL`, `TOKENGATE_BENCH_AUTO_MODEL`,
+`TOKENGATE_BENCH_JUDGE_MODEL`), prints a worst-case cost projection, and requires `-Confirm`
+before any request is sent. It writes `docs/benchmark/real-run.csv`, `real-run.md`,
+`real-spot-check.csv` (up to 50 sampled answers) and `real-observations.jsonl`; `-Resume` skips
+completed rows. No real run was executed in this environment because no provider credentials
+are configured.
 
 ## Reproduce
 
 ```powershell
 ./scripts/bench.ps1
 ./scripts/bench.ps1 -Mode real -MaxCost 0.50 -PerWorkload 25
+./scripts/bench.ps1 -Mode real -MaxCost 0.50 -PerWorkload 25 -Confirm
+./scripts/bench.ps1 -Mode spot-check
 ```

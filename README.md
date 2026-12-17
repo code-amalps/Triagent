@@ -1,13 +1,19 @@
 # TokenGate
 
+[![CI](https://github.com/code-amalps/Triagent/actions/workflows/ci.yml/badge.svg?branch=development)](https://github.com/code-amalps/Triagent/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/code-amalps/Triagent)](https://github.com/code-amalps/Triagent/releases)
+[![Docs](https://img.shields.io/badge/docs-code--amalps.github.io%2FTriagent-informational)](https://code-amalps.github.io/Triagent/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 TokenGate is an OpenAI-compatible LLM gateway. Point an existing OpenAI SDK at it by changing
 only the base URL and key, and get response caching, cost-aware model routing, token and cost
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
-> **Status:** P0-P10d complete. TokenGate 1.0.0 is the first stable release
-> ([GitHub Release](https://github.com/code-amalps/Triagent/releases/tag/v1.0.0)). See
-> [Limitations](docs/LIMITATIONS.md) for verification gaps and [CHANGELOG.md](CHANGELOG.md) for
-> the release contents.
+> **Status:** P0-P10d complete and TokenGate 1.0.0 is the first stable release
+> ([GitHub Release](https://github.com/code-amalps/Triagent/releases/tag/v1.0.0)). P12 is the
+> evidence close-out: [Claims register](docs/CLAIMS.md), [local verification record](docs/operations/2026-12-17-verification.md)
+> and [publication kit](docs/PUBLICATION.md). See [Limitations](docs/LIMITATIONS.md) for
+> verification gaps and [CHANGELOG.md](CHANGELOG.md) for the release contents.
 
 ## Progress
 
@@ -30,6 +36,7 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | P10b | Multi-instance and Helm | Done | `p10b-done` |
 | P10c | Operations and production readiness | Done | `p10c-done` |
 | P10d | Release engineering and community | Done | `p10d-done` |
+| P12 | Evidence close-out and publication | Done | `p12-done` |
 | P11 | Optional Engram joint benchmark | Planned | `p11-done` |
 
 ## Documentation
@@ -51,9 +58,14 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | [Security policy](SECURITY.md) | Supported versions and private reporting |
 | [P10c rehearsal](docs/operations/2026-12-14-p10c-rehearsal.md) | Executed migrate/backup/restore run with observed output |
 | [P10d release](docs/operations/2026-12-14-p10d-release.md) | v1.0.0 gate fixes, image digests and Pages deploy |
+| [P12 verification](docs/operations/2026-12-17-verification.md) | Local verification run: executed checks and explicit skips |
+| [Claims register](docs/CLAIMS.md) | Every public claim, its evidence, status and allowed wording |
+| [Publication kit](docs/PUBLICATION.md) | GIF capture plan, CV bullets and LinkedIn draft tied to claims |
 | [Security notes](docs/SECURITY.md) | Threat model, controls, checklist and residual risks |
 | [Limitations](docs/LIMITATIONS.md) | What is verified, what is not, and non-goals |
-| [Benchmark report](docs/benchmark/REPORT.md) | Generated P9 report, CIs, raw CSVs and charts |
+| [Benchmark report](docs/benchmark/REPORT.md) | Generated P9 mock report, CIs, raw CSVs and charts |
+| [Semantic tuning](docs/benchmark/semantic-tuning.md) | Mock threshold sweep with precision, recall and false reuse |
+| [Trimming evaluation](docs/benchmark/trimming-eval.md) | Synthetic prompt-trimming corpus and retention results |
 | [Azure deployment](deploy/azure/README.md) | Bicep template, dry-run and demo topology |
 | [Helm chart](deploy/helm/tokengate/README.md) | Kubernetes install, multi-replica caveats and the kind smoke test |
 | [Demo script](docs/DEMO.md) | Three-minute walkthrough and screenshot map |
@@ -65,22 +77,60 @@ Teams with several GenAI features face unattributed spend, repeated expensive ca
 way to tell whether quality changed after a prompt or model change. TokenGate sits in front of
 the provider and makes those trade-offs visible and controllable.
 
+## Architecture and request flow
+
+The [architecture document](docs/ARCHITECTURE.md) describes each component, the cache scope hash,
+routing and fallback, and failure behaviour.
+
+```text
+OpenAI SDK / app
+      |
+      v
+TokenGate API -> auth + rate limit -> trim -> route (alias/policy/experiment)
+      -> exact cache -> semantic cache (optional) -> provider + fallback chain
+      -> response (SSE or JSON) + x-tg-cache / x-tg-model-used / x-tg-cost-usd
+      -> async metering, redacted payload log, judge evaluation, budgets and alerts
+      -> Angular dashboard (spend, savings, requests, evaluations, budgets)
+```
+
+Core depends only on domain abstractions; providers, caches, persistence, workers, evaluation and
+the benchmark tool are separate projects. Cache and telemetry failures fail open, and the tenant
+id is part of every cache key and Redis prefix.
+
 ## Quickstart
 
-Prerequisites: .NET SDK 10, Node.js LTS (dashboard), Docker Desktop (optional, for Redis).
+### Fresh clone (local)
+
+Prerequisites: .NET SDK 10, Node.js LTS (dashboard), Docker Desktop (optional, for Redis Stack).
 
 ```powershell
 git clone https://github.com/code-amalps/Triagent.git TokenGate
 cd TokenGate
-./scripts/dev-up.ps1
+./scripts/dev-up.ps1              # starts Redis when Docker is available, then the API on :8080
+./scripts/seed.ps1                # optional: seed demo tenant, keys and prices
+Invoke-RestMethod http://localhost:8080/healthz
 ```
 
-Without Docker the API still runs with the in-memory cache and SQLite. This is the fastest path
-to a running gateway:
+Without Docker the API still runs with the in-memory cache and SQLite:
 
 ```powershell
 dotnet run --project src/TokenGate.Api --urls http://localhost:8080
-Invoke-RestMethod http://localhost:8080/healthz
+```
+
+Dashboard in a second shell (the dev proxy forwards `/admin` and `/v1` to `:8080`):
+
+```powershell
+cd web/tokengate-ui
+npm ci
+npm start                         # http://localhost:4200
+```
+
+Compose runs Redis Stack, the API and the dashboard together:
+
+```powershell
+docker compose -f deploy/docker-compose.yml up --build
+# API http://localhost:8080, dashboard http://localhost:8081
+./scripts/seed.ps1
 ```
 
 Send a request with the development key:
@@ -101,6 +151,73 @@ Invoke-RestMethod http://localhost:8080/v1/chat/completions `
 The response carries `x-tg-cache`, `x-tg-model-used` and `x-tg-cost-usd` so the routing and
 cost decisions are visible without the dashboard. The development keys in `appsettings.json` are
 documented placeholders; replace them before exposing the gateway.
+
+### Deployed setup
+
+Release tags publish multi-arch images with SBOM/provenance to GHCR
+(`ghcr.io/code-amalps/tokengate-api` and `ghcr.io/code-amalps/tokengate-ui`). Pin a version tag
+or digest rather than `latest`.
+
+Azure Container Apps demo (Bicep provisions Container Apps, Azure SQL, Redis, Key Vault,
+Log Analytics and Application Insights):
+
+```powershell
+./deploy/azure/deploy.ps1 -DryRun     # template validation, no Azure credentials needed
+$env:TOKENGATE_SQL_PASSWORD = '<long random password>'
+./deploy/azure/deploy.ps1 -ResourceGroup tokengate-demo -Location swedencentral `
+  -ImageApi ghcr.io/code-amalps/tokengate-api:1.0.0 `
+  -ImageUi ghcr.io/code-amalps/tokengate-ui:1.0.0
+```
+
+Kubernetes with the Helm chart:
+
+```bash
+helm upgrade --install tokengate deploy/helm/tokengate \
+  --namespace tokengate --create-namespace \
+  --set api.image.tag=1.0.0 --set ui.image.tag=1.0.0
+```
+
+See the [Azure deployment notes](deploy/azure/README.md) and [Helm chart README](deploy/helm/tokengate/README.md)
+for prerequisites, secrets and caveats. The Azure deployment and live alerts were **not**
+executed in this repository's development environment; see [Limitations](docs/LIMITATIONS.md).
+
+## Features
+
+| Area | Feature | Status and evidence |
+|---|---|---|
+| OpenAI compatibility | Chat completions (JSON + SSE), tools, structured outputs, vision, `n`, stop/logprobs, embeddings, `/v1/models`, Azure deployment paths | Implemented and covered by API/provider tests and two sample SDK clients |
+| Caching | Exact cache with tenant-scoped keys, fail-open timeout, TTL and purge | Implemented; mock benchmark measured |
+| Semantic cache | Scope hash, numeric guard, tenant-scoped in-memory index and opt-in Redis Stack HNSW | Implemented; live Redis path requires Docker and is recorded in the verification doc |
+| Routing | Aliases, policies, experiments, fallback chains, retries and circuit breaker | Implemented; routing effect measured in the mock benchmark |
+| Trimming | History window, duplicate context removal, system prompt stabilization, per-route output cap | Implemented; synthetic trimming evaluation recorded |
+| Budgets and spend | Server-side budgets, soft alerts, hard stop, usage/pricing, reconciliation | Implemented and tested |
+| Quality evaluation | LLM-as-judge worker, feedback, A/B comparison with bootstrap confidence intervals | Implemented and tested; real-model judge probe is scripted but not executed here |
+| Observability | Request metering, admin health endpoint, CSV/JSON exports, Azure Monitor OpenTelemetry hook | Implemented; alert templates validated, live firing not tested |
+| Security | Hashed keys, roles, audit log, SSRF guard, redacted payload logging, rate limits | Implemented; threat model in [Security notes](docs/SECURITY.md) |
+| Dashboard | Angular console for overview, spend, cache/routing, requests, evaluations, budgets, access, audit and settings | Implemented with screenshots and 10 passing tests |
+| Deployment | Compose, non-root images, Helm chart, Azure Bicep, kind smoke script | Images built in CI; local Docker/kind checks are environment-gated (see verification record) |
+
+## How it works
+
+1. **Authenticate and meter:** a gateway key identifies the tenant and app; usage and cost are
+   recorded asynchronously so telemetry never blocks a response.
+2. **Trim and route:** deterministic trimming reduces the prompt, then aliases, policies and
+   experiments resolve the deployment. Results are cached per resolved deployment and cache scope.
+3. **Cache safely:** the exact cache is checked first. Semantic reuse is scoped by system prompt,
+   history, tools, response format and deployment, and a numeric/identifier mismatch never reuses.
+4. **Call the provider with fallback:** retries and a circuit breaker protect the provider call;
+   streaming responses pass through and usage is taken from the stream or flagged as estimated.
+5. **Evaluate and govern:** budgets are enforced before dispatch; redacted payloads and sampled
+   judge scores feed the dashboard and the A/B evaluation statistics.
+
+## Configuration
+
+All settings and defaults are listed in the [configuration reference](docs/CONFIGURATION.md).
+Configuration comes from `src/TokenGate.Api/appsettings.json`, environment variables using `__`
+(for example `Embeddings__Provider=AzureOpenAI`, `Cache__SemanticThreshold=0.95`) and command-line
+arguments. Secrets belong in environment variables or a secret store, never in the repository.
+See the [configuration section](docs/CONFIGURATION.md#embeddings) for the real embedding provider
+options, and `.env.example` for placeholders.
 
 ## Repository layout
 
@@ -156,13 +273,19 @@ and resolved deployment are part of an exact scope hash. A mismatch in numbers o
 cosine score in `x-tg-similarity`, zero cost and the saved token count. The in-memory index is the
 default; Redis Stack HNSW is opt-in, and any index failure fails open to the provider.
 
-The offline tuner in `src/TokenGate.Benchmark` sweeps thresholds over
+The tuner in `src/TokenGate.Benchmark` sweeps thresholds over
 `docs/benchmark/semantic-pairs.json` (240 labeled pairs, 120 reusable and 120 must-not-reuse
-across 12 support categories). The generated run chooses `0.93`: precision 100.00%, recall
-34.17% and false-reuse 0.00%. Those numbers are for the deterministic development embedder, not
-a production embedding model; the low recall is reported rather than hidden. See
+across 12 support categories). The committed mock run chooses `0.93`: precision 100.00%, recall
+34.17% and false-reuse 0.00%. Those numbers are for the deterministic mock embedder, not a
+production embedding model; the low recall is reported rather than hidden. See
 `docs/benchmark/semantic-tuning.md` and `.csv`, and regenerate with
-`./scripts/semantic-tune.ps1`.
+`./scripts/semantic-tune.ps1`. The same tuner accepts a real embedding provider through
+`-Provider OpenAICompat` or `-Provider AzureOpenAI` with `TOKENGATE_EMBEDDINGS_*` environment
+variables and writes a separate `semantic-tuning-real.md`/`.csv`; no real-provider sweep result is
+committed because no provider credentials are configured here. The gateway configures the same
+providers under `Embeddings` (`Mock` by default). Semantic cache, trimming and tuning figures are
+from the **deterministic mock harness with a simulated provider** unless explicitly labelled
+real-model.
 
 Trimming runs before routing and caching so the reduced prompt is what gets billed and cached.
 History window, duplicate-context removal, system-prompt stabilization and per-route `max_tokens`
@@ -177,8 +300,8 @@ retention is not an answer-quality claim; the P9 benchmark owns that comparison.
 support FAQ, W2 RAG Q&A, W3 mixed enterprise) and writes
 [`docs/benchmark/REPORT.md`](docs/benchmark/REPORT.md), raw per-request CSVs, per-seed summaries,
 bootstrap confidence intervals and SVG charts. The figures below come from that generated report
-(six conditions, three seeds, mock provider at the mock price table) and are not production
-claims:
+(six conditions, three seeds, **deterministic mock harness, simulated provider** at the mock
+price table) and are not production claims:
 
 | Workload | C0 cost/request | C5 cost/request | Cost reduction | Cache hit | Answer-label agreement |
 |---|---|---|---|---|---|
@@ -193,7 +316,11 @@ Isolated levers show where the saving comes from: exact caching alone cut W1 cos
 is a cache-correctness check on synthetic labels, not judged answer quality, and the mock does not
 model provider prompt caching or real embedding quality. A capped real-model probe
 (`-Mode real`) is implemented but was not executed here because no provider credentials are
-configured.
+configured. It requires an explicit environment gate (`BENCH_SPEND_CAP_USD` and the
+`TOKENGATE_BENCH_*` URL, key, premium/auto and distinct judge model variables), prints a
+worst-case cost projection as a dry run, requires `-Confirm` to send requests, judges each
+successful response, writes a 50-item human spot-check sheet with `-Mode spot-check` agreement
+analysis, and supports `-Resume`. See [Claims register](docs/CLAIMS.md) for what may be quoted.
 
 ### OpenAI compatibility
 
@@ -220,8 +347,8 @@ Tested clients:
 |---|---|---|
 | OpenAI .NET SDK | 2.15.0 | `samples/openai-dotnet-client` runs non-streaming and streaming against the mock |
 | OpenAI Python SDK | 3.67.0 | `samples/python-openai-client` runs non-streaming and streaming against the mock |
-| Raw OpenAI HTTP contract | â€” | `CompatibilityTests` covers tool calls, JSON mode, `n`, vision, stop, logprobs and embeddings |
-| Azure OpenAI HTTP | â€” | `ProviderCompatibilityTests` asserts deployment URL, `api-version` and body passthrough |
+| Raw OpenAI HTTP contract | n/a | `CompatibilityTests` covers tool calls, JSON mode, `n`, vision, stop, logprobs and embeddings |
+| Azure OpenAI HTTP | n/a | `ProviderCompatibilityTests` asserts deployment URL, `api-version` and body passthrough |
 
 The matrix is verified in this repository with `dotnet test` and the two sample clients. It is not
 a claim that every provider-specific extension is supported; unsupported parameters that are not
@@ -257,6 +384,24 @@ through the normal key checks.
 
 Dark theme shares the same tokens and chart palette: see
 [`docs/img/dashboard-overview-dark.jpg`](docs/img/dashboard-overview-dark.jpg).
+
+### Demo GIF placeholder and capture instructions
+
+No animated GIF is committed yet; the placeholder slot is `docs/img/demo.gif` (add it only when
+the recording exists so the link checker never sees a missing asset). The 3-minute script, screenshot
+map and recording tips are in [DEMO.md](docs/DEMO.md); the publication checklist is in
+[PUBLICATION.md](docs/PUBLICATION.md).
+
+To capture the GIF locally:
+
+1. Run the API with `./scripts/dev-up.ps1`, seed with `./scripts/seed.ps1`, start the dashboard
+   with `npm start` in `web/tokengate-ui`, and open `http://localhost:4200` in a 1440x900 window.
+2. Record the 45-second path: sign in -> Overview (light/dark) -> Cache & routing (`tg-auto` rule)
+   -> a `tg-auto` request showing `x-tg-model-used` -> Budgets (80% alert, 429 hard stop) ->
+   Evaluations (A/B interval) -> benchmark caveat.
+3. Export at no more than 10 MB / 15 fps, crop browser chrome and secrets, and put the file at
+   `docs/img/demo.gif`. Keep the script's honest caveat: mock provider, synthetic labels, no
+   production claim.
 
 ## Hardening and operations
 
@@ -295,11 +440,30 @@ enforced server-side. The full threat model, evidence map and residual risks are
 
 ### Limitations
 
-The benchmark is a deterministic **mock** run and quality means answer-label agreement, not
-judged model quality. No real-provider run, live Redis Stack HNSW check, SQL Server migration or
-Azure deployment is claimed here; those gaps and the behavioural limits (per-process rate
-limiting, per-replica semantic cache on plain Redis, best-effort telemetry) are listed in
-[`docs/LIMITATIONS.md`](docs/LIMITATIONS.md).
+The benchmark is a deterministic **mock** run with a simulated provider, and quality means
+answer-label agreement, not judged model quality. No real-provider run, Azure deployment, live
+alert firing or live OIDC/Entra integration is claimed here; SQL Server was rehearsed on LocalDB
+only. Local Docker/Redis Stack/kind checks are environment-gated and recorded with explicit
+pass/skip reasons in the [P12 verification record](docs/operations/2026-12-17-verification.md).
+Those gaps, the behavioural limits (per-process rate limiting, per-replica semantic cache on
+plain Redis, best-effort telemetry) and non-goals are listed in
+[`docs/LIMITATIONS.md`](docs/LIMITATIONS.md). Use the [Claims register](docs/CLAIMS.md) before
+quoting any number externally.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for build, test and pull-request rules. Keep changes
+focused, add tests alongside behavior changes, and run the local gate before opening a PR:
+
+```powershell
+dotnet build TokenGate.sln
+dotnet test TokenGate.sln
+cd web/tokengate-ui; npm test -- --watch=false; npm run build; cd ../..
+./scripts/verify-local.ps1
+./scripts/ci/check-links.ps1 -Online
+```
+
+Security issues should follow [SECURITY.md](SECURITY.md), not a public issue.
 
 ## Development
 
@@ -307,8 +471,11 @@ limiting, per-replica semantic cache on plain Redis, best-effort telemetry) are 
 dotnet build TokenGate.sln
 dotnet test TokenGate.sln
 cd web/tokengate-ui; npm test
-./scripts/bench.ps1          # regenerate the benchmark report and CSVs
-./scripts/loadtest.ps1       # record a loopback load test
+./scripts/bench.ps1               # regenerate the mock benchmark report and CSVs
+./scripts/semantic-tune.ps1       # regenerate the mock semantic threshold sweep
+./scripts/loadtest.ps1            # record a loopback load test
+./scripts/verify-local.ps1        # local gate incl. environment-gated Docker/Redis/kind checks
+./scripts/ci/check-links.ps1 -Online
 ./deploy/azure/deploy.ps1 -DryRun
 helm lint deploy/helm/tokengate
 ```

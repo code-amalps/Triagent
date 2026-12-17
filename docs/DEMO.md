@@ -6,10 +6,16 @@ and the development data set. They are product screenshots, not benchmark eviden
 ## Before you start
 
 ```powershell
-# API + dashboard, SQLite + memory cache
-./scripts/run-local.ps1        # or the commands in README Quickstart
+# API on :8080 (starts Redis Stack when Docker is available)
+./scripts/dev-up.ps1
+./scripts/seed.ps1
 
-# Optional: a fresh benchmark report
+# Dashboard dev server on :4200 in a second shell
+cd web/tokengate-ui
+npm ci
+npm start
+
+# Optional: a fresh mock benchmark report
 ./scripts/bench.ps1
 ```
 

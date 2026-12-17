@@ -8,8 +8,7 @@ Operational procedures for a TokenGate deployment. Commands assume the API is re
 ### Local (SQLite + memory cache)
 
 ```powershell
-./scripts/run-local.ps1      # if present; otherwise:
-dotnet run --project src/TokenGate.Api -c Release
+dotnet run --project src/TokenGate.Api -c Release --urls http://localhost:5080
 ```
 
 ```bash

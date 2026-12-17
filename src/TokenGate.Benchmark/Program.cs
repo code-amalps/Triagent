@@ -5,6 +5,7 @@ using System.Text.Json;
 using TokenGate.Core.Caching;
 using TokenGate.Core.Configuration;
 using TokenGate.Core.Models;
+using TokenGate.Providers;
 
 namespace TokenGate.Benchmark;
 
@@ -34,8 +35,7 @@ public static class Program
             switch (command.ToLowerInvariant())
             {
                 case "tune":
-                    Tune(root, benchmarkDirectory);
-                    return 0;
+                    return Tune(root, benchmarkDirectory, args.Skip(1).ToArray()).GetAwaiter().GetResult();
                 case "trim":
                     Trim(benchmarkDirectory);
                     return 0;
@@ -44,16 +44,23 @@ public static class Program
                     return 0;
                 case "real":
                     return Real(root, args.Skip(1).ToArray());
+                case "spot-check":
+                    return SpotCheck(benchmarkDirectory, args.Skip(1).ToArray());
                 case "all":
-                    Tune(root, benchmarkDirectory);
+                    Tune(root, benchmarkDirectory, []).GetAwaiter().GetResult();
                     Trim(benchmarkDirectory);
                     Bench(root, benchmarkDirectory);
                     return 0;
                 default:
                     Console.Error.WriteLine(
-                        $"Unknown command '{command}'. Use: tune | trim | bench | real | all");
+                        $"Unknown command '{command}'. Use: tune | trim | bench | real | spot-check | all");
                     return 2;
             }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException or HttpRequestException)
+        {
+            Console.Error.WriteLine("Error: " + ex.Message);
+            return 2;
         }
         catch (Exception ex)
         {
@@ -122,26 +129,104 @@ public static class Program
 
     private static int Real(string root, string[] args)
     {
-        if (!TryParseRealOptions(args, out var options, out var error))
+        if (!TryParseRealOptions(args, out var options, out var execute, out var error))
         {
             Console.Error.WriteLine(error);
             return 2;
         }
 
-        Console.WriteLine($"Real run against {options.BaseUrl} with cap {options.MaxCost:0.00} USD.");
+        try
+        {
+            RealBenchmark.ValidateOptions(options);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 2;
+        }
+
+        if (!execute)
+        {
+            var projection = RealBenchmark.Project(root, options);
+            Console.WriteLine("Dry-run cost projection (no provider requests sent):");
+            Console.WriteLine($"  premium={options.PremiumModel} auto={options.AutoModel} judge={options.JudgeModel}");
+            Console.WriteLine($"  requests per workload/condition={options.PerWorkload}, cap ${options.MaxCost:0.00}");
+            foreach (var line in projection.Lines)
+            {
+                Console.WriteLine(
+                    $"  {line.Workload} {line.Condition} {line.Model}: {line.Requests} requests, " +
+                    $"served worst-case ${line.ServedWorstCaseUsd:0.000000}, judge worst-case ${line.JudgeWorstCaseUsd:0.000000}");
+            }
+
+            Console.WriteLine(
+                $"  total worst-case ${projection.TotalWorstCaseUsd:0.000000} " +
+                $"(served ${projection.ServedWorstCaseUsd:0.000000} + judge ${projection.JudgeWorstCaseUsd:0.000000}), " +
+                $"cap ${projection.CapUsd:0.00}, margin ${projection.ProjectedMarginUsd:0.000000}");
+            if (projection.TotalWorstCaseUsd > projection.CapUsd)
+            {
+                Console.WriteLine("  The cap is below the worst-case projection, so the run may stop early at the cap.");
+            }
+
+            Console.WriteLine("Dry run only. Re-run with -Confirm (or --execute) to send real requests.");
+            return 0;
+        }
+
+        Console.WriteLine($"Real run against {options.BaseUrl} with cap {options.MaxCost:0.00} USD and judge {options.JudgeModel}.");
         return RealBenchmark.RunAsync(root, options).GetAwaiter().GetResult();
     }
 
-    private static bool TryParseRealOptions(string[] args, out RealBenchmark.Options options, out string error)
+    private static bool TryParseRealOptions(
+        string[] args,
+        out RealBenchmark.Options options,
+        out bool execute,
+        out string error)
     {
-        options = new RealBenchmark.Options(
-            Environment.GetEnvironmentVariable("TOKENGATE_BENCH_BASE_URL") ?? "http://localhost:8080/v1",
-            Environment.GetEnvironmentVariable("TOKENGATE_BENCH_API_KEY") ?? "tg_live_dev_only_change_me",
-            Environment.GetEnvironmentVariable("TOKENGATE_BENCH_PREMIUM_MODEL") ?? "tg-premium",
-            Environment.GetEnvironmentVariable("TOKENGATE_BENCH_AUTO_MODEL") ?? "tg-auto",
-            0.50m,
-            25);
+        execute = false;
         error = string.Empty;
+
+        var capValue = Environment.GetEnvironmentVariable("BENCH_SPEND_CAP_USD");
+        if (string.IsNullOrWhiteSpace(capValue) ||
+            !decimal.TryParse(capValue, NumberStyles.Number, CultureInfo.InvariantCulture, out var envCap) ||
+            envCap <= 0m)
+        {
+            error = "BENCH_SPEND_CAP_USD must be set to a positive USD amount (for example 0.50).";
+            options = null!;
+            return false;
+        }
+
+        var missing = new List<string>();
+        string Require(string name)
+        {
+            var value = Environment.GetEnvironmentVariable(name);
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                missing.Add(name);
+                return string.Empty;
+            }
+
+            return value;
+        }
+
+        var baseUrl = Require("TOKENGATE_BENCH_BASE_URL");
+        var apiKey = Require("TOKENGATE_BENCH_API_KEY");
+        var premium = Require("TOKENGATE_BENCH_PREMIUM_MODEL");
+        var auto = Require("TOKENGATE_BENCH_AUTO_MODEL");
+        var judge = Require("TOKENGATE_BENCH_JUDGE_MODEL");
+        if (missing.Count > 0)
+        {
+            error = "Real runs require these environment variables: " + string.Join(", ", missing) + ".";
+            options = null!;
+            return false;
+        }
+
+        options = new RealBenchmark.Options(
+            baseUrl,
+            apiKey,
+            premium,
+            auto,
+            judge,
+            envCap,
+            25);
 
         for (var index = 0; index < args.Length; index++)
         {
@@ -149,17 +234,38 @@ public static class Program
             {
                 case "--max-cost" when index + 1 < args.Length &&
                                        decimal.TryParse(args[++index], NumberStyles.Number, CultureInfo.InvariantCulture, out var maxCost):
+                    if (maxCost <= 0m || maxCost > envCap)
+                    {
+                        error = $"--max-cost must be positive and must not exceed BENCH_SPEND_CAP_USD ({envCap:0.00}).";
+                        return false;
+                    }
+
                     options = options with { MaxCost = maxCost };
                     break;
                 case "--per-workload" when index + 1 < args.Length &&
                                           int.TryParse(args[++index], NumberStyles.Integer, CultureInfo.InvariantCulture, out var perWorkload):
                     options = options with { PerWorkload = perWorkload };
                     break;
+                case "--judge-model" when index + 1 < args.Length:
+                    options = options with { JudgeModel = args[++index] };
+                    break;
+                case "--resume":
+                    options = options with { Resume = true };
+                    break;
+                case "--execute":
+                    execute = true;
+                    break;
+                case "--dry-run":
+                    execute = false;
+                    break;
                 case "--max-cost":
                     error = "--max-cost needs a decimal value.";
                     return false;
                 case "--per-workload":
                     error = "--per-workload needs an integer value.";
+                    return false;
+                case "--judge-model":
+                    error = "--judge-model needs a value.";
                     return false;
                 default:
                     error = $"Unknown real-run option '{args[index]}'.";
@@ -170,8 +276,47 @@ public static class Program
         return true;
     }
 
-    private static void Tune(string root, string outputDirectory)
+    private static int SpotCheck(string benchmarkDirectory, string[] args)
     {
+        var sheet = Path.Combine(benchmarkDirectory, "real-spot-check.csv");
+        var output = Path.Combine(benchmarkDirectory, "real-spot-check-agreement.md");
+        for (var index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--sheet" when index + 1 < args.Length:
+                    sheet = args[++index];
+                    break;
+                case "--output" when index + 1 < args.Length:
+                    output = args[++index];
+                    break;
+                case "--sheet":
+                case "--output":
+                    Console.Error.WriteLine($"{args[index]} needs a path.");
+                    return 2;
+                default:
+                    Console.Error.WriteLine($"Unknown spot-check option '{args[index]}'.");
+                    return 2;
+            }
+        }
+
+        var summary = RealBenchmark.AnalyzeSpotCheck(sheet);
+        RealBenchmark.WriteSpotCheckSummary(sheet, output, summary);
+        Console.WriteLine(
+            $"Spot-check: {summary.EvaluatedRows}/{summary.TotalRows} rows scored, " +
+            $"{summary.AgreedRows} agreed ({(summary.EvaluatedRows == 0 ? "n/a" : summary.AgreementRate.ToString("P2", CultureInfo.InvariantCulture))}).");
+        Console.WriteLine($"Wrote {output}");
+        return 0;
+    }
+
+    private static async Task<int> Tune(string root, string outputDirectory, string[] args)
+    {
+        if (!TryParseTuneOptions(args, out var provider, out var embedderOptions, out var error))
+        {
+            Console.Error.WriteLine(error);
+            return 2;
+        }
+
         var dataPath = Path.Combine(outputDirectory, "semantic-pairs.json");
         var json = File.ReadAllText(dataPath);
         var pairs = JsonSerializer.Deserialize<List<SemanticPair>>(json, new JsonSerializerOptions
@@ -194,8 +339,36 @@ public static class Program
             throw new InvalidOperationException($"Duplicate pair ids: {string.Join(", ", duplicates)}");
         }
 
-        var embedder = new DeterministicEmbedder(512);
-        var scores = SemanticThresholdEvaluator.ScorePairs(pairs, embedder);
+        var isMock = provider.Equals("mock", StringComparison.OrdinalIgnoreCase);
+        IEmbedder embedder;
+        if (isMock)
+        {
+            embedder = new DeterministicEmbedder(512);
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(embedderOptions.ApiKey))
+            {
+                throw new InvalidOperationException(
+                    "Embedding provider credentials are missing. Set TOKENGATE_EMBEDDINGS_API_KEY " +
+                    "before running the real threshold sweep, or omit -Provider to use the deterministic Mock.");
+            }
+
+            if (OpenAiEmbedder.IsAzureProvider(provider) &&
+                string.IsNullOrWhiteSpace(embedderOptions.Endpoint) &&
+                string.IsNullOrWhiteSpace(embedderOptions.BaseUrl))
+            {
+                throw new InvalidOperationException(
+                    "Azure OpenAI embeddings need TOKENGATE_EMBEDDINGS_ENDPOINT " +
+                    "(or TOKENGATE_EMBEDDINGS_BASE_URL).");
+            }
+
+            embedder = new OpenAiEmbedder(new SingleHttpClientFactory(), embedderOptions);
+        }
+
+        var scores = await SemanticThresholdEvaluator
+            .ScorePairsAsync(pairs, embedder, CancellationToken.None)
+            .ConfigureAwait(false);
         var evaluation = SemanticThresholdEvaluator.Evaluate(
             scores,
             maximumFalseReuseRate: MaximumFalseReuseRate);
@@ -205,25 +378,129 @@ public static class Program
         var generatedAt = File.GetLastWriteTimeUtc(dataPath);
         var sameAnswer = pairs.Count(pair => pair.SameAnswer);
         var differentAnswer = pairs.Count - sameAnswer;
+        var reportName = isMock ? "semantic-tuning.md" : "semantic-tuning-real.md";
+        var csvName = isMock ? "semantic-tuning.csv" : "semantic-tuning-real.csv";
 
         Directory.CreateDirectory(outputDirectory);
-        WriteTuningCsv(Path.Combine(outputDirectory, "semantic-tuning.csv"), evaluation);
+        WriteTuningCsv(Path.Combine(outputDirectory, csvName), evaluation);
         WriteTuningReport(
-            Path.Combine(outputDirectory, "semantic-tuning.md"),
+            Path.Combine(outputDirectory, reportName),
             pairs,
             evaluation,
             generatedAt,
             sameAnswer,
             differentAnswer,
-            configuredThreshold);
+            configuredThreshold,
+            embedder.Name,
+            embedder.Dimensions,
+            isMock,
+            provider);
 
-        Console.WriteLine($"Scored {scores.Count} pairs ({sameAnswer} same-answer, {differentAnswer} different-answer).");
+        Console.WriteLine(
+            $"Scored {scores.Count} pairs with {embedder.Name} ({embedder.Dimensions} dimensions): " +
+            $"{sameAnswer} same-answer, {differentAnswer} different-answer.");
         Console.WriteLine($"Chosen threshold {evaluation.Chosen.Threshold:0.00}: " +
                           $"precision={evaluation.Chosen.Precision:P1} " +
                           $"recall={evaluation.Chosen.Recall:P1} " +
                           $"falseReuse={evaluation.Chosen.FalseReuseRate:P1}");
-        Console.WriteLine($"Wrote {Path.Combine(outputDirectory, "semantic-tuning.md")}");
-        Console.WriteLine($"Wrote {Path.Combine(outputDirectory, "semantic-tuning.csv")}");
+        Console.WriteLine($"Wrote {Path.Combine(outputDirectory, reportName)}");
+        Console.WriteLine($"Wrote {Path.Combine(outputDirectory, csvName)}");
+        return 0;
+    }
+
+    private static bool TryParseTuneOptions(
+        string[] args,
+        out string provider,
+        out EmbeddingOptions options,
+        out string error)
+    {
+        provider = Environment.GetEnvironmentVariable("TOKENGATE_EMBEDDINGS_PROVIDER") ?? "mock";
+        error = string.Empty;
+
+        var dimensions = 512;
+        if (int.TryParse(
+                Environment.GetEnvironmentVariable("TOKENGATE_EMBEDDINGS_DIMENSIONS"),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var envDimensions))
+        {
+            dimensions = Math.Max(16, envDimensions);
+        }
+
+        options = new EmbeddingOptions
+        {
+            Provider = provider,
+            Model = Environment.GetEnvironmentVariable("TOKENGATE_EMBEDDINGS_MODEL") ?? "text-embedding-3-small",
+            Deployment = Environment.GetEnvironmentVariable("TOKENGATE_EMBEDDINGS_DEPLOYMENT") ?? string.Empty,
+            Dimensions = dimensions,
+            BaseUrl = Environment.GetEnvironmentVariable("TOKENGATE_EMBEDDINGS_BASE_URL"),
+            Endpoint = Environment.GetEnvironmentVariable("TOKENGATE_EMBEDDINGS_ENDPOINT"),
+            ApiKey = Environment.GetEnvironmentVariable("TOKENGATE_EMBEDDINGS_API_KEY"),
+            ApiVersion = Environment.GetEnvironmentVariable("TOKENGATE_EMBEDDINGS_API_VERSION") ?? "2024-10-21",
+            TimeoutMs = 10_000
+        };
+
+        for (var index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--provider" when index + 1 < args.Length:
+                    provider = args[++index];
+                    options.Provider = provider;
+                    break;
+                case "--model" when index + 1 < args.Length:
+                    options.Model = args[++index];
+                    break;
+                case "--deployment" when index + 1 < args.Length:
+                    options.Deployment = args[++index];
+                    break;
+                case "--dimensions" when index + 1 < args.Length &&
+                                         int.TryParse(args[++index], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedDimensions):
+                    options.Dimensions = Math.Max(16, parsedDimensions);
+                    break;
+                case "--base-url" when index + 1 < args.Length:
+                    options.BaseUrl = args[++index];
+                    break;
+                case "--endpoint" when index + 1 < args.Length:
+                    options.Endpoint = args[++index];
+                    break;
+                case "--api-version" when index + 1 < args.Length:
+                    options.ApiVersion = args[++index];
+                    break;
+                case "--provider":
+                case "--model":
+                case "--deployment":
+                case "--base-url":
+                case "--endpoint":
+                case "--api-version":
+                    error = $"{args[index]} needs a value.";
+                    return false;
+                case "--dimensions":
+                    error = "--dimensions needs an integer value.";
+                    return false;
+                default:
+                    error = $"Unknown tune option '{args[index]}'.";
+                    return false;
+            }
+        }
+
+        if (!provider.Equals("mock", StringComparison.OrdinalIgnoreCase) &&
+            !provider.Equals("OpenAICompat", StringComparison.OrdinalIgnoreCase) &&
+            !provider.Equals("OpenAI", StringComparison.OrdinalIgnoreCase) &&
+            !OpenAiEmbedder.IsAzureProvider(provider))
+        {
+            error = $"Unknown embedding provider '{provider}'. Use mock, OpenAICompat or AzureOpenAI.";
+            return false;
+        }
+
+        return true;
+    }
+
+    private sealed class SingleHttpClientFactory : IHttpClientFactory
+    {
+        private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(30) };
+
+        public HttpClient CreateClient(string name) => Client;
     }
 
     private static void WriteTuningCsv(string path, SemanticThresholdEvaluation evaluation)
@@ -257,7 +534,11 @@ public static class Program
         DateTime generatedAt,
         int sameAnswer,
         int differentAnswer,
-        double configuredThreshold)
+        double configuredThreshold,
+        string embedderName,
+        int dimensions,
+        bool deterministic,
+        string provider)
     {
         var chosen = evaluation.Chosen;
         var configured = evaluation.Points
@@ -268,7 +549,8 @@ public static class Program
         builder.AppendLine("# P8 semantic threshold tuning");
         builder.AppendLine();
         builder.AppendLine($"Source: `docs/benchmark/semantic-pairs.json` (written {generatedAt:yyyy-MM-dd}).");
-        builder.AppendLine($"Embedder: `{new DeterministicEmbedder(512).Name}` (512 dimensions, deterministic).");
+        builder.AppendLine(
+            $"Embedder: `{embedderName}` ({dimensions} dimensions, {(deterministic ? "deterministic" : $"real provider `{provider}`")}).");
         builder.AppendLine();
         builder.AppendLine("## Labeled set");
         builder.AppendLine();
@@ -336,9 +618,17 @@ public static class Program
         builder.AppendLine();
         builder.AppendLine("## Limitations");
         builder.AppendLine();
-        builder.AppendLine("- The embedder is the deterministic lexical Mock. It is not a learned embedding model and these");
-        builder.AppendLine("  numbers must not be read as production semantic-cache quality. The same tool accepts a");
-        builder.AppendLine("  production embedder before a real threshold is chosen.");
+        if (deterministic)
+        {
+            builder.AppendLine("- The embedder is the deterministic lexical Mock. It is not a learned embedding model and these");
+            builder.AppendLine("  numbers must not be read as production semantic-cache quality. Set `-Provider` with provider");
+            builder.AppendLine("  credentials to write a separate real-embedding sweep before choosing a production threshold.");
+        }
+        else
+        {
+            builder.AppendLine($"- The embedder is a real provider (`{embedderName}`, `{provider}`). These numbers describe this");
+            builder.AppendLine("  labeled set at the configured model and dimensions; they are not a guarantee for live traffic.");
+        }
         builder.AppendLine("- The pairs are authored for this repository, not sampled from live traffic. They cover");
         builder.AppendLine("  paraphrases, polarity flips, entity swaps and numeric changes, but the distribution is not");
         builder.AppendLine("  the production request distribution.");
@@ -350,7 +640,16 @@ public static class Program
         builder.AppendLine("Reproduce:");
         builder.AppendLine();
         builder.AppendLine("```powershell");
-        builder.AppendLine("./scripts/semantic-tune.ps1");
+        if (deterministic)
+        {
+            builder.AppendLine("./scripts/semantic-tune.ps1");
+        }
+        else
+        {
+            builder.AppendLine($"# Set TOKENGATE_EMBEDDINGS_API_KEY and other TOKENGATE_EMBEDDINGS_* settings first.");
+            builder.AppendLine($"./scripts/semantic-tune.ps1 -Provider {provider}");
+        }
+
         builder.AppendLine("```");
 
         File.WriteAllText(path, builder.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));

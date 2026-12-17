@@ -133,11 +133,18 @@ builder.Services.AddHttpClient("embeddings", client =>
 
 var embeddingProvider = builder.Configuration["Embeddings:Provider"] ?? "Mock";
 if (embeddingProvider.Equals("OpenAICompat", StringComparison.OrdinalIgnoreCase) ||
-    embeddingProvider.Equals("OpenAI", StringComparison.OrdinalIgnoreCase))
+    embeddingProvider.Equals("OpenAI", StringComparison.OrdinalIgnoreCase) ||
+    embeddingProvider.Equals("AzureOpenAI", StringComparison.OrdinalIgnoreCase) ||
+    embeddingProvider.Equals("Azure", StringComparison.OrdinalIgnoreCase))
 {
     builder.Services.AddSingleton<IEmbedder>(serviceProvider => new OpenAiEmbedder(
         serviceProvider.GetRequiredService<IHttpClientFactory>(),
         serviceProvider.GetRequiredService<IOptions<EmbeddingOptions>>().Value));
+}
+else if (!embeddingProvider.Equals("Mock", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException(
+        $"Unknown Embeddings:Provider '{embeddingProvider}'. Use Mock, OpenAICompat or AzureOpenAI.");
 }
 
 builder.Services.AddSingleton<MockProvider>();
@@ -256,7 +263,8 @@ foreach (var (name, url) in new[]
          {
              ("Providers:OpenAICompat:BaseUrl", app.Configuration["Providers:OpenAICompat:BaseUrl"]),
              ("Providers:AzureOpenAI:Endpoint", app.Configuration["Providers:AzureOpenAI:Endpoint"]),
-             ("Embeddings:BaseUrl", app.Configuration["Embeddings:BaseUrl"])
+             ("Embeddings:BaseUrl", app.Configuration["Embeddings:BaseUrl"]),
+             ("Embeddings:Endpoint", app.Configuration["Embeddings:Endpoint"])
          })
 {
     if (!ProviderHostPolicy.IsAllowed(url, allowedProviderHosts))

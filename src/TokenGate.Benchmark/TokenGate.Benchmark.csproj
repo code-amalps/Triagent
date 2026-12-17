@@ -4,6 +4,7 @@
     <ProjectReference Include="..\TokenGate.Core\TokenGate.Core.csproj" />
     <ProjectReference Include="..\TokenGate.Cache\TokenGate.Cache.csproj" />
     <ProjectReference Include="..\TokenGate.Evaluation\TokenGate.Evaluation.csproj" />
+    <ProjectReference Include="..\TokenGate.Providers\TokenGate.Providers.csproj" />
   </ItemGroup>
 
   <ItemGroup>

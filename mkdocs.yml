@@ -58,11 +58,14 @@ nav:
       - Degradation matrix: DEGRADATION.md
       - P10c rehearsal: operations/2026-12-14-p10c-rehearsal.md
       - P10d release: operations/2026-12-14-p10d-release.md
+      - P12 verification: operations/2026-12-17-verification.md
   - Security:
       - Security notes: SECURITY.md
       - Redaction: REDACTION.md
   - Project:
       - Limitations: LIMITATIONS.md
+      - Claims register: CLAIMS.md
+      - Publication kit: PUBLICATION.md
       - Decisions: DECISIONS.md
       - Releasing: RELEASING.md
       - Demo: DEMO.md

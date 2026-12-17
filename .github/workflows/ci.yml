@@ -77,6 +77,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check links and repository slugs
+        shell: pwsh
+        run: ./scripts/ci/check-links.ps1 -Online
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

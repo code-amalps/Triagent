@@ -254,22 +254,33 @@ public sealed class TrimmingOptions
     }
 }
 
-/// <summary>Embedding provider configuration used by the semantic cache.</summary>
+/// <summary>Embedding provider configuration used by the semantic cache and offline tuner.</summary>
 public sealed class EmbeddingOptions
 {
-    /// <summary>Provider name: <c>Mock</c> or <c>OpenAICompat</c>.</summary>
+    /// <summary>Provider name: <c>Mock</c>, <c>OpenAICompat</c> or <c>AzureOpenAI</c>.</summary>
     public string Provider { get; set; } = "Mock";
 
+    /// <summary>Embedding model name sent to OpenAI-compatible providers.</summary>
     public string Model { get; set; } = "text-embedding-3-small";
 
-    /// <summary>Vector dimension. The deterministic embedder uses this exact size.</summary>
+    /// <summary>Azure deployment name. Falls back to <see cref="Model"/> when empty.</summary>
+    public string? Deployment { get; set; }
+
+    /// <summary>Vector dimension. The deterministic embedder uses this exact size; real providers must return this size.</summary>
     public int Dimensions { get; set; } = 512;
 
     /// <summary>Base URL for an OpenAI-compatible embedding endpoint.</summary>
     public string? BaseUrl { get; set; }
 
+    /// <summary>Azure OpenAI resource endpoint, for example <c>https://name.openai.azure.com</c>.</summary>
+    public string? Endpoint { get; set; }
+
     public string? ApiKey { get; set; }
 
+    /// <summary>Azure OpenAI API version.</summary>
+    public string ApiVersion { get; set; } = "2024-10-21";
+
+    /// <summary>Bounded timeout for one embedding call.</summary>
     public int TimeoutMs { get; set; } = 2_000;
 }
 

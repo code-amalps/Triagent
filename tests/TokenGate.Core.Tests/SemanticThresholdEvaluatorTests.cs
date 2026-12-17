@@ -54,4 +54,43 @@ public sealed class SemanticThresholdEvaluatorTests
         var act = () => SemanticThresholdEvaluator.Evaluate([]);
         act.Should().Throw<ArgumentException>();
     }
+
+    [Fact]
+    public async Task Async_scoring_accepts_any_embedder_and_matches_the_deterministic_overload()
+    {
+        var pairs = new[]
+        {
+            new SemanticPair("same-1", "How do I reset my password?", "Please change my passcode.", true),
+            new SemanticPair("different-1", "Cancel order 100", "Cancel order 200", false)
+        };
+        var embedder = new DeterministicEmbedder(128);
+
+        var typed = SemanticThresholdEvaluator.ScorePairs(pairs, embedder);
+        var async = await SemanticThresholdEvaluator.ScorePairsAsync(pairs, new CountingEmbedder(embedder));
+
+        async.Select(score => (score.Id, score.Similarity, score.NumericConflict))
+            .Should().Equal(typed.Select(score => (score.Id, score.Similarity, score.NumericConflict)));
+    }
+
+    private sealed class CountingEmbedder : IEmbedder
+    {
+        private readonly IEmbedder _inner;
+
+        public CountingEmbedder(IEmbedder inner)
+        {
+            _inner = inner;
+        }
+
+        public int Calls { get; private set; }
+
+        public string Name => _inner.Name;
+
+        public int Dimensions => _inner.Dimensions;
+
+        public Task<float[]> EmbedAsync(string text, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return _inner.EmbedAsync(text, cancellationToken);
+        }
+    }
 }

@@ -15,8 +15,8 @@
 - Bicep is bundled with the CLI (`az bicep install` if prompted).
 - Container images reachable from Azure. The defaults point at
   `ghcr.io/code-amalps/tokengate-api:latest` and `.../tokengate-ui:latest`; pass `-ImageApi` and
-  `-ImageUi` to override. The repository does not currently publish those images from CI, so
-  build and push them first (or use your own registry and update the parameters).
+  `-ImageUi` to override with a pinned release tag such as `:1.0.0` or an immutable digest.
+  Release tags publish multi-arch images to GHCR (see `docs/operations/2026-12-14-p10d-release.md`).
 - An OpenAI-compatible key if you want real models. Without it the demo keeps the mock
   deployments from `appsettings.json` and still exercises every gateway feature.
 

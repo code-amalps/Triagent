@@ -108,6 +108,33 @@ the semantic index falls back to the in-process brute-force store, which is per 
 | `Providers:AzureOpenAI:ApiKey` | empty | Azure key. Use a secret. |
 | `Providers:AzureOpenAI:ApiVersion` | `2024-10-21` | Azure API version. |
 
+## Embeddings
+
+The semantic cache embeds the last user message with the configured embedder. `Mock` is the
+default deterministic lexical embedder used by tests and the committed tuning report. Real
+providers call an OpenAI-compatible `/embeddings` endpoint or an Azure OpenAI deployment.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Embeddings:Provider` | `Mock` | `Mock`, `OpenAICompat` (alias `OpenAI`) or `AzureOpenAI` (alias `Azure`). Any other value fails startup. |
+| `Embeddings:Model` | `text-embedding-3-small` | Model name sent in the request body (OpenAI-compatible) or used as the deployment fallback. |
+| `Embeddings:Deployment` | empty | Azure OpenAI deployment name; falls back to `Model` when empty. |
+| `Embeddings:Dimensions` | `512` | Expected vector size. Must match the model output or calls fail; the mock default is 512. |
+| `Embeddings:BaseUrl` | empty | OpenAI-compatible base URL (`https://api.openai.com/v1` when empty, or a full `/embeddings` URL). Bearer `Authorization` header. |
+| `Embeddings:Endpoint` | empty | Azure OpenAI resource endpoint, e.g. `https://example.openai.azure.com`; `BaseUrl` is accepted as a fallback. |
+| `Embeddings:ApiKey` | empty | Provider key. Use a secret or environment variable; empty fails the embedding call. |
+| `Embeddings:ApiVersion` | `2024-10-21` | Azure OpenAI `api-version` query value. |
+| `Embeddings:TimeoutMs` | `2000` | HTTP timeout floor is 100 ms; semantic cache failures fail open. |
+
+Environment overrides use `__`, for example `Embeddings__Provider=AzureOpenAI`,
+`Embeddings__Endpoint=https://example.openai.azure.com`, `Embeddings__Deployment=embed`,
+`Embeddings__ApiKey=...`, `Embeddings__Dimensions=1536`. Add the provider host to
+`Providers:AllowedHosts` when it is not one of the shipped allowlist entries. The threshold tuner
+reads the same provider settings through `TOKENGATE_EMBEDDINGS_*` variables and
+`./scripts/semantic-tune.ps1 -Provider OpenAICompat|AzureOpenAI` (see
+[benchmark/semantic-tuning.md](benchmark/semantic-tuning.md)); real sweeps write
+`semantic-tuning-real.md`/`.csv` rather than overwriting the committed mock report.
+
 ## Auth and budgets
 
 | Key | Default | Meaning |
@@ -173,7 +200,7 @@ The database CLI modes read the normal `Database:*` settings. The scripts in `sc
 | Mode | Purpose |
 |---|---|
 | `--migrate` | Apply the provider-specific migration set and exit. |
-| `--backup <path> [--force]` | SQLite `VACUUM INTO`; SQL Server `BACKUP DATABASE … WITH COPY_ONLY, CHECKSUM`. |
+| `--backup <path> [--force]` | SQLite `VACUUM INTO`; SQL Server `BACKUP DATABASE ... WITH COPY_ONLY, CHECKSUM`. |
 | `--restore <path> --yes` | Verify and restore; destructive. |
 
 Alerting is configured at deployment time, not in the API: `alertEmail` and `alertsEnabled` in

@@ -49,7 +49,7 @@ For SQL Server, set `database.autoMigrate=false`, `migrations.enabled=true` and
 Update the image in Bicep/`deploy/azure/deploy.ps1`, deploy a new revision, verify, then move
 100 % of traffic. Roll back by moving traffic to the previous revision.
 
-## 0.1.0 â†’ 1.0.0
+## 0.1.0 -> 1.0.0
 
 This is the first stable release. There is no automatic downgrade.
 
@@ -72,7 +72,7 @@ This is the first stable release. There is no automatic downgrade.
   EF migrations are forward-only here; there is no `MigrateDown` path.
 - **SQLite:** stop the API, restore the file with `scripts/db-restore.ps1`, start the previous
   image.
-- **SQL Server:** `scripts/db-restore.ps1` performs `RESTORE DATABASE â€¦ WITH REPLACE`. For Azure
+- **SQL Server:** `scripts/db-restore.ps1` performs `RESTORE DATABASE ... WITH REPLACE`. For Azure
   SQL use point-in-time restore or a database copy.
 - Redis spend counters are not in the database backup; they reconcile from request rows where the
   budget store is database-backed.

@@ -282,7 +282,7 @@ public static class BenchmarkReport
                 : (baseline.CostPerRequest - all.CostPerRequest) / baseline.CostPerRequest;
             builder.AppendLine(
                 $"- **{WorkloadName(workload)}**: all features together cut cost per request by " +
-                $"{reduction:P1} ({Money(baseline.CostPerRequest)} → {Money(all.CostPerRequest)}), with " +
+                $"{reduction:P1} ({Money(baseline.CostPerRequest)} -> {Money(all.CostPerRequest)}), with " +
                 $"{all.CombinedHitRate:P1} cache hit rate and {all.QualityPassRate:P2} answer-label agreement.");
         }
 
@@ -380,16 +380,23 @@ public static class BenchmarkReport
         builder.AppendLine();
         builder.AppendLine("## Real-model run");
         builder.AppendLine();
-        builder.AppendLine("`./scripts/bench.ps1 -Mode real` replays a capped subset against a running gateway using an");
-        builder.AppendLine("OpenAI-compatible deployment. It requires real credentials and a configured price table, and it");
-        builder.AppendLine("stops before the configured spend cap. No real run was executed in this environment because no");
-        builder.AppendLine("provider credentials are configured; `docs/benchmark/real-run.csv` is written when it is run.");
+        builder.AppendLine("`./scripts/bench.ps1 -Mode real` replays a capped subset against a running gateway using");
+        builder.AppendLine("configured deployments and a distinct judge deployment. It is gated by environment variables");
+        builder.AppendLine("(`BENCH_SPEND_CAP_USD`, `TOKENGATE_BENCH_BASE_URL`, `TOKENGATE_BENCH_API_KEY`,");
+        builder.AppendLine("`TOKENGATE_BENCH_PREMIUM_MODEL`, `TOKENGATE_BENCH_AUTO_MODEL`,");
+        builder.AppendLine("`TOKENGATE_BENCH_JUDGE_MODEL`), prints a worst-case cost projection, and requires `-Confirm`");
+        builder.AppendLine("before any request is sent. It writes `docs/benchmark/real-run.csv`, `real-run.md`,");
+        builder.AppendLine("`real-spot-check.csv` (up to 50 sampled answers) and `real-observations.jsonl`; `-Resume` skips");
+        builder.AppendLine("completed rows. No real run was executed in this environment because no provider credentials");
+        builder.AppendLine("are configured.");
         builder.AppendLine();
         builder.AppendLine("## Reproduce");
         builder.AppendLine();
         builder.AppendLine("```powershell");
         builder.AppendLine("./scripts/bench.ps1");
         builder.AppendLine("./scripts/bench.ps1 -Mode real -MaxCost 0.50 -PerWorkload 25");
+        builder.AppendLine("./scripts/bench.ps1 -Mode real -MaxCost 0.50 -PerWorkload 25 -Confirm");
+        builder.AppendLine("./scripts/bench.ps1 -Mode spot-check");
         builder.AppendLine("```");
 
         Write(path, builder);
