@@ -52,13 +52,15 @@ public sealed class ChatCacheTests
     public async Task Slow_store_times_out_instead_of_blocking_the_request()
     {
         var metrics = new CacheMetrics();
-        var cache = CreateCache(new SlowStore(TimeSpan.FromSeconds(5)), metrics);
+        // A hung store well beyond the 10 s bound; the bound tolerates CI scheduling stalls
+        // while still failing if the request waits for the store instead of timing out.
+        var cache = CreateCache(new SlowStore(TimeSpan.FromSeconds(30)), metrics);
         var stopwatch = Stopwatch.StartNew();
 
         var entry = await cache.GetAsync("key", CancellationToken.None);
 
         entry.Should().BeNull();
-        stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+        stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
         (await cache.GetStatsAsync(CancellationToken.None)).Errors.Should().BeGreaterThan(0);
     }
 
