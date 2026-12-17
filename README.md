@@ -4,7 +4,8 @@ TokenGate is an OpenAI-compatible LLM gateway. Point an existing OpenAI SDK at i
 only the base URL and key, and get response caching, cost-aware model routing, token and cost
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
-> **Status:** P0-P10d complete. TokenGate 1.0.0 is the first stable release. See
+> **Status:** P0-P10d complete. TokenGate 1.0.0 is the first stable release
+> ([GitHub Release](https://github.com/code-amalps/Triagent/releases/tag/v1.0.0)). See
 > [Limitations](docs/LIMITATIONS.md) for verification gaps and [CHANGELOG.md](CHANGELOG.md) for
 > the release contents.
 
@@ -49,6 +50,7 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | [Contributing](CONTRIBUTING.md) | Build, test and pull-request rules |
 | [Security policy](SECURITY.md) | Supported versions and private reporting |
 | [P10c rehearsal](docs/operations/2026-12-14-p10c-rehearsal.md) | Executed migrate/backup/restore run with observed output |
+| [P10d release](docs/operations/2026-12-14-p10d-release.md) | v1.0.0 gate fixes, image digests and Pages deploy |
 | [Security notes](docs/SECURITY.md) | Threat model, controls, checklist and residual risks |
 | [Limitations](docs/LIMITATIONS.md) | What is verified, what is not, and non-goals |
 | [Benchmark report](docs/benchmark/REPORT.md) | Generated P9 report, CIs, raw CSVs and charts |

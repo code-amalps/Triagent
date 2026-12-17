@@ -661,7 +661,9 @@ Jekyll does not do for `.md` links. `.github/workflows/docs.yml` builds with `--
 to `main`/`development` and on `v*` tags, then deploys through the Pages Actions artifact. The
 workflow validates every pull request through the CI `docs` job. The repository's Pages site is
 configured with build type `workflow`, so the same job publishes it without a `gh-pages` branch.
-Internal `docs/plan/` and raw benchmark CSVs are excluded from the site.
+Its `github-pages` environment allows the `development` branch and a `v*` tag pattern; without
+the tag policy a release tag builds the site but the deploy is rejected by environment
+protection. Internal `docs/plan/` and raw benchmark CSVs are excluded from the site.
 
 ## D076 - The release tag is the version source of truth
 
@@ -698,3 +700,13 @@ TRX files into GitHub error annotations because workflow logs require authentica
 actions are pinned to refs that exist and are immutable: Trivy is `v0.36.0` at `ed142fd`. An
 unresolvable ref fails at "Set up job" with no container work and is a workflow bug, not a scan
 result. The scanner gate is only meaningful once the ref resolves.
+
+## D080 - Runtime images are patched and use the built-in non-root user
+
+The API runtime uses the .NET 10 image's built-in `app` user (UID 1654) instead of creating one
+with `adduser`, which is not present in the Ubuntu-based image. Both runtime stages apply package
+updates at build time: `apt-get upgrade` for the API, and `apk upgrade` as root before returning
+to UID 101 for the dashboard. The dashboard tracks the maintained
+`nginx/nginx-unprivileged:1.30-alpine` image rather than the older `nginxinc` repository. CI
+scans both images with Trivy and fails on fixed HIGH/CRITICAL findings, so a floating base tag
+cannot silently ship a package the scanner already knows how to fix.

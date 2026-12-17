@@ -103,6 +103,9 @@ forks and mirrors:
 - Pages → Build and deployment → Source: **GitHub Actions**, site
   `https://code-amalps.github.io/Triagent/`. Enable Pages **before** the first tag, otherwise
   `.github/workflows/docs.yml` builds the site but cannot deploy it.
+- Environments → `github-pages` → Deployment branches and tags: allow the default branch and a
+  `v*` tag pattern. The default single-branch policy rejects tag deployments even though the
+  build succeeds.
 - Packages: allow the repository to publish `tokengate-api` and `tokengate-ui`.
 - Branch protection on `main`/`development`: require the CI jobs and at least one review.
 
