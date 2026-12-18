@@ -1,0 +1,149 @@
+name: verify-docker
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-docker-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compose-smoke:
+    name: Compose smoke (seed, 50 requests, dashboard totals)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start compose
+        run: docker compose -f deploy/docker-compose.yml up -d --build
+      - name: Seed, drive 50 requests and assert dashboard totals
+        shell: pwsh
+        run: ./scripts/ci/compose-smoke.ps1
+      - name: Collect compose logs and result
+        if: always()
+        shell: bash
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          mkdir -p artifacts/compose-smoke
+          docker compose -f deploy/docker-compose.yml ps > artifacts/compose-smoke/compose-ps.txt 2>&1 || true
+          docker compose -f deploy/docker-compose.yml logs --no-color > artifacts/compose-smoke/compose.log 2>&1 || true
+          curl -fsS http://127.0.0.1:8080/healthz > artifacts/compose-smoke/healthz.json 2>&1 || true
+          curl -fsS http://127.0.0.1:8080/readyz > artifacts/compose-smoke/readyz.json 2>&1 || true
+          {
+            echo "# Compose smoke workflow result"
+            echo
+            echo "- Job status: ${JOB_STATUS}"
+            echo "- Commit: ${GITHUB_SHA}"
+            echo "- Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- Provider: mock (no external provider traffic)"
+            echo
+            if [ -f artifacts/compose-smoke/compose-result.md ]; then
+              cat artifacts/compose-smoke/compose-result.md
+            else
+              echo "The compose smoke script did not produce a result file; inspect compose.log."
+            fi
+          } > artifacts/compose-smoke/workflow-result.md
+      - name: Upload compose artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-smoke
+          path: artifacts/compose-smoke/
+          if-no-files-found: warn
+      - name: Stop compose
+        if: always()
+        run: docker compose -f deploy/docker-compose.yml down -v
+
+  redis-stack-live:
+    name: Redis Stack HNSW live test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Run live Redis Stack test
+        env:
+          TOKENGATE_REDIS_STACK_TEST: "1"
+        run: >
+          dotnet test tests/TokenGate.Cache.Tests/TokenGate.Cache.Tests.csproj
+          -c Release --logger "trx;LogFileName=redis-stack.trx"
+          --filter "FullyQualifiedName~RedisSemanticIndexLiveTests"
+      - name: Collect result
+        if: always()
+        shell: bash
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          mkdir -p artifacts/redis-stack-live
+          {
+            echo "# Redis Stack HNSW live result"
+            echo
+            echo "- Job status: ${JOB_STATUS}"
+            echo "- Commit: ${GITHUB_SHA}"
+            echo "- Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- Image: redis/redis-stack-server:7.4.0-v8"
+            echo "- Filter: FullyQualifiedName~RedisSemanticIndexLiveTests"
+            echo
+            echo "The TRX file is uploaded next to this result."
+          } > artifacts/redis-stack-live/workflow-result.md
+          find tests/TokenGate.Cache.Tests/TestResults -type f -name '*.trx' -exec cp {} artifacts/redis-stack-live/ \; 2>/dev/null || true
+      - name: Upload Redis Stack artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redis-stack-live
+          path: artifacts/redis-stack-live/
+          if-no-files-found: warn
+
+  kind-smoke:
+    name: kind 2-replica smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: tokengate
+      - name: Run kind 2-replica smoke
+        shell: pwsh
+        run: ./deploy/kind/smoke.ps1 -Keep
+      - name: Collect kind logs and result
+        if: always()
+        shell: bash
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          mkdir -p artifacts/kind-smoke
+          kubectl get all -n tokengate > artifacts/kind-smoke/kubectl-get-all.txt 2>&1 || true
+          kubectl get pods -n tokengate -o wide > artifacts/kind-smoke/kubectl-pods.txt 2>&1 || true
+          kubectl logs -n tokengate -l app.kubernetes.io/component=api --tail=1000 > artifacts/kind-smoke/api.log 2>&1 || true
+          helm status tokengate -n tokengate > artifacts/kind-smoke/helm-status.txt 2>&1 || true
+          {
+            echo "# kind 2-replica smoke result"
+            echo
+            echo "- Job status: ${JOB_STATUS}"
+            echo "- Commit: ${GITHUB_SHA}"
+            echo "- Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- Checks: two ready API replicas, shared exact cache, routing propagation"
+            echo
+            echo "Logs and kubectl output are uploaded next to this result."
+          } > artifacts/kind-smoke/workflow-result.md
+      - name: Upload kind artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kind-smoke
+          path: artifacts/kind-smoke/
+          if-no-files-found: warn
+      - name: Delete kind cluster
+        if: always()
+        run: kind delete cluster --name tokengate || true

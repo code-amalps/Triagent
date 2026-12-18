@@ -10,9 +10,12 @@ only the base URL and key, and get response caching, cost-aware model routing, t
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
 > **Status:** P0-P10d complete and TokenGate 1.0.0 is the first stable release
-> ([GitHub Release](https://github.com/code-amalps/Triagent/releases/tag/v1.0.0)). P12 is the
-> evidence close-out: [Claims register](docs/CLAIMS.md), [local verification record](docs/operations/2026-12-17-verification.md)
-> and [publication kit](docs/PUBLICATION.md). See [Limitations](docs/LIMITATIONS.md) for
+> ([GitHub Release](https://github.com/code-amalps/Triagent/releases/tag/v1.0.0)). P12/P13 are the
+> evidence close-out: [Claims register](docs/CLAIMS.md), [local verification record](docs/operations/2026-12-17-verification.md),
+> [P13 evidence record](docs/operations/2026-12-17-p13-autopilot.md) and
+> [publication kit](docs/PUBLICATION.md). P13 adds manual/weekly CI verification workflows
+> (`verify-docker`, `azure-whatif`) and a mock-tested Engram benchmark scaffold; those workflows
+> and real-provider runs are still pending execution. See [Limitations](docs/LIMITATIONS.md) for
 > verification gaps and [CHANGELOG.md](CHANGELOG.md) for the release contents.
 
 ## Progress
@@ -37,7 +40,8 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | P10c | Operations and production readiness | Done | `p10c-done` |
 | P10d | Release engineering and community | Done | `p10d-done` |
 | P12 | Evidence close-out and publication | Done | `p12-done` |
-| P11 | Optional Engram joint benchmark | Planned | `p11-done` |
+| P13 | Verification workflows, Engram scaffold, publication audit | Done | `p13-done` |
+| P11 | Optional Engram joint benchmark | Scaffolded; mock-provider test only; real run is a human step | not tagged |
 
 ## Documentation
 
@@ -59,6 +63,9 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | [P10c rehearsal](docs/operations/2026-12-14-p10c-rehearsal.md) | Executed migrate/backup/restore run with observed output |
 | [P10d release](docs/operations/2026-12-14-p10d-release.md) | v1.0.0 gate fixes, image digests and Pages deploy |
 | [P12 verification](docs/operations/2026-12-17-verification.md) | Local verification run: executed checks and explicit skips |
+| [P13 evidence record](docs/operations/2026-12-17-p13-autopilot.md) | P13 executed checks, blockers and exact human commands |
+| [Engram harness](bench/engram/README.md) | P11 scaffold protocol, task format and human run steps |
+| [Engram mock scaffold report](docs/benchmark/engram-mock.md) | Mock-provider harness validation; **not** an Engram measurement |
 | [Claims register](docs/CLAIMS.md) | Every public claim, its evidence, status and allowed wording |
 | [Publication kit](docs/PUBLICATION.md) | GIF capture plan, CV bullets and LinkedIn draft tied to claims |
 | [Security notes](docs/SECURITY.md) | Threat model, controls, checklist and residual risks |
@@ -230,8 +237,9 @@ options, and `.env.example` for placeholders.
 | `src/TokenGate.Persistence` | EF Core DbContext, migrations, repositories |
 | `src/TokenGate.Workers` | Async writer, eval worker, rollup, alerts |
 | `src/TokenGate.Evaluation` | Judge prompts, scoring, comparison statistics |
-| `src/TokenGate.Benchmark` | Workload generator and benchmark runner |
+| `src/TokenGate.Benchmark` | Workload generator, benchmark runner, tuners and Engram report generator |
 | `src/TokenGate.LoadTest` | Dependency-free HTTP load generator |
+| `bench/engram` | Optional Engram joint-benchmark task format, protocol docs and example task set |
 | `deploy` | Compose topology, Azure Bicep template, Helm chart and deploy scripts |
 | `web/tokengate-ui` | Angular dashboard |
 
@@ -422,7 +430,13 @@ To capture the GIF locally:
   single-machine loopback with the mock provider; it is an overhead check, not a capacity claim.
 - **Azure demo**: `deploy/azure/main.bicep` provisions Container Apps, Azure SQL, Redis, Key
   Vault, Log Analytics and Application Insights. `./deploy/azure/deploy.ps1 -DryRun` validates the
-  template without Azure credentials. See the [deployment notes](deploy/azure/README.md).
+  template without Azure credentials. See the [deployment notes](deploy/azure/README.md). A
+  read-only `.github/workflows/azure-whatif.yml` workflow runs `az bicep build` and a what-if only
+  when Azure repository secrets exist; it never deploys and has not been executed here.
+- **CI verification workflows**: `.github/workflows/verify-docker.yml` (manual dispatch + weekly)
+  runs the Compose smoke test (seed, 50 requests, dashboard totals), the Redis Stack HNSW live
+  test and the kind 2-replica smoke, uploading logs and markdown results as artifacts. It is
+  committed but was not triggered in P13 because `gh` and the Docker daemon were unavailable.
 - **Multi-instance**: routing updates are persisted and every replica polls the newest version
   (`Cluster:ConfigSyncSeconds`, 5 s by default); the metering writer is idempotent per request
   ULID; Redis shares the exact cache and spend counters. The [Helm chart](deploy/helm/tokengate/README.md)
@@ -441,10 +455,13 @@ enforced server-side. The full threat model, evidence map and residual risks are
 ### Limitations
 
 The benchmark is a deterministic **mock** run with a simulated provider, and quality means
-answer-label agreement, not judged model quality. No real-provider run, Azure deployment, live
-alert firing or live OIDC/Entra integration is claimed here; SQL Server was rehearsed on LocalDB
-only. Local Docker/Redis Stack/kind checks are environment-gated and recorded with explicit
-pass/skip reasons in the [P12 verification record](docs/operations/2026-12-17-verification.md).
+answer-label agreement, not judged model quality. No real-provider benchmark, real embedding
+sweep, Azure what-if/deployment, live alert firing or live OIDC/Entra integration is claimed
+here; SQL Server was rehearsed on LocalDB only. Local Docker/Redis Stack/kind checks are
+environment-gated and recorded with explicit pass/skip reasons in the
+[P12 verification record](docs/operations/2026-12-17-verification.md); the new `verify-docker`
+workflow has not run yet (`gh` unavailable in P13). The optional Engram joint benchmark is
+scaffolded and tested with the mock provider only — its report is **not** an Engram measurement.
 Those gaps, the behavioural limits (per-process rate limiting, per-replica semantic cache on
 plain Redis, best-effort telemetry) and non-goals are listed in
 [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md). Use the [Claims register](docs/CLAIMS.md) before
@@ -474,6 +491,8 @@ cd web/tokengate-ui; npm test
 ./scripts/bench.ps1               # regenerate the mock benchmark report and CSVs
 ./scripts/semantic-tune.ps1       # regenerate the mock semantic threshold sweep
 ./scripts/loadtest.ps1            # record a loopback load test
+./scripts/engram-bench.ps1 -Mode validate   # validate the P11 Engram task set
+./scripts/ci/engram-mock-smoke.ps1          # mock-provider Engram harness test (scaffold only)
 ./scripts/verify-local.ps1        # local gate incl. environment-gated Docker/Redis/kind checks
 ./scripts/ci/check-links.ps1 -Online
 ./deploy/azure/deploy.ps1 -DryRun

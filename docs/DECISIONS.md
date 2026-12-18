@@ -779,3 +779,55 @@ verification machine unrelated indexing/sync processes kept p50 at 5.8-6.8 ms an
 test method was renamed and its regression bound widened to p95 < 25 ms; the historical numbers
 stay in `docs/benchmark/p1-overhead.md` annotated with the change. This is a timing-guard change,
 not a benchmark result, and no committed benchmark figures were altered.
+
+## D088 - Docker/Redis/kind verification is delegated to a dispatch and weekly CI workflow
+
+`.github/workflows/verify-docker.yml` is manually dispatchable and runs weekly on Mondays. Its
+three jobs run the Compose smoke (seed, 50 requests, assert dashboard totals and Redis cache
+provider), the opt-in Redis Stack HNSW Testcontainers live test with
+`TOKENGATE_REDIS_STACK_TEST=1`, and the kind 2-replica smoke with `kind` and `helm`, uploading logs
+and markdown results as artifacts. `scripts/ci/compose-smoke.ps1` drives the compose stack and
+writes the observed totals. `deploy/docker-compose.yml` now sets `Redis__Enabled=true` and
+`Cache__Provider=Redis` so the smoke actually exercises the Redis cache instead of silently using
+memory. Assumption: `gh` and the Docker daemon are unavailable in this environment, so the
+workflow is committed and YAML/parser checked but not executed; no CI pass is claimed.
+
+## D089 - Azure what-if workflow is read-only and gated on repository secrets
+
+`.github/workflows/azure-whatif.yml` is manually triggered. It checks `AZURE_CREDENTIALS` and
+`AZURE_SUBSCRIPTION_ID` secrets via step env vars; without both it prints a skipped message and
+exits successfully without calling Azure. With both it runs `az bicep build` and
+`az deployment group what-if` against an existing resource group only (no group creation, no
+deployment). Assumption: no `gh`/Azure credentials exist here, so the workflow was not run and
+`docs/LIMITATIONS.md` continues to say template-validated only.
+
+## D090 - Engram joint-benchmark scaffold uses key default apps plus task/attempt request tags
+
+P11 scaffolding keeps Engram standalone and offline. A task set JSON validates 10-20 tasks on one
+repo/commit with categories `bug-fix`, `feature`, `refactor`, `explain-code`. The protocol assigns
+condition attribution through gateway key default apps `engram-E0`/`engram-E1` and task/attempt
+attribution through `x-tg-tags: engram,task=<id>,attempt=<n>` (attempt defaults to 1). Outcomes
+are recorded separately in CSV (`taskId,condition,attempt,success,wallTimeSeconds,notes`).
+`EngramBenchmark` joins outcomes to `/admin/v1/export/requests` rows and reports per-task and
+paired reductions in billed prompt tokens and cost, plus percentile bootstrap 95% CIs (5000
+resamples, fixed seed). The mock smoke test shortens E1 prompts only to exercise attribution and
+reporting; its report is explicitly marked mock/scaffold and cannot fill the claim template. No
+real agent or Engram run was performed; real execution remains a human step in
+`bench/engram/README.md`.
+
+## D091 - Real-provider calls remain blocked and no spend cap was changed
+
+The autopilot approval rule requires `TOKENGATE_AUTOPILOT_APPROVE_REAL=1`, a spend cap in
+`BENCH_SPEND_CAP_USD`, and provider/embedding environment variables, with a worst-case dry-run
+projection under the cap. None of those variables were set in P13. `./scripts/bench.ps1 -Mode
+real` refused with the missing-variable list (exit 1), and a fake-env dry run with cap $0.50
+printed the $0.004514 projection and exited 0 without sending requests. No real benchmark or
+embedding sweep was run, no cap was changed, and all real-run commands are recorded for the user.
+
+## D092 - P13 publication audit leaves screenshots/GIF as human capture steps
+
+No browser/dashboard session was available for fresh captures, so existing committed screenshots
+remain untouched and `docs/img/demo.gif` stays unrecorded. `docs/PUBLICATION.md` now contains the
+full demo script, exact seed/dashboard/GIF commands, CV bullets mapped to `docs/CLAIMS.md` rows
+(only verified or clearly mock-only claims filled separately from human placeholders), and the
+LinkedIn draft marked not posted. P13 is an internal `p13-done` marker, not a release tag.

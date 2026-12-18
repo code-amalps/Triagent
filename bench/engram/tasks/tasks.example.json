@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "repo": "code-amalps/Triagent",
+  "commit": "567cae66017911b247097d1a2c7e443b65b05737",
+  "tasks": [
+    {
+      "id": "t01",
+      "title": "Explain exact cache scoping",
+      "category": "explain-code",
+      "prompt": "Explain how TokenGate builds and scopes an exact cache key for a chat completion. Name the tenant boundary, the fields that affect the key, and what happens when the cache backend fails.",
+      "successCriteria": "Checklist: names the tenant id boundary; names deployment/model and request-shaping inputs; states fail-open behaviour; cites the relevant source files."
+    },
+    {
+      "id": "t02",
+      "title": "Fix expired payload cleanup boundary",
+      "category": "bug-fix",
+      "prompt": "Inspect the payload retention cleanup path in src/TokenGate.Api and make the expiry boundary use UTC consistently. Existing tests must keep passing and add one regression test.",
+      "successCriteria": "The cleanup boundary is UTC in code and tests; dotnet test tests/TokenGate.Api.Tests passes."
+    },
+    {
+      "id": "t03",
+      "title": "Add readiness cache provider field",
+      "category": "feature",
+      "prompt": "Extend /readyz so its checks object always includes the active cache provider name and the semantic cache provider name, preserving the existing status and version fields. Add a test.",
+      "successCriteria": "Both provider names are present in the JSON response and an API test asserts them."
+    },
+    {
+      "id": "t04",
+      "title": "Refactor gateway header parsing",
+      "category": "refactor",
+      "prompt": "Find duplicated gateway header extraction in src/TokenGate.Api and extract a small internal helper without changing response headers or metering fields. Run the API tests.",
+      "successCriteria": "No behaviour change; duplicated header lookup is consolidated; the API test suite passes."
+    },
+    {
+      "id": "t05",
+      "title": "Explain routing fallback chain",
+      "category": "explain-code",
+      "prompt": "Trace how a tg-auto request is resolved to a deployment and what happens when the first deployment fails. Explain policies, experiments, retries and the circuit breaker with file references.",
+      "successCriteria": "Checklist: names policy resolution order, experiment selection, fallback chain, retry policy and circuit-breaker state; cites source files."
+    },
+    {
+      "id": "t06",
+      "title": "Add request export filter test",
+      "category": "feature",
+      "prompt": "Add an API test proving /admin/v1/export/requests?format=csv supports the tenant filter and includes the tags column. Do not expose raw prompt or response text in the export.",
+      "successCriteria": "New test passes and asserts tenant filtering plus absence of raw payload fields."
+    },
+    {
+      "id": "t07",
+      "title": "Fix semantic numeric guard edge case",
+      "category": "bug-fix",
+      "prompt": "Inspect the semantic cache numeric guard. Ensure a prompt containing the same number with different punctuation still resolves to the same numeric guard decision. Add focused unit tests.",
+      "successCriteria": "Unit tests cover punctuation variants and the semantic cache test project passes."
+    },
+    {
+      "id": "t08",
+      "title": "Refactor admin usage filter parsing",
+      "category": "refactor",
+      "prompt": "Simplify AdminEndpoints.ParseFilter by extracting date and boolean parsing helpers. Preserve query parameter names and defaults. Run the API tests.",
+      "successCriteria": "Filter behaviour is unchanged and the API test suite passes."
+    },
+    {
+      "id": "t09",
+      "title": "Explain budget enforcement path",
+      "category": "explain-code",
+      "prompt": "Explain where TokenGate enforces a hard budget stop, where the 80 percent soft alert is computed, and how spend is attributed to tenant, team, app and feature. Reference the source files.",
+      "successCriteria": "Checklist: names pre-dispatch check, 429 error code, soft-alert calculation, spend attribution keys and cache of counters; cites source files."
+    },
+    {
+      "id": "t10",
+      "title": "Add health endpoint cache field test",
+      "category": "feature",
+      "prompt": "Add a test that /healthz returns the service name, version and checks object even when the cache implementation throws. Use the existing API test fixtures.",
+      "successCriteria": "The new test fails if checks are omitted and passes against the current code."
+    },
+    {
+      "id": "t11",
+      "title": "Fix SSE usage chunk handling",
+      "category": "bug-fix",
+      "prompt": "Inspect streaming chat completion handling in src/TokenGate.Api and verify that stream_options.include_usage is hidden from clients when they did not request it. Add a regression test if coverage is missing.",
+      "successCriteria": "Streaming compatibility tests pass and the hidden usage chunk behaviour is asserted."
+    },
+    {
+      "id": "t12",
+      "title": "Refactor trimming option binding",
+      "category": "refactor",
+      "prompt": "Review how TrimmingOptions are bound and applied in the trimmer. Extract any repeated threshold checks without changing trim decisions. Run the Core and API tests.",
+      "successCriteria": "Trimming output is unchanged on existing tests and both test projects pass."
+    }
+  ]
+}

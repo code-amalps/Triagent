@@ -37,7 +37,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
+      Redis__Enabled: "true"
       Redis__ConnectionString: redis:6379
+      Cache__Provider: Redis
       Database__Provider: Sqlite
       Database__ConnectionString: "Data Source=/data/tokengate.db"
     ports:

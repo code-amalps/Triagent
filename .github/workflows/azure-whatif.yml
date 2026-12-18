@@ -1,0 +1,108 @@
+name: azure-whatif
+
+on:
+  workflow_dispatch:
+    inputs:
+      resource_group:
+        description: Existing Azure resource group for what-if
+        required: true
+        default: tokengate-demo
+      location:
+        description: Azure region
+        required: true
+        default: swedencentral
+
+permissions:
+  contents: read
+
+jobs:
+  what-if:
+    name: Azure Bicep what-if (no deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Azure credentials
+        id: credentials
+        env:
+          AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          if [ -z "$AZURE_CREDENTIALS" ] || [ -z "$AZURE_SUBSCRIPTION_ID" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Azure what-if skipped::AZURE_CREDENTIALS or AZURE_SUBSCRIPTION_ID is not configured. This workflow never deploys."
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Skip without Azure credentials
+        if: steps.credentials.outputs.available != 'true'
+        run: |
+          echo "Azure what-if skipped: add AZURE_CREDENTIALS (service-principal JSON) and"
+          echo "AZURE_SUBSCRIPTION_ID as repository secrets to run the read-only what-if."
+          exit 0
+
+      - name: Azure login
+        if: steps.credentials.outputs.available == 'true'
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Validate Bicep and run what-if
+        if: steps.credentials.outputs.available == 'true'
+        env:
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          RESOURCE_GROUP: ${{ inputs.resource_group }}
+          LOCATION: ${{ inputs.location }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          az account set --subscription "$AZURE_SUBSCRIPTION_ID"
+          mkdir -p artifacts/azure-whatif
+          az bicep build --file deploy/azure/main.bicep --stdout > /dev/null
+
+          if [ "$(az group exists --name "$RESOURCE_GROUP")" != "true" ]; then
+            {
+              echo "# Azure what-if skipped"
+              echo
+              echo "- Resource group \`$RESOURCE_GROUP\` does not exist."
+              echo "- No resource group was created and nothing was deployed."
+              echo "- Create the group or pass an existing group in the workflow input."
+            } | tee artifacts/azure-whatif/what-if.md
+            exit 0
+          fi
+
+          sql_password="WhatIf-$(openssl rand -hex 16)!"
+          tenant_key="tg_live_whatif_$(openssl rand -hex 12)"
+          admin_key="tg_admin_whatif_$(openssl rand -hex 12)"
+          user_hash="$(openssl rand -hex 32)"
+
+          az deployment group what-if \
+            --resource-group "$RESOURCE_GROUP" \
+            --template-file deploy/azure/main.bicep \
+            --parameters "location=$LOCATION" \
+              "sqlAdminPassword=$sql_password" \
+              "tenantKey=$tenant_key" \
+              "adminKey=$admin_key" \
+              "userHashSecret=$user_hash" \
+            --result-format FullResourcePayloads \
+            2>&1 | tee artifacts/azure-whatif/what-if.txt
+
+          {
+            echo "# Azure what-if result"
+            echo
+            echo "- Resource group: \`$RESOURCE_GROUP\`"
+            echo "- Location: \`$LOCATION\`"
+            echo "- Command: \`az deployment group what-if\` (read-only)"
+            echo "- No deployment was performed."
+            echo "- Full what-if output is in \`what-if.txt\`."
+          } > artifacts/azure-whatif/what-if.md
+
+      - name: Upload what-if output
+        if: always() && steps.credentials.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: azure-whatif
+          path: artifacts/azure-whatif/
+          if-no-files-found: warn

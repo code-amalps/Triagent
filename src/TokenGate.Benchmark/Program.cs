@@ -46,6 +46,8 @@ public static class Program
                     return Real(root, args.Skip(1).ToArray());
                 case "spot-check":
                     return SpotCheck(benchmarkDirectory, args.Skip(1).ToArray());
+                case "engram":
+                    return Engram(root, args.Skip(1).ToArray());
                 case "all":
                     Tune(root, benchmarkDirectory, []).GetAwaiter().GetResult();
                     Trim(benchmarkDirectory);
@@ -53,7 +55,7 @@ public static class Program
                     return 0;
                 default:
                     Console.Error.WriteLine(
-                        $"Unknown command '{command}'. Use: tune | trim | bench | real | spot-check | all");
+                        $"Unknown command '{command}'. Use: tune | trim | bench | real | spot-check | engram | all");
                     return 2;
             }
         }
@@ -307,6 +309,111 @@ public static class Program
             $"{summary.AgreedRows} agreed ({(summary.EvaluatedRows == 0 ? "n/a" : summary.AgreementRate.ToString("P2", CultureInfo.InvariantCulture))}).");
         Console.WriteLine($"Wrote {output}");
         return 0;
+    }
+
+    private static int Engram(string root, string[] args)
+    {
+        var subcommand = args.FirstOrDefault()?.ToLowerInvariant() ?? "validate";
+        var options = args.Skip(1).ToArray();
+        var tasksPath = Path.Combine(root, "bench", "engram", "tasks", "tasks.example.json");
+        var requestsPath = string.Empty;
+        var outcomesPath = string.Empty;
+        var outputPath = string.Empty;
+        var outputDirectory = Path.Combine(root, "docs", "benchmark", "engram");
+        var label = "unspecified";
+        var mock = false;
+
+        for (var index = 0; index < options.Length; index++)
+        {
+            switch (options[index])
+            {
+                case "--tasks" when index + 1 < options.Length:
+                    tasksPath = options[++index];
+                    break;
+                case "--requests" when index + 1 < options.Length:
+                    requestsPath = options[++index];
+                    break;
+                case "--outcomes" when index + 1 < options.Length:
+                    outcomesPath = options[++index];
+                    break;
+                case "--output" when index + 1 < options.Length:
+                    outputPath = options[++index];
+                    break;
+                case "--output-dir" when index + 1 < options.Length:
+                    outputDirectory = options[++index];
+                    break;
+                case "--label" when index + 1 < options.Length:
+                    label = options[++index];
+                    break;
+                case "--mock":
+                    mock = true;
+                    break;
+                case "--tasks":
+                case "--requests":
+                case "--outcomes":
+                case "--output":
+                case "--output-dir":
+                case "--label":
+                    Console.Error.WriteLine($"{options[index]} needs a value.");
+                    return 2;
+                default:
+                    Console.Error.WriteLine($"Unknown engram option '{options[index]}'.");
+                    return 2;
+            }
+        }
+
+        var taskSet = EngramBenchmark.LoadTaskSet(tasksPath);
+        switch (subcommand)
+        {
+            case "validate":
+                Console.WriteLine(
+                    $"Valid Engram task set: {taskSet.Tasks.Count} tasks on {taskSet.Repo} at {taskSet.Commit}.");
+                return 0;
+            case "extract":
+                if (string.IsNullOrWhiteSpace(requestsPath) || string.IsNullOrWhiteSpace(outputPath))
+                {
+                    Console.Error.WriteLine("engram extract needs --requests <csv> and --output <csv>.");
+                    return 2;
+                }
+
+                var requestRows = EngramBenchmark.ReadRequestCsv(requestsPath);
+                var attributed = EngramBenchmark.AttributeRequests(requestRows);
+                EngramBenchmark.WriteAttributedRequestsCsv(outputPath, attributed);
+                Console.WriteLine(
+                    $"Wrote {attributed.Count} attributed request rows to {outputPath} " +
+                    $"({requestRows.Count - attributed.Count} out of scope).");
+                return 0;
+            case "report":
+                if (string.IsNullOrWhiteSpace(requestsPath) || string.IsNullOrWhiteSpace(outcomesPath))
+                {
+                    Console.Error.WriteLine("engram report needs --requests <csv> and --outcomes <csv>.");
+                    return 2;
+                }
+
+                var rows = EngramBenchmark.ReadRequestCsv(requestsPath);
+                var attributedRows = EngramBenchmark.AttributeRequests(rows);
+                var outcomes = EngramBenchmark.ReadOutcomeCsv(outcomesPath);
+                var summary = EngramBenchmark.BuildReport(taskSet, attributedRows, outcomes);
+                EngramBenchmark.WriteReport(
+                    outputDirectory,
+                    taskSet,
+                    rows,
+                    attributedRows,
+                    outcomes,
+                    summary,
+                    label,
+                    mock);
+                Console.WriteLine(
+                    $"Wrote {Path.Combine(outputDirectory, "report.md")}: " +
+                    $"{summary.Pairs} matched pairs, mean billed input-token reduction " +
+                    $"{summary.InputTokenReduction.Mean:P1} " +
+                    $"(95% CI {summary.InputTokenReduction.CiLow:P1} to {summary.InputTokenReduction.CiHigh:P1}).");
+                return 0;
+            default:
+                Console.Error.WriteLine(
+                    $"Unknown engram subcommand '{subcommand}'. Use: validate | extract | report.");
+                return 2;
+        }
     }
 
     private static async Task<int> Tune(string root, string outputDirectory, string[] args)

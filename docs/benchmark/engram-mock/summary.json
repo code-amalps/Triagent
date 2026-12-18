@@ -1,0 +1,37 @@
+{
+  "label": "mock provider scaffold (simulated agent outcomes; not Engram)",
+  "mock": true,
+  "outcomeRows": 24,
+  "tasks": 12,
+  "pairs": 12,
+  "unattributedRequests": 0,
+  "missingCounterpartPairs": 0,
+  "inputTokenReduction": {
+    "samples": 12,
+    "mean": 0.23150430414549517,
+    "median": 0.2281323877068558,
+    "ciLow": 0.21919647112016233,
+    "ciHigh": 0.24650463412238013
+  },
+  "costReduction": {
+    "samples": 12,
+    "mean": 0.05882908349679671,
+    "median": 0.05897126297995657,
+    "ciLow": 0.05610549399736868,
+    "ciHigh": 0.0617352298815233
+  },
+  "successRateE0": 1,
+  "successRateE1": 1,
+  "totals": {
+    "promptTokensE0": 614,
+    "promptTokensE1": 473,
+    "cachedPromptTokensE0": 0,
+    "cachedPromptTokensE1": 0,
+    "completionTokensE0": 449,
+    "completionTokensE1": 449,
+    "costUsdE0": 0.00036150,
+    "costUsdE1": 0.00034035,
+    "callsE0": 12,
+    "callsE1": 12
+  }
+}

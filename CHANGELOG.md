@@ -9,6 +9,17 @@ All notable changes to TokenGate are recorded here. The format follows
 
 ### Added
 
+- **P13 verification workflows:** `.github/workflows/verify-docker.yml` (manual dispatch plus
+  weekly) runs the Compose smoke test, Redis Stack HNSW live test and kind 2-replica smoke with
+  uploaded artifacts; `.github/workflows/azure-whatif.yml` runs read-only Bicep build/what-if
+  when Azure repository secrets exist. Neither workflow was executed in the development
+  environment (`gh`/Docker/Azure credentials unavailable), so this is not verification evidence
+  yet.
+- **P13 Engram joint-benchmark scaffold:** task-set validation, E0/E1 protocol scripts
+  (`scripts/engram-bench.ps1`), TokenGate request attribution/export queries, paired reductions
+  with bootstrap CIs and a report generator (`src/TokenGate.Benchmark/EngramBenchmark.cs`).
+  Tested end-to-end against the mock provider only; see `bench/engram/README.md` and
+  `docs/benchmark/engram-mock.md`. Not an Engram measurement.
 - Planned for 1.1: external (shared) rate limiting, verified Redis Stack HNSW, GenAI
   OpenTelemetry spans and an OIDC/Entra integration. See [ROADMAP.md](ROADMAP.md).
 

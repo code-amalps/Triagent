@@ -2,7 +2,8 @@
 
 Every public claim about TokenGate (README, CV, LinkedIn, talks or interviews) should trace to
 an entry in this register. If a claim is not listed here, treat it as unverified until evidence
-is added and recorded in the [P12 verification record](operations/2026-12-17-verification.md).
+is added and recorded in the [P12 verification record](operations/2026-12-17-verification.md) or
+the [P13 evidence record](operations/2026-12-17-p13-autopilot.md).
 
 **Repository name:** `code-amalps/Triagent` (the project name is TokenGate; links use the actual
 repository slug). **Release:** `v1.0.0`
@@ -34,7 +35,8 @@ repository slug). **Release:** `v1.0.0`
 | C11 | Redaction precision/recall 100% on the 55-case corpus (30 traps, 25 sensitive cases), with a 95% test floor | `docs/REDACTION.md`, `tests/TokenGate.Evaluation.Tests/RedactionCorpusTests.cs` | Evidence-backed (corpus-specific) | "100% case-level precision and recall on a 55-case labelled corpus, with a 95% regression floor." Always name the corpus; redaction is best-effort and not a guarantee for arbitrary text. |
 | C12 | Angular dashboard with overview, spend, cache/routing, requests, evaluations, budgets, access, audit and settings screens | `web/tokengate-ui`, screenshots in `docs/img/`, dashboard tests in the verification record | Evidence-backed | "Angular operator dashboard with nine screens and committed screenshots; test count is in the verification record." |
 | C13 | CI runs build, tests, container image builds/scans, Bicep validation and documentation link check; release tags publish multi-arch images with SBOM/provenance and deploy docs to GitHub Pages | `.github/workflows/ci.yml`, `.github/workflows/docs.yml`, `.github/workflows/release.yml`, [release run 49258345864](https://github.com/code-amalps/Triagent/actions/runs/49258345864), <https://code-amalps.github.io/Triagent/> | Evidence-backed | "CI builds and tests on push/PR; v1.0.0 release published multi-arch API/UI images to GHCR with SBOM and provenance and deployed the docs site." |
-| C14 | Deployment assets: Docker Compose, non-root API/UI images, Helm chart, Azure Bicep template, kind smoke procedure | `deploy/`, verification record | Evidence-backed (templates validated; local Docker/kind not run here) | "Compose, Helm, Bicep and kind deployment assets are checked in; Bicep and Helm are template-validated. Local Docker/kind execution status is in the verification record." |
+| C14 | Deployment assets: Docker Compose, non-root API/UI images, Helm chart, Azure Bicep template, kind smoke procedure | `deploy/`, verification record, `.github/workflows/verify-docker.yml`, `.github/workflows/azure-whatif.yml` | Evidence-backed (templates validated; local Docker/kind not run here) | "Compose, Helm, Bicep and kind deployment assets are checked in; Bicep and Helm are template-validated. Local Docker/kind execution status is in the verification record; the manual/weekly verify-docker workflow has not yet run." |
+| C15 | Optional P11 Engram joint-benchmark scaffold: frozen task-set validation, E0/E1 protocol scripts, TokenGate request attribution/export extraction, paired outcome analysis with bootstrap 95% CIs and report generator | `bench/engram/README.md`, `bench/engram/tasks/tasks.example.json`, `scripts/engram-bench.ps1`, `scripts/ci/engram-mock-smoke.ps1`, `src/TokenGate.Benchmark/EngramBenchmark.cs`, `tests/TokenGate.Benchmark.Tests/EngramBenchmarkTests.cs`, `docs/benchmark/engram-mock.md` | Evidence-backed (mock scaffold only; no real Engram run) | "Scaffolded an Engram joint-benchmark harness and validated it end-to-end against the TokenGate mock provider only; no real Engram effect was measured." Never quote the mock scaffold report as an Engram result. |
 
 ## Benchmark and measurement claims
 
@@ -59,19 +61,26 @@ workload and the synthetic nature of the labels.
 
 | ID | Claim | Evidence | Status | Allowed wording |
 |---|---|---|---|---|
-| D01 | Azure Bicep template provisions Container Apps, Azure SQL, Redis, Key Vault, Log Analytics and Application Insights, with four scheduled-query alerts | `deploy/azure/main.bicep`, `deploy/azure/deploy.ps1 -DryRun`, Bicep validation in CI | Dry-run only | "Bicep template compiles and validates in dry-run; the four alert rules are defined. No Azure subscription deployment or live alert firing was executed." |
+| D01 | Azure Bicep template provisions Container Apps, Azure SQL, Redis, Key Vault, Log Analytics and Application Insights, with four scheduled-query alerts | `deploy/azure/main.bicep`, `deploy/azure/deploy.ps1 -DryRun`, Bicep validation in CI, `.github/workflows/azure-whatif.yml` | Dry-run only | "Bicep template compiles and validates in dry-run; the four alert rules are defined and a read-only what-if workflow is checked in but not yet executed. No Azure subscription deployment or live alert firing was executed." |
 | D02 | Helm chart deploys 2 API replicas, HPA, PodDisruptionBudget, probes, non-root security contexts and optional Redis | `deploy/helm/tokengate`, `helm lint`/`helm template` validation recorded in P10b/P10c docs | Dry-run only (template-validated) | "Helm chart is lint/template validated for 2 replicas with probes, HPA, PDB and non-root contexts; kind smoke is environment-gated and its status is in the verification record." |
 | D03 | SQL Server migrations, backup and restore were rehearsed with SQL Server 2025 LocalDB | `docs/operations/2026-12-14-p10c-rehearsal.md` | Evidence-backed (LocalDB only) | "SQLite and SQL Server migration/backup/restore were rehearsed locally (SQL Server LocalDB); Azure SQL is not verified." |
 | D04 | SLOs and alerts are operating targets defined as four scheduled-query alerts, not measured production results | `docs/SLO.md`, `deploy/azure/main.bicep` | Dry-run only | "SLOs are documented operating targets; alert templates compile but no alert has fired against live telemetry." |
 | D05 | OIDC/Entra ID is deferred; bootstrap and database keys are the current auth path | `docs/LIMITATIONS.md`, `docs/SECURITY.md` | Not verified (not implemented) | "Authentication uses hashed gateway/admin/viewer keys; Entra ID/OIDC is on the roadmap, not implemented." |
+| D06 | Manual/weekly CI workflows for Docker compose smoke, Redis Stack HNSW live test and kind 2-replica smoke (`verify-docker`), plus a read-only Azure Bicep what-if gated on repository secrets (`azure-whatif`), are committed | `.github/workflows/verify-docker.yml`, `.github/workflows/azure-whatif.yml`, `scripts/ci/compose-smoke.ps1`, P13 evidence record | Implemented; execution not verified | "The verify-docker and azure-whatif workflows are checked in; they have not been executed yet because `gh`/Docker and Azure credentials were unavailable." Do not claim either workflow passed. |
 
 ## Claims that must not be made
 
 - No production cost-reduction percentage, production throughput, or real-model quality score.
 - No real-provider benchmark result, real embedding threshold sweep result, or judged model-quality
   claim; the committed reports are mock-only.
-- No claim that Redis Stack HNSW, Docker image builds or kind smoke passed unless the
-  [P12 verification record](operations/2026-12-17-verification.md) records a pass.
+- No claim that Redis Stack HNSW, Docker image builds or kind smoke passed unless a recorded
+  local or CI verification result shows a pass; the P12 record has explicit skips and the P13
+  `verify-docker` workflow execution was blocked.
+- No claim that the `verify-docker` or `azure-whatif` workflows passed, that the Azure what-if
+  ran, or that any Azure deployment occurred.
+- No real Engram / P11 benchmark result; the committed Engram report is a mock/scaffold harness
+  test only and must not be quoted as an Engram effect. No real embedding sweep or real-model
+  benchmark result was produced in P13.
 - No claim that Azure was deployed, alerts fired, OIDC/Entra works, or SQL Server ran on Azure SQL.
 - No claim that redaction removes all PII or that the project had a security audit.
 - No claim that the repository uses the old TokenGate slug (only the `tokengate-api`

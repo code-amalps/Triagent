@@ -29,6 +29,16 @@
 The script runs `az bicep build` and prints the planned resource group, images and region without
 calling Azure. `az bicep build --file deploy/azure/main.bicep` also works on its own.
 
+## GitHub Actions what-if (read-only, no deployment)
+
+`.github/workflows/azure-whatif.yml` is manually triggered and runs `az bicep build` plus
+`az deployment group what-if` only when both `AZURE_CREDENTIALS` and `AZURE_SUBSCRIPTION_ID`
+repository secrets are configured. Without those secrets it exits with a clear skipped message.
+It never deploys resources and only targets an existing resource group; if the group does not
+exist it records that and exits. This workflow was added in P13 but not executed in the
+development environment (no `gh`/Azure credentials), so the template remains template-validated
+only.
+
 ## Deploy
 
 ```powershell
