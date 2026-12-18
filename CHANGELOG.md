@@ -9,6 +9,12 @@ All notable changes to TokenGate are recorded here. The format follows
 
 ### Added
 
+- **P14 verification attempt:** added `docs/operations/2026-12-18-p14-preflight.md` and
+  `docs/operations/spend-ledger.json` (`$0.00` real-provider spend; cap variable absent). P14
+  preflight found `gh`, the Docker daemon, `kind`, `helm`, `az`, `ffmpeg`/Playwright and all
+  real-provider/embedding credentials unavailable or absent, so CI checks, `verify-docker`,
+  `azure-whatif`, real benchmark/embedding runs and demo GIF capture were blocked with exact human
+  commands; no real-provider result or new verification claim was added.
 - **P13 verification workflows:** `.github/workflows/verify-docker.yml` (manual dispatch plus
   weekly) runs the Compose smoke test, Redis Stack HNSW live test and kind 2-replica smoke with
   uploaded artifacts; `.github/workflows/azure-whatif.yml` runs read-only Bicep build/what-if

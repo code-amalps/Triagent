@@ -2,8 +2,10 @@
 
 Assets and copy for presenting TokenGate publicly. Every number must be copied from a generated
 report and reconciled against [CLAIMS.md](CLAIMS.md); never upgrade a mock-only result into a
-real-provider or production claim. The P13 audit (2026-12-17) did not run a browser session, a
-real provider or CI workflow execution: screenshot capture, GIF recording and all pending claims
+real-provider or production claim. The P13 (2026-12-17) and P14 (2026-12-18) audits did not run a
+browser session, a real provider, Docker verification or CI workflow dispatch: P14 preflight found
+`gh`, the Docker daemon, `az`, `ffmpeg` and Playwright unavailable, and the real-provider and
+embedding environment variables absent. Screenshot capture, GIF recording and all pending claims
 stay listed as human steps below.
 
 **Links to use**
@@ -14,17 +16,17 @@ stay listed as human steps below.
 - Docs: <https://code-amalps.github.io/Triagent/>
 - CI: <https://github.com/code-amalps/Triagent/actions/workflows/ci.yml>
 - Manual Docker/Redis/kind verification workflow: `.github/workflows/verify-docker.yml`
-  (not yet executed; link appears in the Actions tab once merged to the default branch)
+  (checked in on `development`; not yet executed, so no run URL exists)
 - Manual Azure what-if workflow (no deploy): `.github/workflows/azure-whatif.yml`
-  (not yet executed; link appears in the Actions tab once merged to the default branch)
+  (checked in on `development`; not yet executed, so no run URL exists)
 
 ## Visual assets checklist
 
-| Asset | Path | Status (2026-12-17) | Notes |
+| Asset | Path | Status (2026-12-18) | Notes |
 |---|---|---|---|
-| Dashboard screenshots (light) | `docs/img/dashboard-*.jpg` | Committed earlier | Captured from a local run with the mock provider and development data; product screenshots, not benchmark evidence. Not regenerated in P13. |
+| Dashboard screenshots (light) | `docs/img/dashboard-*.jpg` | Committed earlier | Captured from a local run with the mock provider and development data; product screenshots, not benchmark evidence. Not regenerated in P13 or P14. |
 | Dashboard overview (dark) | `docs/img/dashboard-overview-dark.jpg` | Committed earlier | Same tokens/palette as light. |
-| Demo GIF | `docs/img/demo.gif` | **Not recorded** | Placeholder slot documented in the README. Record only from a real local run; do not commit a synthetic animation. |
+| Demo GIF | `docs/img/demo.gif` | **Not recorded** | P14 preflight found `ffmpeg` and Playwright absent and the Docker daemon unavailable. Placeholder slot documented in the README; record only from a real local run; do not commit a synthetic animation. |
 | Benchmark charts | `docs/benchmark/charts/*.svg` | Generated | Produced by `./scripts/bench.ps1` from the deterministic mock harness. |
 | Engram scaffold report | `docs/benchmark/engram-mock.md` | Generated mock/scaffold | Harness validation with the mock provider; **not** an Engram measurement or publication result. |
 
@@ -113,7 +115,7 @@ services; `./scripts/dev-up.ps1` starts them again.
 3. Keep the dark overview in sync with the light one, and keep the mock/local data caveat visible.
 4. Verify no keys or personal data appear, then run the link checker and docs build.
 
-P13 did not generate new screenshots because no browser/dashboard session was available; the
+P13/P14 did not generate new screenshots because no browser/dashboard session was available; the
 existing committed JPEGs remain the only screenshots.
 
 ## CV bullets (filled only from measured claims)
@@ -143,9 +145,11 @@ mock-only. Placeholders are for human results and must not be replaced with gues
 
 **Do not write:** production cost savings, production throughput, real-model quality scores,
 "deployed on Azure" (only template-validated/dry-run here), "live Redis Stack/kind/Docker verified"
-unless your own CI/local verification record shows a pass, "real embedding sweep completed",
-"real Engram benchmark shows X%", or any mock benchmark figure without "deterministic mock
-harness, simulated provider" in the same sentence.
+unless your own CI/local verification record shows a pass, "CI green for the P14 commit" (no `gh`
+run check existed), "real embedding sweep completed", "real Engram benchmark shows X%", or any
+mock benchmark figure without "deterministic mock harness, simulated provider" in the same
+sentence. The P14 spend ledger records `$0.00` real-provider spend and an absent cap; never imply
+any real provider spend occurred.
 
 ## Shorter version
 

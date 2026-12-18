@@ -60,6 +60,7 @@ nav:
       - P10d release: operations/2026-12-14-p10d-release.md
       - P12 verification: operations/2026-12-17-verification.md
       - P13 evidence record: operations/2026-12-17-p13-autopilot.md
+      - P14 preflight and verification: operations/2026-12-18-p14-preflight.md
   - Security:
       - Security notes: SECURITY.md
       - Redaction: REDACTION.md

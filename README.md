@@ -10,12 +10,17 @@ only the base URL and key, and get response caching, cost-aware model routing, t
 attribution, budgets, prompt logging with redaction, and LLM-as-judge quality evaluation.
 
 > **Status:** P0-P10d complete and TokenGate 1.0.0 is the first stable release
-> ([GitHub Release](https://github.com/code-amalps/Triagent/releases/tag/v1.0.0)). P12/P13 are the
+> ([GitHub Release](https://github.com/code-amalps/Triagent/releases/tag/v1.0.0)). P12-P14 are the
 > evidence close-out: [Claims register](docs/CLAIMS.md), [local verification record](docs/operations/2026-12-17-verification.md),
-> [P13 evidence record](docs/operations/2026-12-17-p13-autopilot.md) and
-> [publication kit](docs/PUBLICATION.md). P13 adds manual/weekly CI verification workflows
-> (`verify-docker`, `azure-whatif`) and a mock-tested Engram benchmark scaffold; those workflows
-> and real-provider runs are still pending execution. See [Limitations](docs/LIMITATIONS.md) for
+> [P13 evidence record](docs/operations/2026-12-17-p13-autopilot.md),
+> [P14 preflight record](docs/operations/2026-12-18-p14-preflight.md),
+> [spend ledger](docs/operations/spend-ledger.json) and
+> [publication kit](docs/PUBLICATION.md). P13 added manual/weekly CI verification workflows
+> (`verify-docker`, `azure-whatif`) and a mock-tested Engram benchmark scaffold. P14 preflight
+> (2026-12-18) confirmed `gh`, the Docker daemon, `kind`, `helm`, `az`, `ffmpeg`, Playwright and all
+> real-provider/embedding credentials were unavailable or absent, so CI verification, real
+> benchmark/embedding runs, Azure what-if and the demo GIF remain blocked; only the local gate and
+> documentation audit ran, with zero real-provider spend. See [Limitations](docs/LIMITATIONS.md) for
 > verification gaps and [CHANGELOG.md](CHANGELOG.md) for the release contents.
 
 ## Progress
@@ -41,6 +46,7 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | P10d | Release engineering and community | Done | `p10d-done` |
 | P12 | Evidence close-out and publication | Done | `p12-done` |
 | P13 | Verification workflows, Engram scaffold, publication audit | Done | `p13-done` |
+| P14 | External verification execution attempt | Blocked on missing `gh`/Docker/real-provider prerequisites; local docs audit complete | `p14-done` |
 | P11 | Optional Engram joint benchmark | Scaffolded; mock-provider test only; real run is a human step | not tagged |
 
 ## Documentation
@@ -64,6 +70,8 @@ attribution, budgets, prompt logging with redaction, and LLM-as-judge quality ev
 | [P10d release](docs/operations/2026-12-14-p10d-release.md) | v1.0.0 gate fixes, image digests and Pages deploy |
 | [P12 verification](docs/operations/2026-12-17-verification.md) | Local verification run: executed checks and explicit skips |
 | [P13 evidence record](docs/operations/2026-12-17-p13-autopilot.md) | P13 executed checks, blockers and exact human commands |
+| [P14 preflight record](docs/operations/2026-12-18-p14-preflight.md) | P14 tool/env preflight, blocked steps, exact human commands and final local gate |
+| [Spend ledger](docs/operations/spend-ledger.json) | Real-provider spend ledger for this session (`$0.00`; cap absent) |
 | [Engram harness](bench/engram/README.md) | P11 scaffold protocol, task format and human run steps |
 | [Engram mock scaffold report](docs/benchmark/engram-mock.md) | Mock-provider harness validation; **not** an Engram measurement |
 | [Claims register](docs/CLAIMS.md) | Every public claim, its evidence, status and allowed wording |
@@ -290,7 +298,10 @@ production embedding model; the low recall is reported rather than hidden. See
 `./scripts/semantic-tune.ps1`. The same tuner accepts a real embedding provider through
 `-Provider OpenAICompat` or `-Provider AzureOpenAI` with `TOKENGATE_EMBEDDINGS_*` environment
 variables and writes a separate `semantic-tuning-real.md`/`.csv`; no real-provider sweep result is
-committed because no provider credentials are configured here. The gateway configures the same
+committed because no provider credentials are configured here. P14 preflight on 2026-12-18 also
+found all `TOKENGATE_EMBEDDINGS_*` variables and `TOKENGATE_AUTOPILOT_APPROVE_REAL` absent; the
+real-provider tuner refused before any request and no `semantic-tuning-real.*` files were created.
+The gateway configures the same
 providers under `Embeddings` (`Mock` by default). Semantic cache, trimming and tuning figures are
 from the **deterministic mock harness with a simulated provider** unless explicitly labelled
 real-model.
@@ -324,7 +335,10 @@ Isolated levers show where the saving comes from: exact caching alone cut W1 cos
 is a cache-correctness check on synthetic labels, not judged answer quality, and the mock does not
 model provider prompt caching or real embedding quality. A capped real-model probe
 (`-Mode real`) is implemented but was not executed here because no provider credentials are
-configured. It requires an explicit environment gate (`BENCH_SPEND_CAP_USD` and the
+configured; P14 preflight (2026-12-18) confirmed `TOKENGATE_AUTOPILOT_APPROVE_REAL`,
+`BENCH_SPEND_CAP_USD` and all `TOKENGATE_BENCH_*` variables absent, and the safe refusal check
+exited 1 before any request. The spend ledger records `$0.00` real-provider spend with the cap
+status `absent`. The probe requires an explicit environment gate (`BENCH_SPEND_CAP_USD` and the
 `TOKENGATE_BENCH_*` URL, key, premium/auto and distinct judge model variables), prints a
 worst-case cost projection as a dry run, requires `-Confirm` to send requests, judges each
 successful response, writes a 50-item human spot-check sheet with `-Mode spot-check` agreement
@@ -396,7 +410,9 @@ Dark theme shares the same tokens and chart palette: see
 ### Demo GIF placeholder and capture instructions
 
 No animated GIF is committed yet; the placeholder slot is `docs/img/demo.gif` (add it only when
-the recording exists so the link checker never sees a missing asset). The 3-minute script, screenshot
+the recording exists so the link checker never sees a missing asset). P14 preflight (2026-12-18)
+found `ffmpeg` and Playwright absent and the Docker daemon unavailable, so no recording or fresh
+screenshots were produced; this remains a human capture step. The 3-minute script, screenshot
 map and recording tips are in [DEMO.md](docs/DEMO.md); the publication checklist is in
 [PUBLICATION.md](docs/PUBLICATION.md).
 
@@ -432,11 +448,13 @@ To capture the GIF locally:
   Vault, Log Analytics and Application Insights. `./deploy/azure/deploy.ps1 -DryRun` validates the
   template without Azure credentials. See the [deployment notes](deploy/azure/README.md). A
   read-only `.github/workflows/azure-whatif.yml` workflow runs `az bicep build` and a what-if only
-  when Azure repository secrets exist; it never deploys and has not been executed here.
+  when Azure repository secrets exist; it never deploys and has not been executed here. P14
+  preflight found `az`, `gh` and Azure credentials absent, so no what-if run exists.
 - **CI verification workflows**: `.github/workflows/verify-docker.yml` (manual dispatch + weekly)
   runs the Compose smoke test (seed, 50 requests, dashboard totals), the Redis Stack HNSW live
   test and the kind 2-replica smoke, uploading logs and markdown results as artifacts. It is
-  committed but was not triggered in P13 because `gh` and the Docker daemon were unavailable.
+  committed but was not triggered in P13 or P14 because `gh` was unavailable and the local Docker
+  daemon was not running; no run URL or artifact exists yet.
 - **Multi-instance**: routing updates are persisted and every replica polls the newest version
   (`Cluster:ConfigSyncSeconds`, 5 s by default); the metering writer is idempotent per request
   ULID; Redis shares the exact cache and spend counters. The [Helm chart](deploy/helm/tokengate/README.md)
@@ -459,8 +477,11 @@ answer-label agreement, not judged model quality. No real-provider benchmark, re
 sweep, Azure what-if/deployment, live alert firing or live OIDC/Entra integration is claimed
 here; SQL Server was rehearsed on LocalDB only. Local Docker/Redis Stack/kind checks are
 environment-gated and recorded with explicit pass/skip reasons in the
-[P12 verification record](docs/operations/2026-12-17-verification.md); the new `verify-docker`
-workflow has not run yet (`gh` unavailable in P13). The optional Engram joint benchmark is
+[P12 verification record](docs/operations/2026-12-17-verification.md) and
+[P14 preflight record](docs/operations/2026-12-18-p14-preflight.md); the `verify-docker`
+workflow has not run yet (`gh` unavailable in P13/P14; Docker daemon unavailable in P14). The
+[spend ledger](docs/operations/spend-ledger.json) records `$0.00` real-provider spend and an
+absent cap. The optional Engram joint benchmark is
 scaffolded and tested with the mock provider only — its report is **not** an Engram measurement.
 Those gaps, the behavioural limits (per-process rate limiting, per-replica semantic cache on
 plain Redis, best-effort telemetry) and non-goals are listed in

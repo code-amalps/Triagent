@@ -831,3 +831,35 @@ remain untouched and `docs/img/demo.gif` stays unrecorded. `docs/PUBLICATION.md`
 full demo script, exact seed/dashboard/GIF commands, CV bullets mapped to `docs/CLAIMS.md` rows
 (only verified or clearly mock-only claims filled separately from human placeholders), and the
 LinkedIn draft marked not posted. P13 is an internal `p13-done` marker, not a release tag.
+
+## D093 - P14 external verification prerequisites were all unavailable or absent
+
+P14 preflight (2026-12-18) checked tools and environment-variable names without reading or printing
+secret values. `gh`, `kind`, `helm`, `az`, `ffmpeg` and Playwright were absent; the Docker client
+was present but the daemon was unavailable; and `TOKENGATE_AUTOPILOT_APPROVE_REAL`,
+`BENCH_SPEND_CAP_USD`, all `TOKENGATE_BENCH_*`, all `TOKENGATE_EMBEDDINGS_*` and
+`AZURE_CREDENTIALS`/`AZURE_SUBSCRIPTION_ID` were absent. Under the hard rules, CI status checks,
+`verify-docker` dispatch, the real embedding sweep, the real benchmark, the demo GIF and Azure
+what-if were marked BLOCKED with exact human commands in
+`docs/operations/2026-12-18-p14-preflight.md`; steps were not stopped, and the local documentation
+audit and gate continued. The real Engram benchmark was intentionally left as a HUMAN step.
+
+## D094 - P14 spend ledger records zero spend and no cap value
+
+`docs/operations/spend-ledger.json` was added with `entries: []`, `totalRealProviderSpendUsd: 0`
+and `capStatus: "absent"` because `BENCH_SPEND_CAP_USD` was not set. No cap was changed or invented.
+Both real-provider entry points were exercised only as safe refusal checks: `./scripts/bench.ps1
+-Mode real -MaxCost 0.50 -PerWorkload 25` exited 1 listing missing variables before any request,
+and `./scripts/semantic-tune.ps1 -Provider OpenAICompat` exited 1 (tool exit 2) with the missing
+`TOKENGATE_EMBEDDINGS_API_KEY` error before any request and wrote no `semantic-tuning-real.*`
+files. No fake environment variables were set in P14 and no projection was produced because the
+cap variable was absent.
+
+## D095 - P14 docs audit preserves mock-only labels and adds no real-result tables
+
+Because steps 3 and 4 produced no recorded real results, README, `docs/CLAIMS.md`,
+`docs/LIMITATIONS.md` and `docs/PUBLICATION.md` were updated only to record the P14 blockers, the
+zero-spend ledger, and the continued unverified status of CI workflows, Docker/Redis/kind, Azure
+what-if, real benchmark/embedding runs and the demo GIF. The deterministic mock-harness label was
+kept on every benchmark number, no real-result table was added, and the 50-item spot-check remains
+a HUMAN step after a real run. P14 is an internal `p14-done` marker, not a release tag.

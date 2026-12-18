@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "sessionDate": "2026-12-18",
+  "currency": "USD",
+  "capEnvVar": "BENCH_SPEND_CAP_USD",
+  "capUsd": null,
+  "capStatus": "absent",
+  "totalRealProviderSpendUsd": 0,
+  "entries": [],
+  "notes": [
+    "No real-provider request batch was approved or executed in P14.",
+    "TOKENGATE_AUTOPILOT_APPROVE_REAL and BENCH_SPEND_CAP_USD were absent in preflight.",
+    "The cap was not changed; without a cap no real spend is permitted.",
+    "Update this ledger from recorded provider usage only, never from estimates."
+  ]
+}
