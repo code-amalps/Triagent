@@ -2,8 +2,8 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-22 - M3-S02 LLM abstraction and providers verified locally; 104 unit tests and 12 integration tests passed; frontend initial bundle remains 285.44 kB.
-**Overall:** 26/64 stories done · 0/10 gates verified · **Current milestone:** M3
+**Last updated:** 2026-12-22 - M3-S02 qualification recorded; gated live-provider smoke test tracked as M3-S09 without execution; 104 unit tests and 12 integration tests remain the latest recorded run.
+**Overall:** 26/65 stories done · 0/10 gates verified · **Current milestone:** M3
 **Remote:** no remote is visible in this checkout (`git remote -v` is empty); push pending (OQ-004).
 
 **Status vocabulary:** `TODO` · `IN-PROGRESS` · `DONE` (implemented + tests pass locally) · `VERIFIED` (evidence committed in `evidence/`) · `AUTHORED` (written but cannot be verified in the build environment) · `NOT IMPLEMENTED` (planned; implementation has not started) · `BLOCKED` (needs a human action; say which)
@@ -29,7 +29,7 @@ Compose startup, seeded demo, and the Testcontainers suite passed locally; see `
 | M0 | Foundations | 6/7 | IN-PROGRESS | — | — |
 | M1 | Core platform | 11/11 | IN-PROGRESS | — | — |
 | M2 | Integration hub | 7/7 | IN-PROGRESS | — | — |
-| M3 | Agent execution | 2/8 | IN-PROGRESS | - | - |
+| M3 | Agent execution | 2/9 | IN-PROGRESS | - | - |
 | M4 | Safety layer | 0/10 | TODO | — | — |
 | M5 | Reliability | 0/6 | TODO | — | — |
 | M6 | Evaluation and analytics | 0/7 | TODO | — | — |
@@ -89,13 +89,14 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 
 ### M3 — Agent execution
 - [x] M3-S01 — Job queue and worker (VERIFIED: Testcontainers queue concurrency, retry, lease reclaim, and dead-letter test passed; see `evidence/2026-12-22/integration-tests.log`)
-- [x] M3-S02 - LLM abstraction and providers (VERIFIED: provider fake-HTTP, structured-output validation and one repair retry, pricing, and DI tests plus PostgreSQL `llm_calls` capture/redaction/tenant-scope integration test passed; 104 unit + 12 integration; see `evidence/2026-12-22/llm-tests.log`)
+- [x] M3-S02 - LLM abstraction and providers (VERIFIED: verified with mock and scripted providers; OpenAI-compatible and Azure clients not yet exercised against a real endpoint; redaction covers emails and phones only. Provider fake-HTTP, structured-output validation and one repair retry, pricing, and DI tests plus PostgreSQL `llm_calls` capture/redaction/tenant-scope integration test passed; 104 unit + 12 integration; see `evidence/2026-12-22/llm-tests.log`)
 - [ ] M3-S03 — Tool registry and read tools
 - [ ] M3-S04 — KB retrieval
 - [ ] M3-S05 — Orchestrator
 - [ ] M3-S06 — Execution APIs and live updates
 - [ ] M3-S07 — Execution UI
 - [ ] M3-S08 — Heuristic mock quality
+- [ ] M3-S09 — Gated live-provider smoke test (NOT IMPLEMENTED: opt-in only; requires explicit live-provider environment variables and a positive spend cap, refuses otherwise, and records spend in a local ledger; not executed)
 
 ### M4 — Safety layer
 - [ ] M4-S01 — Policy engine
@@ -142,6 +143,7 @@ The code is written; hosted CI or story-specific verification is still required 
 
 ## Planned but not implemented
 
+- **M3-S09 — Gated live-provider smoke test** — `NOT IMPLEMENTED`. Requires explicit live-provider opt-in environment variables (provider, endpoint/model, credentials, and a positive spend cap); refuses otherwise and makes no network call. Must refuse a call that would exceed the spend cap and record provider, model, tokens, and estimated spend in a local ledger under `.tmp/`. Never run automatically; no live-provider smoke test was executed in this build.
 - **M7-S03 — E2E suite (G10)** — `NOT IMPLEMENTED`. Playwright acceptance coverage is planned in `docs/08-UI-SPEC.md` §5 and `docs/09-TEST-AND-EVAL-PLAN.md` G10. No E2E project exists yet. The CI workflow does not reference E2E; `./scripts/dev.ps1 verify` reports this state explicitly.
 
 ## Needs owner verification
@@ -157,10 +159,10 @@ Run from the repository root in PowerShell 7:
 - Local `./scripts/dev.ps1 doctor`: passed; output: `evidence/2026-12-22/doctor.log`.
 - Local `./scripts/dev.ps1 verify`: passed; Compose smoke checks passed for web, API, and MockSystems; all 11 Testcontainers integration tests passed. The current run reports E2E as `NOT IMPLEMENTED`; output: `evidence/2026-12-22/compose-verify-explicit-e2e.log`.
 - Local `./scripts/dev.ps1 test` (earlier checkpoint): passed; 57 unit tests and 11 integration tests; output: `evidence/2026-12-22/dev-test.log`.
-- Local M3-S02 verification: Release solution build with `--warnaserror` passed (0 warnings, 0 errors); 104 unit tests and 12 integration tests passed, including provider fake-HTTP tests, schema-validation and repair-retry tests, pricing/DI tests, and the PostgreSQL `llm_calls` capture/redaction/tenant-scope test; output: `evidence/2026-12-22/llm-tests.log`.
+- Local M3-S02 verification: Release solution build with `--warnaserror` passed (0 warnings, 0 errors); 104 unit tests and 12 integration tests passed, including provider fake-HTTP tests, schema-validation and repair-retry tests, pricing/DI tests, and the PostgreSQL `llm_calls` capture/redaction/tenant-scope test; output: `evidence/2026-12-22/llm-tests.log`. M3-S02 qualification: verified with mock and scripted providers; OpenAI-compatible and Azure clients not yet exercised against a real endpoint; redaction covers emails and phones only.
 - Local `./scripts/check-tracker.ps1`, `./scripts/check-openapi.ps1`, `./scripts/check-mock-systems-openapi.ps1`, and the web-app npm block (`npm ci`, `npm run api:gen`, `npm test`, `npm run build`, `npm audit --audit-level=high`) all passed. Outputs: `evidence/2026-12-22/check-tracker.log`, `check-openapi.log`, `check-mock-systems-openapi.log`, and `frontend-checks.log` (8 frontend tests, initial bundle 285.44 kB under the unchanged 500 kB budget, 0 audit vulnerabilities).
 - Local Release solution build/test with `--warnaserror` (earlier checkpoint): passed; 57 unit tests and 11 integration tests; output: `evidence/2026-12-22/release-tests.log`; the current Release run with 104 unit and 12 integration tests is in `evidence/2026-12-22/llm-tests.log`.
-- 1 AUTHORED item remains: M0-S04 has no hosted CI run result. The AUTOPILOT guard is satisfied (1 ≤ 5), so resume at M3-S03 (tool registry and read tools).
+- 1 AUTHORED item remains: M0-S04 has no hosted CI run result. The AUTOPILOT guard is satisfied (1 ≤ 5), so resume at M3-S03 (tool registry and read tools). M3-S09 is tracked as `NOT IMPLEMENTED` and was not executed.
 - Evidence logs were moved out of `evidence/_pending/` into dated folders (`evidence/2026-12-09/` and `evidence/2026-12-22/`) and local usernames, hostnames, absolute paths, and secret-like values were redacted. The 2026-12-09 logs are historical failures recorded before Docker Desktop was available.
 
 ## Blocked / needs the owner
