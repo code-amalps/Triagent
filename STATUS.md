@@ -2,15 +2,15 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-22 — local Docker verification passed; frontend initial bundle is 285.44 kB.
-**Overall:** 13/64 stories done · 0/10 gates verified · **Current milestone:** M3
-**Remote:** no remote is visible in this checkout (`git remote -v` is empty); push pending.
+**Last updated:** 2026-12-22 — local verification checkpoint recorded; evidence logs moved to dated folders and redacted; frontend initial bundle is 285.44 kB.
+**Overall:** 25/64 stories done · 0/10 gates verified · **Current milestone:** M3
+**Remote:** no remote is visible in this checkout (`git remote -v` is empty); push pending (OQ-004).
 
-**Status vocabulary:** `TODO` · `IN-PROGRESS` · `DONE` (implemented + tests pass locally) · `VERIFIED` (evidence committed in `evidence/`) · `AUTHORED` (written but cannot be verified in the build environment) · `BLOCKED` (needs a human action; say which)
+**Status vocabulary:** `TODO` · `IN-PROGRESS` · `DONE` (implemented + tests pass locally) · `VERIFIED` (evidence committed in `evidence/`) · `AUTHORED` (written but cannot be verified in the build environment) · `NOT IMPLEMENTED` (planned; implementation has not started) · `BLOCKED` (needs a human action; say which)
 
 ## How to run right now
 
-**Compose skeleton authored; demo startup is not verified.** Prerequisites: .NET SDK 10.0.401 or later in the 10.0 feature band, Node/npm, Git, Docker Desktop.
+**Local Compose and smoke verification passed on 2026-12-22.** Fresh-clone Quickstart verification for G10 remains open. Prerequisites: .NET SDK 10.0.401 or later in the 10.0 feature band, Node/npm, Git, Docker Desktop.
 
 ```powershell
 ./scripts/dev.ps1 doctor
@@ -20,16 +20,16 @@ dotnet restore Triagent.sln --ignore-failed-sources -m:1
 dotnet build Triagent.sln --no-restore -m:1
 ```
 
-Compose startup and the seeded demo are not verified until the owner runs `./scripts/dev.ps1 verify` with Docker Desktop.
+Compose startup, seeded demo, and the Testcontainers suite passed locally; see `evidence/2026-12-22/compose-verify-explicit-e2e.log`. The timed fresh-clone G10 check remains unverified.
 
 ## Milestones
 
 | Milestone | Title | Stories done | Status | Tag | Completed |
 |---|---|---|---|---|---|
-| M0 | Foundations | 4/7 | IN-PROGRESS | — | — |
-| M1 | Core platform | 9/11 | IN-PROGRESS | — | — |
-| M2 | Integration hub | 0/7 | TODO | — | — |
-| M3 | Agent execution | 0/8 | TODO | — | — |
+| M0 | Foundations | 6/7 | IN-PROGRESS | — | — |
+| M1 | Core platform | 11/11 | IN-PROGRESS | — | — |
+| M2 | Integration hub | 7/7 | IN-PROGRESS | — | — |
+| M3 | Agent execution | 1/8 | IN-PROGRESS | — | — |
 | M4 | Safety layer | 0/10 | TODO | — | — |
 | M5 | Reliability | 0/6 | TODO | — | — |
 | M6 | Evaluation and analytics | 0/7 | TODO | — | — |
@@ -58,37 +58,37 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 
 ### M0 — Foundations
 - [x] M0-S01 — Repo conventions and build baseline
-- [x] M0-S02 — Dev script and doctor (VERIFIED: doctor and full verify passed; see `evidence/_pending/2026-12-22-doctor.log` and `evidence/_pending/2026-12-22-111217.log`)
-- [x] M0-S03 — Compose skeleton (VERIFIED: Compose startup and all smoke checks passed; see `evidence/_pending/2026-12-22-111217.log`)
-- [ ] M0-S04 — CI pipeline (AUTHORED: hosted run awaits owner push)
+- [x] M0-S02 — Dev script and doctor (VERIFIED: doctor and full verify passed; see `evidence/2026-12-22/doctor.log` and `evidence/2026-12-22/compose-verify.log`)
+- [x] M0-S03 — Compose skeleton (VERIFIED: Compose startup and all smoke checks passed; see `evidence/2026-12-22/compose-verify.log`)
+- [ ] M0-S04 — CI pipeline (AUTHORED: workflow is configured, but no hosted run URL/result is available in this checkout)
 - [x] M0-S05 — Tracker integrity check
-- [ ] M0-S06 — Logging, correlation, telemetry skeleton (AUTHORED: Release solution tests pass, including 57 unit tests; hosted CI pending)
-- [ ] M0-S07 — Project hygiene docs (AUTHORED: docs updated; hosted CI pending)
+- [x] M0-S06 — Logging, correlation, telemetry skeleton (VERIFIED: `./scripts/dev.ps1 test` passed with 57 unit and 11 integration tests; see `evidence/2026-12-22/dev-test.log`)
+- [x] M0-S07 — Project hygiene docs (VERIFIED: tracker check passed; see `evidence/2026-12-22/check-tracker.log`)
 
 ### M1 — Core platform
-- [x] M1-S01 — EF Core schema and migrations (VERIFIED: fresh PostgreSQL migration and append-only audit test passed; see `evidence/_pending/2026-12-22-111217-integration.log`)
-- [x] M1-S02 — Tenancy (VERIFIED: PostgreSQL tenant-isolation and write-validation integration tests passed; see `evidence/_pending/2026-12-22-111217-integration.log`)
-- [x] M1-S03 — Authentication (VERIFIED: authentication credential-store integration test passed; see `evidence/_pending/2026-12-22-111217-integration.log`)
+- [x] M1-S01 — EF Core schema and migrations (VERIFIED: fresh PostgreSQL migration and append-only audit test passed; see `evidence/2026-12-22/integration-tests.log`)
+- [x] M1-S02 — Tenancy (VERIFIED: PostgreSQL tenant-isolation and write-validation integration tests passed; see `evidence/2026-12-22/integration-tests.log`)
+- [x] M1-S03 — Authentication (VERIFIED: authentication credential-store integration test passed; see `evidence/2026-12-22/integration-tests.log`)
 - [x] M1-S04 — Authorization
 - [x] M1-S05 — Cross-cutting API behaviour
-- [x] M1-S06 — Audit service (VERIFIED: PostgreSQL audit filtering, pagination, and isolation integration tests passed; see `evidence/_pending/2026-12-22-111217-integration.log`)
-- [x] M1-S07 — CRUD APIs (VERIFIED: API and PostgreSQL-backed resource integration checks passed; see `evidence/_pending/2026-12-22-111217-integration.log`)
-- [ ] M1-S08 — OpenAPI and client contract (AUTHORED: generated spec, Development Scalar UI, and CI drift check written; hosted CI pending)
-- [x] M1-S09 — Demo seeding (VERIFIED: Testcontainers seeder-twice/count test passed; see `evidence/_pending/2026-12-22-111217-integration.log`)
-- [ ] M1-S10 — Angular shell (AUTHORED: Angular app, auth shell/guards/interceptors, generated API client, and requested pages implemented; frontend tests pass and the production initial bundle is 285.44 kB under the unchanged 500 kB warning budget; hosted CI pending)
-- [x] M1-S11 — Isolation suite v1 (VERIFIED: OpenAPI-driven Testcontainers tenant-isolation test passed; see `evidence/_pending/2026-12-22-111217-integration.log`)
+- [x] M1-S06 — Audit service (VERIFIED: PostgreSQL audit filtering, pagination, and isolation integration tests passed; see `evidence/2026-12-22/integration-tests.log`)
+- [x] M1-S07 — CRUD APIs (VERIFIED: API and PostgreSQL-backed resource integration checks passed; see `evidence/2026-12-22/integration-tests.log`)
+- [x] M1-S08 — OpenAPI and client contract (VERIFIED: API OpenAPI drift check passed; see `evidence/2026-12-22/check-openapi.log`)
+- [x] M1-S09 — Demo seeding (VERIFIED: Testcontainers seeder-twice/count test passed; see `evidence/2026-12-22/integration-tests.log`)
+- [x] M1-S10 — Angular shell (VERIFIED: generation, 8 frontend tests, production build at 285.44 kB, and npm audit passed; see `evidence/2026-12-22/frontend-checks.log`)
+- [x] M1-S11 — Isolation suite v1 (VERIFIED: OpenAPI-driven Testcontainers tenant-isolation test passed; see `evidence/2026-12-22/integration-tests.log`)
 
 ### M2 — Integration hub
-- [ ] M2-S01 — MockSystems service (AUTHORED: deterministic connectors, admin controls, billing idempotency, and OpenAPI implemented; hosted CI pending)
-- [ ] M2-S02 — Connector framework (AUTHORED: typed connector contract, timeouts, safe retries, and DNS-aware SSRF guard implemented; hosted CI pending)
-- [ ] M2-S03 — Four connectors (AUTHORED: typed helpdesk, CRM, billing, and email clients with TestServer contracts implemented; hosted CI pending)
-- [ ] M2-S04 — Credential protection (AUTHORED: AES-GCM encryption, write-only create API, redacted audit/log data, and protection tests implemented; hosted CI pending)
-- [ ] M2-S05 — Connector management API and UI (AUTHORED: tenant-scoped CRUD, health test endpoint, encrypted write-only credentials, Angular management page, and local tests implemented; Docker and hosted CI verification pending)
-- [ ] M2-S06 — Webhook ingestion (AUTHORED: tenant-secret HMAC validation, five-minute timestamp window, bounded body, tenant-scoped idempotent ticket creation, intake scheduler interface, and tests implemented; Docker and hosted CI verification pending)
-- [ ] M2-S07 — Connector contract drift detection (AUTHORED: typed connector DTO properties and request/response routes are checked against committed MockSystems OpenAPI; build-time drift check added to CI; hosted CI verification pending)
+- [x] M2-S01 — MockSystems service (VERIFIED: Compose smoke and full local solution tests passed; see `evidence/2026-12-22/compose-verify-explicit-e2e.log` and `evidence/2026-12-22/dev-test.log`)
+- [x] M2-S02 — Connector framework (VERIFIED: full local solution tests passed; see `evidence/2026-12-22/dev-test.log`)
+- [x] M2-S03 — Four connectors (VERIFIED: full local solution tests passed; see `evidence/2026-12-22/dev-test.log`)
+- [x] M2-S04 — Credential protection (VERIFIED: full local solution tests passed; see `evidence/2026-12-22/dev-test.log`)
+- [x] M2-S05 — Connector management API and UI (VERIFIED: Compose smoke, backend integration, and frontend checks passed; see `evidence/2026-12-22/compose-verify-explicit-e2e.log` and `evidence/2026-12-22/frontend-checks.log`)
+- [x] M2-S06 — Webhook ingestion (VERIFIED: full local solution tests and Compose verification passed; see `evidence/2026-12-22/dev-test.log` and `evidence/2026-12-22/compose-verify-explicit-e2e.log`)
+- [x] M2-S07 — Connector contract drift detection (VERIFIED: MockSystems OpenAPI drift check passed; see `evidence/2026-12-22/check-mock-systems-openapi.log`)
 
 ### M3 — Agent execution
-- [ ] M3-S01 — Job queue and worker (AUTHORED: Postgres SKIP LOCKED claims, lease heartbeat/reclaim, jittered retries, dead-letter, tenant-scoped worker host, and Testcontainers suite implemented; Docker verification pending)
+- [x] M3-S01 — Job queue and worker (VERIFIED: Testcontainers queue concurrency, retry, lease reclaim, and dead-letter test passed; see `evidence/2026-12-22/integration-tests.log`)
 - [ ] M3-S02 — LLM abstraction and providers
 - [ ] M3-S03 — Tool registry and read tools
 - [ ] M3-S04 — KB retrieval
@@ -129,7 +129,7 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 ### M7 — Production readiness
 - [ ] M7-S01 — Observability
 - [ ] M7-S02 — Performance test (G7)
-- [ ] M7-S03 — E2E suite (G10)
+- [ ] M7-S03 — E2E suite (G10) (NOT IMPLEMENTED: Playwright package and tests/e2e/package.json are absent; planned by docs/08-UI-SPEC.md §5, docs/09-TEST-AND-EVAL-PLAN.md G10, and this story.)
 - [ ] M7-S04 — Security hardening (G9)
 - [ ] M7-S05 — Azure IaC and guide
 - [ ] M7-S06 — Operations and customer documents
@@ -140,34 +140,27 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 
 The code is written; hosted CI or story-specific verification is still required for the items listed below.
 
+## Planned but not implemented
+
+- **M7-S03 — E2E suite (G10)** — `NOT IMPLEMENTED`. Playwright acceptance coverage is planned in `docs/08-UI-SPEC.md` §5 and `docs/09-TEST-AND-EVAL-PLAN.md` G10. No E2E project exists yet. The CI workflow does not reference E2E; `./scripts/dev.ps1 verify` reports this state explicitly.
+
 ## Needs owner verification
 
 Run from the repository root in PowerShell 7:
 
-- **M0-S04** — `git remote add origin <remote-url>` if this checkout still has no remote; then `git push -u origin master` and confirm the hosted GitHub Actions `CI` run. No run URL is available in this checkout.
-- **M0-S06** — `./scripts/dev.ps1 test`, then push with `git push -u origin master` and confirm hosted CI passes. Test-host execution in this sandbox needed local process-connect permission; the owner command should run directly in PowerShell 7.
-- **M0-S07** — `./scripts/check-tracker.ps1`, then confirm hosted CI passes after push.
-- **M1-S08** — `./scripts/check-openapi.ps1`; after `origin` is configured, `git push -u origin master` and confirm the hosted CI OpenAPI drift step passes.
-- **M1-S10** — from the repository root in PowerShell 7: `Push-Location web-app; npm ci --ignore-scripts --no-audit --no-fund; npm run api:gen; npm test; npm run build; npm audit --audit-level=high; Pop-Location`. Then configure `origin`, run `git push -u origin master`, and confirm the hosted frontend CI job passes.
-- **M2-S01** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and the integration suite; output goes to `evidence/_pending/<UTC-date-time>.log`. Then configure `origin`, push `master`, and confirm hosted CI passes.)
-- **M2-S02** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and integration checks; output goes to `evidence/_pending/<UTC-date-time>.log`. Then configure `origin`, push `master`, and confirm hosted CI passes.)
-- **M2-S03** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and integration checks; output goes to `evidence/_pending/<UTC-date-time>.log`. Then configure `origin`, push `master`, and confirm hosted CI passes.)
-- **M2-S04** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and integration checks; output goes to `evidence/_pending/<UTC-date-time>.log`. Then configure `origin`, push `master`, and confirm hosted CI passes.)
-- **M2-S05** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and integration checks; output goes to `evidence/_pending/<UTC-date-time>.log`. Then configure `origin`, push `master`, and confirm hosted CI passes.)
-- **M2-S06** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and integration checks; output goes to `evidence/_pending/<UTC-date-time>.log`. Then configure `origin`, push `master`, and confirm hosted CI passes.)
-- **M2-S07** — `./scripts/check-mock-systems-openapi.ps1`; then configure `origin`, push `master`, and confirm the backend CI job passes.
-- **M3-S01** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and the PostgreSQL Testcontainers queue concurrency, lease reclaim, retry, and dead-letter checks; output goes to `evidence/_pending/<UTC-date-time>.log`. Then configure `origin`, push `master`, and confirm hosted CI passes.)
+- **M0-S04** — `git remote add origin <remote-url>` if this checkout still has no remote; then `git push -u origin master` and confirm the hosted GitHub Actions `CI` run. No CI run URL/result is available here.
 
 ## Verification checkpoint — 2026-12-22
 
-- Hosted CI run URL/result: none available. Although the owner reports that `origin` was configured and pushed, this checkout reports no remotes (`git remote -v` is empty), and `gh run list` cannot identify a repository.
-- Local `./scripts/dev.ps1 doctor`: passed; output: `evidence/_pending/2026-12-22-doctor.log`.
-- Local `./scripts/dev.ps1 verify`: passed; Compose smoke checks passed for web, API, and MockSystems; all 11 Testcontainers integration tests passed. E2E was skipped because `tests/e2e/package.json` does not exist. Output: `evidence/_pending/2026-12-22-111217.log`.
-- Local Release solution restore/build/test with `--warnaserror`: passed; 57 unit tests and 11 Testcontainers integration tests passed. Output: `evidence/_pending/2026-12-22-112200-release-tests.log`.
-- Verified by the passing local commands: M0-S02, M0-S03, M1-S01, M1-S02, M1-S03, M1-S06, M1-S07, M1-S09, and M1-S11.
-- 13 AUTHORED items remain without all required evidence (hosted CI or story-specific checks), exceeding the AUTOPILOT limit of 5. Stop before M3-S02 and print their exact commands.
-
-Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records that Docker CLI was unavailable in this environment.
+- Hosted CI run URL/result: not provided. Although the owner reports that `origin` was configured and pushed, this checkout reports no remotes (`git remote -v` is empty), so no hosted run can be looked up; M0-S04 remains `AUTHORED`.
+- Verified by passing recorded local output (21 stories): M0-S02, M0-S03, M0-S06, M0-S07, M1-S01, M1-S02, M1-S03, M1-S06, M1-S07, M1-S08, M1-S09, M1-S10, M1-S11, M2-S01, M2-S02, M2-S03, M2-S04, M2-S05, M2-S06, M2-S07, and M3-S01. M0-S01, M0-S05, M1-S04, and M1-S05 are ticked `[x]` as done.
+- Local `./scripts/dev.ps1 doctor`: passed; output: `evidence/2026-12-22/doctor.log`.
+- Local `./scripts/dev.ps1 verify`: passed; Compose smoke checks passed for web, API, and MockSystems; all 11 Testcontainers integration tests passed. The current run reports E2E as `NOT IMPLEMENTED`; output: `evidence/2026-12-22/compose-verify-explicit-e2e.log`.
+- Local `./scripts/dev.ps1 test`: passed; 57 unit tests and 11 integration tests; output: `evidence/2026-12-22/dev-test.log`.
+- Local `./scripts/check-tracker.ps1`, `./scripts/check-openapi.ps1`, `./scripts/check-mock-systems-openapi.ps1`, and the web-app npm block (`npm ci`, `npm run api:gen`, `npm test`, `npm run build`, `npm audit --audit-level=high`) all passed. Outputs: `evidence/2026-12-22/check-tracker.log`, `check-openapi.log`, `check-mock-systems-openapi.log`, and `frontend-checks.log` (8 frontend tests, initial bundle 285.44 kB under the unchanged 500 kB budget, 0 audit vulnerabilities).
+- Local Release solution restore/build/test with `--warnaserror`: passed; 57 unit tests and 11 integration tests; output: `evidence/2026-12-22/release-tests.log`.
+- 1 AUTHORED item remains: M0-S04 has no hosted CI run result. The AUTOPILOT guard is satisfied (1 ≤ 5), so resume at M3-S02.
+- Evidence logs were moved out of `evidence/_pending/` into dated folders (`evidence/2026-12-09/` and `evidence/2026-12-22/`) and local usernames, hostnames, absolute paths, and secret-like values were redacted. The 2026-12-09 logs are historical failures recorded before Docker Desktop was available.
 
 ## Blocked / needs the owner
 
@@ -178,10 +171,11 @@ Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records th
 
 ## Next actions
 
-1. Restore the `origin` remote in this checkout and record the GitHub Actions CI URL/result for all pending CI-dependent stories.
-2. Run the exact story-specific commands listed under Needs owner verification and retain their output.
-3. Promote AUTHORED stories only when all listed evidence is recorded.
-4. Resume M3-S02 once 5 or fewer AUTHORED items remain unverified.
+1. Restore `origin`, push the current branch, and record the GitHub Actions CI URL/result for M0-S04.
+2. Continue AUTOPILOT at M3-S02 (LLM abstraction and providers); keep tracker updates in story-sized commits.
+3. Push after each story when a remote is visible in this checkout.
+4. Implement the planned E2E suite under M7-S03; until then `dev.ps1 verify` reports `NOT IMPLEMENTED`.
+5. Run the real-model eval (G4b) and Azure deployment verification when owner credentials/subscription exist (OQ-002, OQ-003).
 
 ## Known issues
 

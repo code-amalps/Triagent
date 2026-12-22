@@ -1,0 +1,14 @@
+  Triagent.MockSystems -> <repo-root>\src\Triagent.MockSystems\bin\Release\net10.0\Triagent.MockSystems.dll
+  
+  GenerateOpenApiDocuments:
+    dotnet "<redacted-user-root>\.nuget\packages\microsoft.extensions.apidescription.server\10.0.15\build\../tools/dotnet-getdocument.dll" --assembly "<repo-root>\src\Triagent.MockSystems\bin\Release\net10.0\Triagent.MockSystems.dll" --file-list "obj\Triagent.MockSystems.OpenApiFiles.cache" --framework ".NETCoreApp,Version=v10.0" --output "<repo-root>\src\Triagent.MockSystems\obj\openapi" --project "Triagent.MockSystems" --assets-file "<repo-root>\src\Triagent.MockSystems\obj\project.assets.json" --platform "AnyCPU" --openapi-version OpenApi3_1 --file-name mock_systems_v1
+  Generating document named 'v1'.
+  Using discovered `GenerateAsync` overload with version parameter.
+  Writing document named 'v1' to '<repo-root>\src\Triagent.MockSystems\obj\openapi\mock_systems_v1.json'.
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:05.02
+MockSystems OpenAPI drift check passed.

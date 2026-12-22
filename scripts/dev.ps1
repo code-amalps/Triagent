@@ -38,6 +38,29 @@ function Test-FreePort([int]$Port) {
     }
 }
 
+function Redact-EvidenceContent([string]$Content) {
+    $result = [regex]::Replace($Content, [regex]::Escape($repoRoot), '<repo-root>', 'IgnoreCase')
+    $userProfile = [Environment]::GetFolderPath('UserProfile')
+    if ($userProfile) {
+        $result = [regex]::Replace($result, [regex]::Escape($userProfile), '<redacted-user-root>', 'IgnoreCase')
+    }
+    if ($env:COMPUTERNAME) {
+        $result = [regex]::Replace($result, [regex]::Escape($env:COMPUTERNAME), '<redacted-host>', 'IgnoreCase')
+    }
+    if ($env:USERNAME) {
+        if ($env:USERDOMAIN) {
+            $domainUser = "$env:USERDOMAIN\$env:USERNAME"
+            $result = [regex]::Replace($result, [regex]::Escape($domainUser), '<redacted>', 'IgnoreCase')
+        }
+        $result = [regex]::Replace($result, [regex]::Escape($env:USERNAME), '<redacted>', 'IgnoreCase')
+    }
+    $result = [regex]::Replace($result, '(?i)[A-Za-z]:\\Users\\[^\\\s"''<>]+', '<redacted-user-root>')
+    $result = [regex]::Replace($result, '\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b', '<redacted-token>')
+    $result = [regex]::Replace($result, '\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b', '<redacted-token>')
+    $result = [regex]::Replace($result, '(?i)\b(api[_-]?key|client[_-]?secret|password|access[_-]?token|refresh[_-]?token)\s*[:=]\s*[^\s"'']+', '$1=<redacted-secret>')
+    return $result
+}
+
 switch ($Command) {
     'doctor' {
         $failures = 0
@@ -111,10 +134,11 @@ switch ($Command) {
         }
     }
     'verify' {
-        $pendingDirectory = Join-Path $repoRoot 'evidence/_pending'
-        New-Item -ItemType Directory -Path $pendingDirectory -Force | Out-Null
+        $dateFolder = [DateTimeOffset]::UtcNow.ToString('yyyy-MM-dd')
+        $evidenceDirectory = Join-Path $repoRoot "evidence/$dateFolder"
+        New-Item -ItemType Directory -Path $evidenceDirectory -Force | Out-Null
         $timestamp = [DateTimeOffset]::UtcNow.ToString('yyyy-MM-dd-HHmmss')
-        $logPath = Join-Path $pendingDirectory "$timestamp.log"
+        $logPath = Join-Path $evidenceDirectory "$timestamp.log"
         $failed = $false
         $composeStarted = $false
 
@@ -159,7 +183,7 @@ switch ($Command) {
                         finally { Pop-Location }
                     }
                     else {
-                        Write-Host 'SKIP E2E checks: tests/e2e/package.json does not exist yet.'
+                        Write-Host 'NOT IMPLEMENTED: Playwright E2E suite is tracked as M7-S03, but tests/e2e/package.json does not exist.'
                     }
                 }
                 finally { Pop-Location }
@@ -182,8 +206,9 @@ switch ($Command) {
             Write-Host $(if ($failed) { 'Verification finished with failures.' } else { 'Verification finished successfully.' })
             Stop-Transcript | Out-Null
             $transcript = Get-Content -LiteralPath $logPath -Raw
+            $transcript = Redact-EvidenceContent $transcript
             $transcript = [regex]::Replace($transcript, '(?m)[ \t]+(?=\r?$)', '')
-            [System.IO.File]::WriteAllText($logPath, $transcript.TrimEnd() + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+            [System.IO.File]::WriteAllText($logPath, $transcript.TrimEnd() + "`n", [System.Text.UTF8Encoding]::new($false))
         }
 
         Write-Host "Verification log: $logPath"

@@ -8,9 +8,9 @@ ASP.NET Core · Angular · PostgreSQL · structured-output LLM agents · tool-le
 
 ## Verification status
 
-As of 2026-12-22, these stories are `VERIFIED` by recorded local output: M0-S02, M0-S03, M1-S01, M1-S02, M1-S03, M1-S06, M1-S07, M1-S09, and M1-S11. The doctor check passed, Compose smoke checks passed for web, API, and MockSystems, and all 11 Testcontainers integration tests passed. The Release solution restore/build/test passed with warnings as errors, including 57 unit tests and all 11 integration tests. E2E was skipped because `tests/e2e/package.json` does not exist. Output files are [`evidence/_pending/2026-12-22-doctor.log`](evidence/_pending/2026-12-22-doctor.log), [`evidence/_pending/2026-12-22-111217.log`](evidence/_pending/2026-12-22-111217.log), [`evidence/_pending/2026-12-22-111217-integration.log`](evidence/_pending/2026-12-22-111217-integration.log), and [`evidence/_pending/2026-12-22-112200-release-tests.log`](evidence/_pending/2026-12-22-112200-release-tests.log).
+As of 2026-12-22, **25/64 stories are done** and **21 are `VERIFIED`** by passing recorded local output: M0-S02, M0-S03, M0-S06, M0-S07, M1-S01, M1-S02, M1-S03, M1-S06, M1-S07, M1-S08, M1-S09, M1-S10, M1-S11, M2-S01, M2-S02, M2-S03, M2-S04, M2-S05, M2-S06, M2-S07, and M3-S01. M0-S01, M0-S05, M1-S04, and M1-S05 are ticked `[x]` as done. **1 story remains `AUTHORED`:** M0-S04 has no hosted CI run result. **0/10 release gates are verified.**
 
-13 stories remain `AUTHORED`: M0-S04, M0-S06, M0-S07, M1-S08, M1-S10, M2-S01 through M2-S07, and M3-S01. They still need their listed CI or story-specific verification. No hosted CI run URL/result is recorded. Although the owner reports a configured and pushed `origin`, this checkout has no visible Git remote; push is pending here. The frontend production initial bundle was 285.44 kB under the unchanged 500 kB warning budget, with 8 frontend tests passed, as recorded in [`STATUS.md`](STATUS.md).
+The doctor check passed, Compose smoke checks passed for web, API, and MockSystems, and all 11 Testcontainers integration tests passed. The Release solution restore/build/test passed with warnings as errors, including 57 unit tests and all 11 integration tests. Tracker check, API OpenAPI drift check, MockSystems OpenAPI drift check, and the web-app npm block (`npm ci`, `npm run api:gen`, `npm test`, `npm run build`, `npm audit --audit-level=high`) passed, with 8 frontend tests, an initial production bundle of 285.44 kB under the unchanged 500 kB warning budget, and 0 audit vulnerabilities. E2E is `NOT IMPLEMENTED`: M7-S03 and the UI/G10 plans require Playwright coverage, but no `tests/e2e/package.json` exists; CI does not reference E2E, and `dev.ps1 verify` reports this explicitly. Evidence logs are under dated folders: [`evidence/2026-12-22/doctor.log`](evidence/2026-12-22/doctor.log), [`evidence/2026-12-22/compose-verify-explicit-e2e.log`](evidence/2026-12-22/compose-verify-explicit-e2e.log), [`evidence/2026-12-22/integration-tests.log`](evidence/2026-12-22/integration-tests.log), [`evidence/2026-12-22/dev-test.log`](evidence/2026-12-22/dev-test.log), [`evidence/2026-12-22/release-tests.log`](evidence/2026-12-22/release-tests.log), [`evidence/2026-12-22/check-tracker.log`](evidence/2026-12-22/check-tracker.log), [`evidence/2026-12-22/check-openapi.log`](evidence/2026-12-22/check-openapi.log), [`evidence/2026-12-22/check-mock-systems-openapi.log`](evidence/2026-12-22/check-mock-systems-openapi.log), and [`evidence/2026-12-22/frontend-checks.log`](evidence/2026-12-22/frontend-checks.log). They were moved out of `evidence/_pending/` and redacted for local usernames, hostnames, absolute paths, and secret-like values. The [`evidence/2026-12-09/`](evidence/2026-12-09/) logs are historical failures recorded before Docker Desktop was available. No hosted CI run URL/result is recorded because this checkout has no visible Git remote; push is pending (OQ-004).
 
 ## What it does (target)
 
@@ -44,7 +44,7 @@ Copy-Item .env.example .env
 # Web http://localhost:8080  ·  API docs http://localhost:5080/scalar (Development)
 ```
 
-The Angular shell includes the dashboard, ticket list, knowledge base, agents, and users views. Data-backed views require the API and PostgreSQL services. The seeded demo login is available only in Development mode. Run `./scripts/dev.ps1 verify` after startup to record Docker-dependent checks under `evidence/_pending/`.
+The Angular shell includes the dashboard, ticket list, knowledge base, agents, and users views. Data-backed views require the API and PostgreSQL services. The seeded demo login is available only in Development mode. Run `./scripts/dev.ps1 verify` after startup to record Docker-dependent checks under `evidence/<UTC-date>/` with local usernames, hostnames, absolute paths, and secret-like values redacted.
 
 For frontend development without the web container, start the Compose API, then run `npm ci` and `npm start` from `web-app/`. The development server proxies `/api` to `http://localhost:5080`.
 
@@ -80,7 +80,7 @@ Demo logins (demo mode only): `operator@acme-retail.test`, `approver@acme-retail
 
 | M0 Foundations | M1 Core platform | M2 Integration hub | M3 Agent execution | M4 Safety layer | M5 Reliability | M6 Evaluation & analytics | M7 Production readiness |
 |---|---|---|---|---|---|---|---|
-| IN-PROGRESS | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| IN-PROGRESS | IN-PROGRESS | IN-PROGRESS | IN-PROGRESS | TODO | TODO | TODO | TODO |
 
 ## License
 

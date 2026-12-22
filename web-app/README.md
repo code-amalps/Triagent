@@ -44,15 +44,9 @@ To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use th
 ng test
 ```
 
-## Running end-to-end tests
+## End-to-end tests
 
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+**NOT IMPLEMENTED.** Playwright acceptance coverage is planned under backlog story M7-S03 (`docs/08-UI-SPEC.md` §5, `docs/09-TEST-AND-EVAL-PLAN.md` G10). No `tests/e2e/package.json` or E2E runner exists yet, so there is no `ng e2e` command to run.
 
 ## Additional Resources
 

@@ -1,0 +1,38 @@
+  Determining projects to restore...
+  Restored <repo-root>\tools\Triagent.EvalRunner\Triagent.EvalRunner.csproj (in 662 ms).
+  Restored <repo-root>\src\Triagent.Domain\Triagent.Domain.csproj (in 662 ms).
+  Restored <repo-root>\src\Triagent.Application\Triagent.Application.csproj (in 718 ms).
+  Restored <repo-root>\tools\Triagent.DataGen\Triagent.DataGen.csproj (in 15 ms).
+  Restored <repo-root>\src\Triagent.MockSystems\Triagent.MockSystems.csproj (in 2.85 sec).
+  Restored <repo-root>\src\Triagent.Worker\Triagent.Worker.csproj (in 2.85 sec).
+  Restored <repo-root>\src\Triagent.Api\Triagent.Api.csproj (in 3.08 sec).
+  Restored <repo-root>\tests\Triagent.IntegrationTests\Triagent.IntegrationTests.csproj (in 4.14 sec).
+  Restored <repo-root>\tests\Triagent.UnitTests\Triagent.UnitTests.csproj (in 4.14 sec).
+  Restored <repo-root>\src\Triagent.Infrastructure\Triagent.Infrastructure.csproj (in 4.24 sec).
+  Triagent.Domain -> <repo-root>\src\Triagent.Domain\bin\Release\net10.0\Triagent.Domain.dll
+  Triagent.Application -> <repo-root>\src\Triagent.Application\bin\Release\net10.0\Triagent.Application.dll
+  Triagent.Infrastructure -> <repo-root>\src\Triagent.Infrastructure\bin\Release\net10.0\Triagent.Infrastructure.dll
+  Triagent.Api -> <repo-root>\src\Triagent.Api\bin\Release\net10.0\Triagent.Api.dll
+  
+  GenerateOpenApiDocuments:
+    dotnet "<redacted-user-root>\.nuget\packages\microsoft.extensions.apidescription.server\10.0.15\build\../tools/dotnet-getdocument.dll" --assembly "<repo-root>\src\Triagent.Api\bin\Release\net10.0\Triagent.Api.dll" --file-list "obj\Triagent.Api.OpenApiFiles.cache" --framework ".NETCoreApp,Version=v10.0" --output "<repo-root>\src\Triagent.Api\obj\openapi" --project "Triagent.Api" --assets-file "<repo-root>\src\Triagent.Api\obj\project.assets.json" --platform "AnyCPU" --openapi-version OpenApi3_1 --file-name triagent_v1
+  Generating document named 'v1'.
+  Using discovered `GenerateAsync` overload with version parameter.
+  Writing document named 'v1' to '<repo-root>\src\Triagent.Api\obj\openapi\triagent_v1.json'.
+  Triagent.MockSystems -> <repo-root>\src\Triagent.MockSystems\bin\Release\net10.0\Triagent.MockSystems.dll
+  
+  GenerateOpenApiDocuments:
+    dotnet "<redacted-user-root>\.nuget\packages\microsoft.extensions.apidescription.server\10.0.15\build\../tools/dotnet-getdocument.dll" --assembly "<repo-root>\src\Triagent.MockSystems\bin\Release\net10.0\Triagent.MockSystems.dll" --file-list "obj\Triagent.MockSystems.OpenApiFiles.cache" --framework ".NETCoreApp,Version=v10.0" --output "<repo-root>\src\Triagent.MockSystems\obj\openapi" --project "Triagent.MockSystems" --assets-file "<repo-root>\src\Triagent.MockSystems\obj\project.assets.json" --platform "AnyCPU" --openapi-version OpenApi3_1 --file-name mock_systems_v1
+  Generating document named 'v1'.
+  Using discovered `GenerateAsync` overload with version parameter.
+  Writing document named 'v1' to '<repo-root>\src\Triagent.MockSystems\obj\openapi\mock_systems_v1.json'.
+  Triagent.UnitTests -> <repo-root>\tests\Triagent.UnitTests\bin\Release\net10.0\Triagent.UnitTests.dll
+Test run for <repo-root>\tests\Triagent.UnitTests\bin\Release\net10.0\Triagent.UnitTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    57, Skipped:     0, Total:    57, Duration: 8 s - Triagent.UnitTests.dll (net10.0)
+  Triagent.IntegrationTests -> <repo-root>\tests\Triagent.IntegrationTests\bin\Release\net10.0\Triagent.IntegrationTests.dll
+Test run for <repo-root>\tests\Triagent.IntegrationTests\bin\Release\net10.0\Triagent.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    11, Skipped:     0, Total:    11, Duration: 46 s - Triagent.IntegrationTests.dll (net10.0)

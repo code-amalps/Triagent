@@ -1,0 +1,11 @@
+[PASS] .NET SDK: version 10.0.401 (10.x required)
+[PASS] node: v24.21.0
+[PASS] npm: 11.19.0
+[PASS] git: git version 2.55.0.windows.5
+[PASS] Docker Desktop: daemon version 29.10.1
+[PASS] GitHub CLI (optional): gh version 2.108.0 (2026-12-16)
+[PASS] Port 8080: available
+[PASS] Port 5080: available
+[PASS] Port 5090: available
+[PASS] Port 5433: available
+Doctor passed. Prerequisites and required ports are ready.

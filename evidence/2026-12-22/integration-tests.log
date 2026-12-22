@@ -1,0 +1,284 @@
+  Triagent.Domain -> <repo-root>\src\Triagent.Domain\bin\Debug\net10.0\Triagent.Domain.dll
+  Triagent.Application -> <repo-root>\src\Triagent.Application\bin\Debug\net10.0\Triagent.Application.dll
+  Triagent.Infrastructure -> <repo-root>\src\Triagent.Infrastructure\bin\Debug\net10.0\Triagent.Infrastructure.dll
+  Triagent.Api -> <repo-root>\src\Triagent.Api\bin\Debug\net10.0\Triagent.Api.dll
+  Triagent.IntegrationTests -> <repo-root>\tests\Triagent.IntegrationTests\bin\Debug\net10.0\Triagent.IntegrationTests.dll
+Test run for <repo-root>\tests\Triagent.IntegrationTests\bin\Debug\net10.0\Triagent.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.01] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 10.0.12)
+[xUnit.net 00:00:00.45]   Discovering: Triagent.IntegrationTests
+[xUnit.net 00:00:00.65]   Discovered:  Triagent.IntegrationTests
+[xUnit.net 00:00:00.68]   Starting:    Triagent.IntegrationTests
+  Passed Triagent.IntegrationTests.Security.ConnectorCredentialProtectionTests.Sec062_connector_response_is_write_only_and_sensitive_log_properties_are_redacted [241 ms]
+  Passed Triagent.IntegrationTests.Security.ConnectorCredentialProtectionTests.Sec060_credentials_are_encrypted_with_random_nonce_and_are_bound_to_tenant_and_connector_context [74 ms]
+[testcontainers.org 00:00:00.91] Connected to Docker:
+  Host: npipe://./pipe/docker_engine
+  Server Version: 29.10.1
+  Kernel Version: 6.18.58.1-microsoft-standard-WSL2
+  API Version: 1.57
+  Operating System: Docker Desktop
+  Total Memory: 15.47 GB
+  Labels: 
+    com.docker.desktop.address=npipe://\\.\pipe\docker_cli
+  Passed Triagent.IntegrationTests.Security.ConnectorCredentialProtectionTests.Sec061_credential_key_must_be_exactly_32_bytes [5 ms]
+[testcontainers.org 00:00:01.93] Docker container 1b68edc7014a created
+[testcontainers.org 00:00:02.19] Start Docker container 1b68edc7014a
+[testcontainers.org 00:00:02.95] Wait for Docker container 1b68edc7014a to complete readiness checks
+[testcontainers.org 00:00:04.14] Docker container 1b68edc7014a ready
+[testcontainers.org 00:00:05.16] Docker container ef3bcb983d52 created
+[testcontainers.org 00:00:05.20] Docker container 175c21a94756 created
+[testcontainers.org 00:00:05.21] Docker container f269b5ae683a created
+[testcontainers.org 00:00:05.29] Start Docker container f269b5ae683a
+[testcontainers.org 00:00:05.29] Docker container baee4f609697 created
+[testcontainers.org 00:00:05.34] Docker container faaed225d401 created
+[testcontainers.org 00:00:05.34] Start Docker container ef3bcb983d52
+[testcontainers.org 00:00:05.34] Start Docker container 175c21a94756
+[testcontainers.org 00:00:05.38] Docker container 1d362ad58787 created
+[testcontainers.org 00:00:05.40] Docker container 4db1d3311462 created
+[testcontainers.org 00:00:05.42] Docker container 5c096496f744 created
+[testcontainers.org 00:00:05.43] Start Docker container baee4f609697
+[testcontainers.org 00:00:05.45] Start Docker container faaed225d401
+[testcontainers.org 00:00:05.47] Start Docker container 1d362ad58787
+[testcontainers.org 00:00:05.50] Start Docker container 5c096496f744
+[testcontainers.org 00:00:05.50] Start Docker container 4db1d3311462
+[testcontainers.org 00:00:07.04] Wait for Docker container f269b5ae683a to complete readiness checks
+[testcontainers.org 00:00:07.14] Execute "pg_isready --host localhost --dbname triagent_seed_test --username triagent" at Docker container f269b5ae683a
+[testcontainers.org 00:00:07.40] Wait for Docker container 175c21a94756 to complete readiness checks
+[testcontainers.org 00:00:07.51] Wait for Docker container ef3bcb983d52 to complete readiness checks
+[testcontainers.org 00:00:07.63] Execute "pg_isready --host localhost --dbname triagent_resource_api_test --username triagent" at Docker container 175c21a94756
+[testcontainers.org 00:00:07.75] Execute "pg_isready --host localhost --dbname triagent_test --username triagent" at Docker container ef3bcb983d52
+[testcontainers.org 00:00:08.03] Wait for Docker container 4db1d3311462 to complete readiness checks
+[testcontainers.org 00:00:08.15] Execute "pg_isready --host localhost --dbname triagent_audit_test --username triagent" at Docker container 4db1d3311462
+[testcontainers.org 00:00:08.52] Wait for Docker container 1d362ad58787 to complete readiness checks
+[testcontainers.org 00:00:08.66] Wait for Docker container baee4f609697 to complete readiness checks
+[testcontainers.org 00:00:08.67] Execute "pg_isready --host localhost --dbname triagent_jobs --username triagent" at Docker container 1d362ad58787
+[testcontainers.org 00:00:08.85] Execute "pg_isready --host localhost --dbname triagent_tenant_test --username triagent" at Docker container baee4f609697
+[testcontainers.org 00:00:09.29] Execute "pg_isready --host localhost --dbname triagent_seed_test --username triagent" at Docker container f269b5ae683a
+[testcontainers.org 00:00:09.43] Wait for Docker container faaed225d401 to complete readiness checks
+[testcontainers.org 00:00:09.51] Execute "pg_isready --host localhost --dbname triagent_openapi_isolation_test --username triagent" at Docker container faaed225d401
+[testcontainers.org 00:00:09.81] Wait for Docker container 5c096496f744 to complete readiness checks
+[testcontainers.org 00:00:09.94] Execute "pg_isready --host localhost --dbname triagent_auth_test --username triagent" at Docker container 5c096496f744
+[testcontainers.org 00:00:09.95] Execute "pg_isready --host localhost --dbname triagent_test --username triagent" at Docker container ef3bcb983d52
+[testcontainers.org 00:00:10.03] Execute "pg_isready --host localhost --dbname triagent_resource_api_test --username triagent" at Docker container 175c21a94756
+[testcontainers.org 00:00:10.14] Execute "pg_isready --host localhost --dbname triagent_audit_test --username triagent" at Docker container 4db1d3311462
+[testcontainers.org 00:00:10.75] Execute "pg_isready --host localhost --dbname triagent_jobs --username triagent" at Docker container 1d362ad58787
+[testcontainers.org 00:00:11.31] Execute "pg_isready --host localhost --dbname triagent_tenant_test --username triagent" at Docker container baee4f609697
+[testcontainers.org 00:00:11.64] Execute "pg_isready --host localhost --dbname triagent_seed_test --username triagent" at Docker container f269b5ae683a
+[testcontainers.org 00:00:12.06] Execute "pg_isready --host localhost --dbname triagent_resource_api_test --username triagent" at Docker container 175c21a94756
+[testcontainers.org 00:00:12.16] Execute "pg_isready --host localhost --dbname triagent_auth_test --username triagent" at Docker container 5c096496f744
+[testcontainers.org 00:00:12.29] Execute "pg_isready --host localhost --dbname triagent_audit_test --username triagent" at Docker container 4db1d3311462
+[testcontainers.org 00:00:12.37] Execute "pg_isready --host localhost --dbname triagent_openapi_isolation_test --username triagent" at Docker container faaed225d401
+[testcontainers.org 00:00:12.66] Execute "pg_isready --host localhost --dbname triagent_jobs --username triagent" at Docker container 1d362ad58787
+[testcontainers.org 00:00:12.69] Execute "pg_isready --host localhost --dbname triagent_test --username triagent" at Docker container ef3bcb983d52
+[testcontainers.org 00:00:13.11] Execute "pg_isready --host localhost --dbname triagent_tenant_test --username triagent" at Docker container baee4f609697
+[testcontainers.org 00:00:13.77] Execute "pg_isready --host localhost --dbname triagent_seed_test --username triagent" at Docker container f269b5ae683a
+[testcontainers.org 00:00:14.10] Execute "pg_isready --host localhost --dbname triagent_resource_api_test --username triagent" at Docker container 175c21a94756
+[testcontainers.org 00:00:14.48] Execute "pg_isready --host localhost --dbname triagent_openapi_isolation_test --username triagent" at Docker container faaed225d401
+[testcontainers.org 00:00:14.53] Execute "pg_isready --host localhost --dbname triagent_jobs --username triagent" at Docker container 1d362ad58787
+[testcontainers.org 00:00:14.57] Execute "pg_isready --host localhost --dbname triagent_auth_test --username triagent" at Docker container 5c096496f744
+[testcontainers.org 00:00:14.62] Execute "pg_isready --host localhost --dbname triagent_test --username triagent" at Docker container ef3bcb983d52
+[testcontainers.org 00:00:14.75] Execute "pg_isready --host localhost --dbname triagent_audit_test --username triagent" at Docker container 4db1d3311462
+[testcontainers.org 00:00:15.12] Execute "pg_isready --host localhost --dbname triagent_tenant_test --username triagent" at Docker container baee4f609697
+[testcontainers.org 00:00:15.84] Execute "pg_isready --host localhost --dbname triagent_seed_test --username triagent" at Docker container f269b5ae683a
+[testcontainers.org 00:00:16.00] Execute "pg_isready --host localhost --dbname triagent_resource_api_test --username triagent" at Docker container 175c21a94756
+[testcontainers.org 00:00:16.14] Execute "pg_isready --host localhost --dbname triagent_jobs --username triagent" at Docker container 1d362ad58787
+[testcontainers.org 00:00:16.14] Execute "pg_isready --host localhost --dbname triagent_auth_test --username triagent" at Docker container 5c096496f744
+[testcontainers.org 00:00:16.29] Execute "pg_isready --host localhost --dbname triagent_openapi_isolation_test --username triagent" at Docker container faaed225d401
+[testcontainers.org 00:00:16.48] Execute "pg_isready --host localhost --dbname triagent_test --username triagent" at Docker container ef3bcb983d52
+[testcontainers.org 00:00:16.55] Execute "pg_isready --host localhost --dbname triagent_audit_test --username triagent" at Docker container 4db1d3311462
+[testcontainers.org 00:00:17.04] Execute "pg_isready --host localhost --dbname triagent_tenant_test --username triagent" at Docker container baee4f609697
+[testcontainers.org 00:00:17.98] Execute "pg_isready --host localhost --dbname triagent_seed_test --username triagent" at Docker container f269b5ae683a
+[testcontainers.org 00:00:18.08] Execute "pg_isready --host localhost --dbname triagent_resource_api_test --username triagent" at Docker container 175c21a94756
+[testcontainers.org 00:00:18.09] Execute "pg_isready --host localhost --dbname triagent_audit_test --username triagent" at Docker container 4db1d3311462
+[testcontainers.org 00:00:18.21] Execute "pg_isready --host localhost --dbname triagent_auth_test --username triagent" at Docker container 5c096496f744
+[testcontainers.org 00:00:18.25] Execute "pg_isready --host localhost --dbname triagent_test --username triagent" at Docker container ef3bcb983d52
+[testcontainers.org 00:00:18.30] Execute "pg_isready --host localhost --dbname triagent_jobs --username triagent" at Docker container 1d362ad58787
+[testcontainers.org 00:00:18.46] Execute "pg_isready --host localhost --dbname triagent_openapi_isolation_test --username triagent" at Docker container faaed225d401
+[testcontainers.org 00:00:19.12] Execute "pg_isready --host localhost --dbname triagent_tenant_test --username triagent" at Docker container baee4f609697
+[testcontainers.org 00:00:19.81] Execute "pg_isready --host localhost --dbname triagent_resource_api_test --username triagent" at Docker container 175c21a94756
+[testcontainers.org 00:00:19.99] Execute "pg_isready --host localhost --dbname triagent_audit_test --username triagent" at Docker container 4db1d3311462
+[testcontainers.org 00:00:20.04] Execute "pg_isready --host localhost --dbname triagent_seed_test --username triagent" at Docker container f269b5ae683a
+[testcontainers.org 00:00:20.34] Execute "pg_isready --host localhost --dbname triagent_jobs --username triagent" at Docker container 1d362ad58787
+[testcontainers.org 00:00:20.37] Execute "pg_isready --host localhost --dbname triagent_test --username triagent" at Docker container ef3bcb983d52
+[testcontainers.org 00:00:20.44] Execute "pg_isready --host localhost --dbname triagent_openapi_isolation_test --username triagent" at Docker container faaed225d401
+[testcontainers.org 00:00:20.47] Execute "pg_isready --host localhost --dbname triagent_auth_test --username triagent" at Docker container 5c096496f744
+[testcontainers.org 00:00:20.60] Execute "pg_isready --host localhost --dbname triagent_tenant_test --username triagent" at Docker container baee4f609697
+[testcontainers.org 00:00:21.01] Execute "pg_isready --host localhost --dbname triagent_resource_api_test --username triagent" at Docker container 175c21a94756
+[testcontainers.org 00:00:21.30] Execute "pg_isready --host localhost --dbname triagent_audit_test --username triagent" at Docker container 4db1d3311462
+[testcontainers.org 00:00:21.34] Execute "pg_isready --host localhost --dbname triagent_seed_test --username triagent" at Docker container f269b5ae683a
+[testcontainers.org 00:00:21.66] Execute "pg_isready --host localhost --dbname triagent_jobs --username triagent" at Docker container 1d362ad58787
+[testcontainers.org 00:00:21.71] Execute "pg_isready --host localhost --dbname triagent_test --username triagent" at Docker container ef3bcb983d52
+[testcontainers.org 00:00:21.85] Execute "pg_isready --host localhost --dbname triagent_openapi_isolation_test --username triagent" at Docker container faaed225d401
+[testcontainers.org 00:00:21.85] Execute "pg_isready --host localhost --dbname triagent_auth_test --username triagent" at Docker container 5c096496f744
+[testcontainers.org 00:00:21.95] Execute "pg_isready --host localhost --dbname triagent_tenant_test --username triagent" at Docker container baee4f609697
+[testcontainers.org 00:00:22.29] Execute "pg_isready --host localhost --dbname triagent_resource_api_test --username triagent" at Docker container 175c21a94756
+[testcontainers.org 00:00:22.31] Docker container ef3bcb983d52 ready
+[testcontainers.org 00:00:22.58] Execute "pg_isready --host localhost --dbname triagent_audit_test --username triagent" at Docker container 4db1d3311462
+[testcontainers.org 00:00:22.64] Execute "pg_isready --host localhost --dbname triagent_seed_test --username triagent" at Docker container f269b5ae683a
+[testcontainers.org 00:00:22.83] Docker container 175c21a94756 ready
+[testcontainers.org 00:00:22.92] Docker container f269b5ae683a ready
+[testcontainers.org 00:00:22.95] Docker container 4db1d3311462 ready
+[testcontainers.org 00:00:23.26] Execute "pg_isready --host localhost --dbname triagent_jobs --username triagent" at Docker container 1d362ad58787
+[testcontainers.org 00:00:23.42] Docker container 1d362ad58787 ready
+[testcontainers.org 00:00:23.59] Execute "pg_isready --host localhost --dbname triagent_openapi_isolation_test --username triagent" at Docker container faaed225d401
+[testcontainers.org 00:00:23.59] Execute "pg_isready --host localhost --dbname triagent_tenant_test --username triagent" at Docker container baee4f609697
+[testcontainers.org 00:00:23.59] Execute "pg_isready --host localhost --dbname triagent_auth_test --username triagent" at Docker container 5c096496f744
+[testcontainers.org 00:00:23.81] Docker container faaed225d401 ready
+[testcontainers.org 00:00:23.83] Docker container baee4f609697 ready
+[testcontainers.org 00:00:23.85] Docker container 5c096496f744 ready
+[testcontainers.org 00:00:30.62] Delete Docker container baee4f609697
+[testcontainers.org 00:00:30.63] Delete Docker container ef3bcb983d52
+[testcontainers.org 00:00:30.81] Delete Docker container 1d362ad58787
+[testcontainers.org 00:00:31.36] Delete Docker container 4db1d3311462
+[testcontainers.org 00:00:32.64] Delete Docker container 5c096496f744
+  Passed Triagent.IntegrationTests.TenantIsolationTests.Global_filter_limits_queries_to_the_active_tenant [32 s]
+  Passed Triagent.IntegrationTests.MigrationTests.Empty_database_migrates_and_audit_events_are_append_only [32 s]
+  Passed Triagent.IntegrationTests.JobQueueTests.Concurrent_claims_are_exclusive_and_retry_dead_letter_and_expired_lock_reclaim_work [33 s]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (38ms) [Parameters=[@p0='?' (DbType = Guid), @p1='?', @p2='?', @p3='?', @p4='?', @p5='?', @p6='?', @p7='?' (DbType = Guid), @p8='?', @p9='?', @p10='?' (DbType = Object), @p11='?' (DbType = Guid), @p12='?' (DbType = Guid), @p13='?', @p14='?', @p15='?' (DbType = DateTime), @p16='?', @p17='?', @p18='?', @p19='?', @p20='?', @p21='?', @p22='?' (DbType = Guid), @p23='?' (DbType = DateTime)], CommandType='Text', CommandTimeout='30']
+      INSERT INTO audit_events (id, action, actor_id, actor_type, correlation_id, entity_id, entity_type, execution_id, input_hash, reason, summary, tenant_id)
+      VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11)
+      RETURNING occurred_at;
+      INSERT INTO tickets (id, body, category, created_at, customer_email, external_id, priority, source, status, subject, tenant_id, updated_at)
+      VALUES (@p12, @p13, @p14, @p15, @p16, @p17, @p18, @p19, @p20, @p21, @p22, @p23);
+[testcontainers.org 00:00:33.57] Delete Docker container 175c21a94756
+  Passed Triagent.IntegrationTests.AuditLogTests.Writes_are_tenant_scoped_and_reads_apply_filters_and_pagination [33 s]
+  Passed Triagent.IntegrationTests.AuthenticationStoreTests.Login_resolves_user_only_inside_the_requested_tenant [33 s]
+  Passed Triagent.IntegrationTests.ResourceWriteAuditTests.Ticket_create_persists_resource_and_audit_under_the_authenticated_tenant [34 s]
+[testcontainers.org 00:00:36.66] Delete Docker container f269b5ae683a
+  Passed Triagent.IntegrationTests.DemoDataSeederTests.Seeding_twice_preserves_counts_and_creates_safe_demo_content [37 s]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (4ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @id='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT u.id, u.created_at, u.display_name, u.email, u.is_active, u.password_hash, u.role, u.tenant_id
+      FROM users AS u
+      WHERE u.tenant_id = @ef_filter__CurrentTenantId AND u.id = @id
+      LIMIT 2
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @id='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT u.id, u.created_at, u.display_name, u.email, u.is_active, u.password_hash, u.role, u.tenant_id
+      FROM users AS u
+      WHERE u.tenant_id = @ef_filter__CurrentTenantId AND u.id = @id
+      LIMIT 2
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @id='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT a.id, a.allowed_tools, a.description, a.is_default, a.is_enabled, a.model, a.name, a.system_prompt, a.temperature, a.tenant_id, a.updated_at, a.version
+      FROM agents AS a
+      WHERE a.tenant_id = @ef_filter__CurrentTenantId AND a.id = @id
+      LIMIT 2
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @id='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT a.id, a.allowed_tools, a.description, a.is_default, a.is_enabled, a.model, a.name, a.system_prompt, a.temperature, a.tenant_id, a.updated_at, a.version
+      FROM agents AS a
+      WHERE a.tenant_id = @ef_filter__CurrentTenantId AND a.id = @id
+      LIMIT 2
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @id='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT k.id, k.body, k.search_vector, k.tags, k.tenant_id, k.title, k.updated_at
+      FROM kb_articles AS k
+      WHERE k.tenant_id = @ef_filter__CurrentTenantId AND k.id = @id
+      LIMIT 2
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (5ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @id='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT k.id, k.body, k.search_vector, k.tags, k.tenant_id, k.title, k.updated_at
+      FROM kb_articles AS k
+      WHERE k.tenant_id = @ef_filter__CurrentTenantId AND k.id = @id
+      LIMIT 2
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (4ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @id='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT k.id, k.body, k.search_vector, k.tags, k.tenant_id, k.title, k.updated_at
+      FROM kb_articles AS k
+      WHERE k.tenant_id = @ef_filter__CurrentTenantId AND k.id = @id
+      LIMIT 2
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @id='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT t.id, t.body, t.category, t.created_at, t.customer_email, t.external_id, t.priority, t.source, t.status, t.subject, t.tenant_id, t.updated_at
+      FROM tickets AS t
+      WHERE t.tenant_id = @ef_filter__CurrentTenantId AND t.id = @id
+      LIMIT 2
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @filter_EntityId='?'], CommandType='Text', CommandTimeout='30']
+      SELECT count(*)::int
+      FROM audit_events AS a
+      WHERE a.tenant_id = @ef_filter__CurrentTenantId AND a.entity_id = @filter_EntityId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (4ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @filter_EntityId='?', @p2='?' (DbType = Int32), @p='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.id, a.action, a.actor_id, a.actor_type, a.correlation_id, a.entity_id, a.entity_type, a.execution_id, a.input_hash, a.occurred_at, a.reason, a.summary, a.tenant_id
+      FROM audit_events AS a
+      WHERE a.tenant_id = @ef_filter__CurrentTenantId AND a.entity_id = @filter_EntityId
+      ORDER BY a.occurred_at DESC, a.id DESC
+      LIMIT @p2 OFFSET @p
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@tenantId='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT t.id, t.created_at, t.name, t.settings, t.slug
+      FROM tenants AS t
+      WHERE t.id = @tenantId
+      LIMIT 2
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT count(*)::int
+      FROM users AS u
+      WHERE u.tenant_id = @ef_filter__CurrentTenantId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (5ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @p1='?' (DbType = Int32), @p='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT u.id, u.email, u.display_name, u.role, u.is_active, u.created_at
+      FROM users AS u
+      WHERE u.tenant_id = @ef_filter__CurrentTenantId
+      ORDER BY u.email
+      LIMIT @p1 OFFSET @p
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT count(*)::int
+      FROM agents AS a
+      WHERE a.tenant_id = @ef_filter__CurrentTenantId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @p1='?' (DbType = Int32), @p='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.id, a.allowed_tools, a.description, a.is_default, a.is_enabled, a.model, a.name, a.system_prompt, a.temperature, a.tenant_id, a.updated_at, a.version
+      FROM agents AS a
+      WHERE a.tenant_id = @ef_filter__CurrentTenantId
+      ORDER BY a.name
+      LIMIT @p1 OFFSET @p
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT count(*)::int
+      FROM kb_articles AS k
+      WHERE k.tenant_id = @ef_filter__CurrentTenantId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (5ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @p1='?' (DbType = Int32), @p='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT k.id, k.body, k.search_vector, k.tags, k.tenant_id, k.title, k.updated_at
+      FROM kb_articles AS k
+      WHERE k.tenant_id = @ef_filter__CurrentTenantId
+      ORDER BY k.title
+      LIMIT @p1 OFFSET @p
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (6ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @q='?', @p='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT k.id, k.body, k.search_vector, k.tags, k.tenant_id, k.title, k.updated_at
+      FROM kb_articles AS k
+      WHERE k.tenant_id = @ef_filter__CurrentTenantId AND k.search_vector @@ plainto_tsquery('english', @q)
+      ORDER BY ts_rank(k.search_vector, plainto_tsquery('english', @q)) DESC
+      LIMIT @p
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT count(*)::int
+      FROM tickets AS t
+      WHERE t.tenant_id = @ef_filter__CurrentTenantId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid), @p1='?' (DbType = Int32), @p='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT t.id, t.body, t.category, t.created_at, t.customer_email, t.external_id, t.priority, t.source, t.status, t.subject, t.tenant_id, t.updated_at
+      FROM tickets AS t
+      WHERE t.tenant_id = @ef_filter__CurrentTenantId
+      ORDER BY t.created_at DESC, t.id DESC
+      LIMIT @p1 OFFSET @p
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (6ms) [Parameters=[@ef_filter__CurrentTenantId='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT c.id, c.auth_type, c.base_url, c.created_at, c.encrypted_credentials, c.is_enabled, c.kind, c.last_health_at, c.last_health_status, c.name, c.tenant_id
+      FROM connectors AS c
+      WHERE c.tenant_id = @ef_filter__CurrentTenantId
+      ORDER BY c.kind
+[testcontainers.org 00:00:39.61] Delete Docker container faaed225d401
+[xUnit.net 00:00:41.63]   Finished:    Triagent.IntegrationTests
+  Passed Triagent.IntegrationTests.OpenApiTenantIsolationTests.OpenApi_get_endpoints_do_not_expose_tenant_a_rows_to_tenant_b [40 s]
+
+Test Run Successful.
+Total tests: 11
+     Passed: 11
+ Total time: 44.0105 Seconds
