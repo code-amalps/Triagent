@@ -23,8 +23,9 @@ Ports: web 8080, api 5080, mock-systems 5090, postgres 5433 (host), Grafana 3000
 
 ## 3. LLM configuration
 
-Default `Llm__Provider=HeuristicMock` (no keys). To use a real model set in `.env`:
-`Llm__Provider=OpenAiCompatible`, `Llm__BaseUrl=...`, `Llm__ApiKey=...`, `Llm__Model=...` (or `AzureOpenAi` + endpoint/deployment/key). For the owner's gateway see `12`.
+Default `Llm__Provider=HeuristicMock` (no keys, deterministic keyword/template behaviour). `ScriptedMock` replays test-scripted responses in tests only. To use a real model set in `.env`:
+`Llm__Provider=OpenAiCompatible`, `Llm__BaseUrl=...`, `Llm__ApiKey=...`, `Llm__Model=...` (or `AzureOpenAi` with `Llm__Endpoint`, `Llm__Deployment`, `Llm__ApiVersion` and `Llm__ApiKey`; set `Llm__UseEntraAuth=true` instead of a key only when an `IAzureAccessTokenProvider` is registered). For the owner's gateway see `12`.
+Structured calls validate against the `classify`/`plan`/`compose` JSON schemas and retry once with the validation errors. Configure `Llm__Pricing__<model>__InputPerMillionUsd` / `OutputPerMillionUsd`; unknown models record `cost_usd=0` and log `pricing not configured`. `Llm__StorePrompts` defaults to `false` and is `true` in Development; stored prompt/response text is redacted and every call row still carries `prompt_redacted_hash` and `prompt_version`.
 
 ## 4. Azure (Container Apps) — status `AUTHORED` until deployed
 

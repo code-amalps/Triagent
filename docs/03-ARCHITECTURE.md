@@ -105,9 +105,13 @@ sequenceDiagram
 | `ConnectionStrings__Triagent` | Postgres | compose value |
 | `Jwt__SigningKey` / `Jwt__Issuer` | Dev token issuer | dev-only value in `.env.example` |
 | `Encryption__Key` | AES-GCM key for connector credentials (base64, 32 bytes) | dev-only value in `.env.example` |
-| `Llm__Provider` | `HeuristicMock` \| `OpenAiCompatible` \| `AzureOpenAi` | `HeuristicMock` |
-| `Llm__BaseUrl`, `Llm__ApiKey`, `Llm__Model` | Provider settings | empty |
-| `Llm__StorePrompts` | Store full prompts/responses in `llm_calls` | `true` Development, `false` otherwise |
+| `Llm__Provider` | `HeuristicMock` \| `ScriptedMock` \| `OpenAiCompatible` \| `AzureOpenAi` | `HeuristicMock` |
+| `Llm__BaseUrl`, `Llm__ApiKey`, `Llm__Model` | OpenAI-compatible provider settings | empty |
+| `Llm__Endpoint`, `Llm__Deployment`, `Llm__ApiVersion`, `Llm__UseEntraAuth` | Azure OpenAI provider settings | empty / `2024-10-21` / `false` |
+| `Llm__UseJsonSchema` | Request `json_schema` structured outputs (falls back to `json_object` if rejected) | `true` |
+| `Llm__MaxRetries`, `Llm__RetryBaseDelayMs`, `Llm__TimeoutSeconds` | Provider retry/backoff/timeout policy | 2 / 200 / 30 |
+| `Llm__Pricing__<model>__InputPerMillionUsd`, `Llm__Pricing__<model>__OutputPerMillionUsd` | Cost table; unknown models record cost 0 and log `pricing not configured` | empty |
+| `Llm__StorePrompts` | Store redacted prompts/responses in `llm_calls` | `true` Development, `false` otherwise |
 | `Limits__MaxLlmCallsPerExecution` | Hard cap | 5 (3 normal + repairs) |
 | `Limits__MaxTokensPerExecution` | Hard cap | 12000 |
 | `Limits__MaxExecutionSeconds` | Wall-clock | 120 |

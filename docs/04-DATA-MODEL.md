@@ -50,8 +50,9 @@ Trigger `audit_events_no_mutation` raises on UPDATE/DELETE. Index `(tenant_id, o
 Claim query: `... WHERE status='Queued' AND run_after <= now() ORDER BY run_after FOR UPDATE SKIP LOCKED LIMIT n`; also reclaim `Running` rows with `locked_until < now()`.
 
 ### llm_calls
-`id, tenant_id, execution_id, step_id, purpose (classify|plan|compose|eval), provider, model, prompt_tokens, completion_tokens, cost_usd, latency_ms, status (Ok|InvalidOutput|Error), prompt_redacted_hash, prompt_text null, response_text null, created_at`
-`prompt_text/response_text` only populated when `Llm__StorePrompts=true`.
+`id, tenant_id, execution_id, step_id, purpose (classify|plan|compose|eval), provider, model, prompt_version, prompt_tokens, completion_tokens, cost_usd, latency_ms, status (Ok|InvalidOutput|Error), prompt_redacted_hash, prompt_text null, response_text null, created_at`
+`prompt_version` records the versioned prompt contract used for the call (for example `classify.v1`, `plan.v1`, `compose.v1`).
+`prompt_text/response_text` only populated when `Llm__StorePrompts=true`, after email/phone redaction. Every provider attempt is recorded, including invalid outputs and repair retries.
 
 ## Invariants (tested)
 

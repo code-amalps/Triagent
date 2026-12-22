@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Triagent.Application.Jobs;
 using Triagent.Application.Tenancy;
 using Triagent.Infrastructure.Jobs;
+using Triagent.Infrastructure.Llm;
 using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Telemetry;
 
@@ -21,6 +22,7 @@ builder.Services.AddDbContext<TriagentDbContext>((services, options) => options.
 builder.Services.AddScoped<IJobQueue, PostgresJobQueue>();
 builder.Services.AddSingleton<IRetryDelayProvider, ExponentialRetryDelayProvider>();
 builder.Services.AddScoped<IJobProcessor, JobProcessor>();
+builder.Services.AddTriagentLlm(builder.Configuration);
 builder.Services.AddHostedService<Worker>();
 
 var host = builder.Build();
