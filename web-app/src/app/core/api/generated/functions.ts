@@ -53,3 +53,13 @@ export type { TicketsImportPost$Params as TicketsImportPost$Params } from './fn/
 export { ticketsImportPost as ticketsImportPost } from './fn/triagent-api/tickets-import-post';
 export type { ToolPoliciesToolNamePut$Params as ToolPoliciesToolNamePut$Params } from './fn/triagent-api/tool-policies-tool-name-put';
 export { toolPoliciesToolNamePut as toolPoliciesToolNamePut } from './fn/triagent-api/tool-policies-tool-name-put';
+export type { ConnectorsGet$Params as ConnectorsGet$Params } from './fn/triagent-api/connectors-get';
+export { connectorsGet as connectorsGet } from './fn/triagent-api/connectors-get';
+export type { ConnectorsPost$Params as ConnectorsPost$Params } from './fn/triagent-api/connectors-post';
+export { connectorsPost as connectorsPost } from './fn/triagent-api/connectors-post';
+export type { ConnectorsIdPut$Params as ConnectorsIdPut$Params } from './fn/triagent-api/connectors-id-put';
+export { connectorsIdPut as connectorsIdPut } from './fn/triagent-api/connectors-id-put';
+export type { ConnectorsIdDelete$Params as ConnectorsIdDelete$Params } from './fn/triagent-api/connectors-id-delete';
+export { connectorsIdDelete as connectorsIdDelete } from './fn/triagent-api/connectors-id-delete';
+export type { ConnectorsIdTestPost$Params as ConnectorsIdTestPost$Params } from './fn/triagent-api/connectors-id-test-post';
+export { connectorsIdTestPost as connectorsIdTestPost } from './fn/triagent-api/connectors-id-test-post';

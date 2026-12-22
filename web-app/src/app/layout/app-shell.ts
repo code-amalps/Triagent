@@ -82,6 +82,7 @@ export class AppShell {
     { label: 'Tickets', path: '/tickets', icon: '▤', role: 'Viewer' },
     { label: 'Knowledge base', path: '/knowledge-base', icon: '◫', role: 'Operator' },
     { label: 'Agents', path: '/agents', icon: '◎', role: 'Operator' },
+    { label: 'Connectors', path: '/connectors', icon: '↗', role: 'Operator' },
     { label: 'Users', path: '/users', icon: '♙', role: 'Admin' },
   ] as const;
   readonly visibleLinks = computed(() => this.links.filter(item => this.auth.hasRole(item.role)));

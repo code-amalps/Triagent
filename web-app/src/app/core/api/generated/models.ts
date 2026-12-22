@@ -3,6 +3,8 @@
 
 export type { AgentRequest } from './models/agent-request';
 export type { AgentResponse } from './models/agent-response';
+export type { ConnectorResponse } from './models/connector-response';
+export type { CreateConnectorRequest } from './models/create-connector-request';
 export type { CreateTicketRequest } from './models/create-ticket-request';
 export type { CreateUserRequest } from './models/create-user-request';
 export type { IFormFile } from './models/i-form-file';
@@ -18,6 +20,7 @@ export type { ProblemDetails } from './models/problem-details';
 export type { TenantSettings } from './models/tenant-settings';
 export type { TicketResponse } from './models/ticket-response';
 export type { ToolPolicyRequest } from './models/tool-policy-request';
+export type { UpdateConnectorRequest } from './models/update-connector-request';
 export type { UpdateTenantRequest } from './models/update-tenant-request';
 export type { UpdateUserRequest } from './models/update-user-request';
 export type { UserIdentityResponse } from './models/user-identity-response';

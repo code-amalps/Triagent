@@ -16,3 +16,8 @@ async function normalize(directory) {
 }
 
 await normalize(generatedRoot);
+for (const name of ['create-connector-request.ts', 'update-connector-request.ts']) {
+  const path = join(generatedRoot, 'models', name);
+  const contents = await readFile(path, 'utf8');
+  await writeFile(path, contents.replace('credentials?: any;', 'credentials?: unknown;'), 'utf8');
+}

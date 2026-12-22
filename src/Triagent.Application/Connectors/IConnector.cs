@@ -7,7 +7,7 @@ public sealed record ConnectorRequest(
     string? ContentType = null,
     IReadOnlyDictionary<string, string>? Headers = null);
 
-public interface IConnector
+public interface IConnector : IDisposable
 {
     string Name { get; }
     Task<HttpResponseMessage> SendAsync(ConnectorRequest request, CancellationToken cancellationToken = default);
@@ -16,4 +16,5 @@ public interface IConnector
 public interface IConnectorFactory
 {
     IConnector Create(string name);
+    IConnector Create(string name, Uri baseAddress, TimeSpan timeout, bool allowPrivateNetworks = false, int maxRetries = 0);
 }

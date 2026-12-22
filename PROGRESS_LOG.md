@@ -206,3 +206,10 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: credentials use a random 96-bit nonce, 128-bit authentication tag, and tenant/connector authenticated data; configuration requires a base64 32-byte `Encryption:Key`; OpenAPI generation uses a design-time-only key provider, while runtime startup requires the configured environment/Key Vault value.
 - Blocked/Risks: Docker smoke and hosted CI remain unverified. Owner command: `./scripts/dev.ps1 verify`; then configure `origin`, push `master`, and confirm hosted CI.
 - Next: M2-S05 connector management API and UI.
+
+## 2026-12-22 09:51 (UTC) — Codex — M2-S05 Connector management API and UI
+- Stories: M2-S05 (AUTHORED; tenant-scoped connector list/create/update/delete and health test API, credential-safe responses and audit summaries, Angular connector management page, generated client updates, and API route tests implemented)
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 53 passed; focused connector CRUD endpoint test → pass; frontend tests → 8 passed; frontend production build → pass with initial bundle 513.21 kB, 13.21 kB above the existing 500 kB warning budget; API and MockSystems OpenAPI drift checks → pass; package license check → pass.
+- Decisions: health checks use the configured connector factory and a five-second readiness request; credentials remain write-only in the UI and are preserved on edits when no replacement is supplied; test-only EF model isolates connector persistence while retaining tenant query filtering.
+- Blocked/Risks: Compose, Testcontainers, and hosted CI verification remain pending. Owner command: `./scripts/dev.ps1 verify`.
+- Next: M2-S06 webhook ingestion.

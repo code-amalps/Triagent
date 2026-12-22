@@ -31,9 +31,11 @@ public static class ConnectorServiceCollectionExtensions
 public sealed class ConnectorClientFactory : IConnectorFactory
 {
     private readonly IReadOnlyDictionary<string, ConnectorHttpClient> _clients;
+    private readonly ConnectorAddressGuard _addressGuard;
 
     public ConnectorClientFactory(IEnumerable<ConnectorOptions> options, ConnectorAddressGuard addressGuard)
     {
+        _addressGuard = addressGuard;
         _clients = options.ToDictionary(x => x.Name, x => new ConnectorHttpClient(x, CreateClient(x), addressGuard), StringComparer.OrdinalIgnoreCase);
     }
 
@@ -41,6 +43,28 @@ public sealed class ConnectorClientFactory : IConnectorFactory
     {
         if (!_clients.TryGetValue(name, out var client)) throw new KeyNotFoundException($"Connector '{name}' is not configured.");
         return client;
+    }
+
+    public IConnector Create(string name, Uri baseAddress, TimeSpan timeout, bool allowPrivateNetworks = false, int maxRetries = 0)
+    {
+        var options = new ConnectorOptions(name, baseAddress, timeout, allowPrivateNetworks, maxRetries);
+        Validate(options);
+        return new ConnectorHttpClient(options, CreateClient(options), _addressGuard);
+    }
+
+    public void Dispose()
+    {
+        foreach (var connector in _clients.Values) connector.Dispose();
+    }
+
+    private static void Validate(ConnectorOptions options)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.Name);
+        ArgumentNullException.ThrowIfNull(options.BaseAddress);
+        if (!options.BaseAddress.IsAbsoluteUri || (options.BaseAddress.Scheme != Uri.UriSchemeHttp && options.BaseAddress.Scheme != Uri.UriSchemeHttps) || !string.IsNullOrEmpty(options.BaseAddress.UserInfo))
+            throw new ArgumentException("Connector base address must be an HTTP(S) origin without user information.", nameof(options));
+        if (options.Timeout <= TimeSpan.Zero || options.MaxRetries is < 0 or > 5)
+            throw new ArgumentOutOfRangeException(nameof(options), "Connector timeout and retry bounds are invalid.");
     }
 
     private static HttpClient CreateClient(ConnectorOptions options) => new(new SocketsHttpHandler
@@ -75,6 +99,7 @@ public sealed class ConnectorClientFactory : IConnectorFactory
 public sealed class ConnectorHttpClient(ConnectorOptions options, HttpClient client, ConnectorAddressGuard addressGuard) : IConnector
 {
     public string Name => options.Name;
+    public void Dispose() => client.Dispose();
 
     public async Task<HttpResponseMessage> SendAsync(ConnectorRequest request, CancellationToken cancellationToken = default)
     {

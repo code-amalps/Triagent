@@ -21,7 +21,9 @@ public sealed class ConnectorAddressGuard(IConnectorDnsResolver resolver)
         if (!address.IsAbsoluteUri || (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps))
             throw new InvalidOperationException("Connector addresses must use HTTP or HTTPS.");
         if (!string.IsNullOrEmpty(address.UserInfo)) throw new InvalidOperationException("Connector addresses cannot include user information.");
-        var addresses = await resolver.ResolveAsync(address.DnsSafeHost, cancellationToken);
+        IPAddress[] addresses;
+        try { addresses = await resolver.ResolveAsync(address.DnsSafeHost, cancellationToken); }
+        catch (SocketException exception) { throw new InvalidOperationException("Connector host could not be resolved.", exception); }
         if (addresses.Length == 0) throw new InvalidOperationException("Connector host did not resolve to an address.");
         if (!allowPrivateNetworks && addresses.Any(IsNonPublicAddress)) throw new InvalidOperationException("Connector host resolves to a loopback, link-local, or private address.");
     }

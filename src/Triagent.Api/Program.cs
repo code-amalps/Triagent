@@ -68,6 +68,7 @@ if (!isOpenApiGeneration) builder.Services.AddConnectorCredentialProtection(buil
 else builder.Services.AddSingleton<IConnectorCredentialProtector>(_ => new AesGcmConnectorCredentialProtector(Convert.ToBase64String(new byte[32])));
 builder.Services.AddSingleton<IConnectorDnsResolver, SystemConnectorDnsResolver>();
 builder.Services.AddSingleton<ConnectorAddressGuard>();
+builder.Services.AddSingleton<IConnectorFactory, ConnectorClientFactory>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IJobTenantScope, JobTenantScope>();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();

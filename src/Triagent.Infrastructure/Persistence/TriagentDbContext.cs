@@ -5,7 +5,7 @@ using Triagent.Application.Tenancy;
 
 namespace Triagent.Infrastructure.Persistence;
 
-public sealed class TriagentDbContext(DbContextOptions<TriagentDbContext> options, ITenantContext? tenantContext = null) : DbContext(options)
+public class TriagentDbContext(DbContextOptions<TriagentDbContext> options, ITenantContext? tenantContext = null) : DbContext(options)
 {
     private Guid? CurrentTenantId => tenantContext?.TenantId;
     public DbSet<Tenant> Tenants => Set<Tenant>();
