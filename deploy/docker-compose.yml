@@ -39,6 +39,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       Seed__DemoData: "true"
       ConnectionStrings__Triagent: Host=postgres;Port=5432;Database=triagent;Username=triagent;Password=${POSTGRES_PASSWORD:-triagent_dev_only}
+      Encryption__Key: ${ENCRYPTION_KEY:-VxCJhbDAVYyY2s5M7V6hmL3u7Le40n5xUzNvaL5BA/U=}
+      Connectors__AllowPrivateNetworks: "true"
       Llm__Provider: HeuristicMock
     depends_on:
       postgres:

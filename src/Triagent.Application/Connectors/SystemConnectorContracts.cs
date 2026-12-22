@@ -36,6 +36,12 @@ public interface IEmailConnector
     Task<EmailMessageDto> SendAsync(string to, string subject, string body, CancellationToken cancellationToken = default);
 }
 
+public interface IConnectorCredentialProtector
+{
+    byte[] Protect(string plaintext, string context);
+    string Unprotect(ReadOnlySpan<byte> ciphertext, string context);
+}
+
 public sealed class ConnectorResponseException(HttpStatusCode statusCode, string connectorName)
     : Exception($"Connector '{connectorName}' returned HTTP {(int)statusCode} ({statusCode}).")
 {

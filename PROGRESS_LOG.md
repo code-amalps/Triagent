@@ -175,7 +175,7 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Blocked/Risks: PostgreSQL-backed isolation assertions need Docker Desktop and remain unverified; hosted CI also needs an `origin` remote.
 - Next: M2-S01 MockSystems service.
 
-## 2026-12-22 08:44 (UTC) — Codex — M2-S01 MockSystems service
+## 2026-12-22 08:45 (UTC) — Codex — M2-S01 MockSystems service
 - Stories: M2-S01 (AUTHORED; deterministic helpdesk, CRM, billing, and email sink service; admin reset/state/faults/emails endpoints; billing idempotency; published OpenAPI contract)
 - Commits: pending; no git remote is configured
 - Verification: Release solution build → pass, 0 warnings/errors; unit tests → 48 passed; MockSystems OpenAPI drift check → pass; package license check → pass. Docker/Compose and hosted CI verification remain unavailable in this environment.
@@ -183,7 +183,7 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Blocked/Risks: Docker smoke and hosted CI remain unverified. Owner command: `./scripts/dev.ps1 verify`; then configure `origin`, push `master`, and confirm hosted CI.
 - Next: M2-S02 connector framework.
 
-## 2026-12-22 09:12 (UTC) — Codex — M2-S02 Connector framework
+## 2026-12-22 08:53 (UTC) — Codex — M2-S02 Connector framework
 - Stories: M2-S02 (AUTHORED; `IConnector`/factory contracts, per-connector timeout, bounded retry for GET and idempotent writes, HTTP(S) allowlist, DNS-resolved private-address blocking, DNS-pinned sockets, and redirect suppression implemented)
 - Commits: pending; no git remote is configured
 - Verification: Release solution build → pass, 0 warnings/errors; unit tests → 51 passed, including SSRF address/scheme checks, retry safety, origin validation, and timeout behavior.
@@ -191,10 +191,18 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Blocked/Risks: Docker smoke and hosted CI remain unverified. Owner command: `./scripts/dev.ps1 verify`; then configure `origin`, push `master`, and confirm hosted CI.
 - Next: M2-S03 four connectors.
 
-## 2026-12-22 09:38 (UTC) — Codex — M2-S03 Four connectors
+## 2026-12-22 09:04 (UTC) — Codex — M2-S03 Four connectors
 - Stories: M2-S03 (AUTHORED; typed helpdesk, CRM, billing, and email clients map agent-design operations to explicit tenant-scoped DTOs; MockSystems contract tests exercise the operations)
 - Commits: pending; no git remote is configured
 - Verification: Release solution build → pass, 0 warnings/errors; unit tests → 52 passed, including a TestServer contract test for all four connectors, billing idempotency, and stateful credit/subscription operations; MockSystems OpenAPI drift check → pass.
 - Decisions: connector instances receive an explicit configured tenant namespace and escape it as a path segment; helpdesk tickets mirror imports; order lookup enforces a maximum of 10; credits and subscription cancellation update MockSystems state; email outbox records the tenant.
 - Blocked/Risks: Docker smoke and hosted CI remain unverified. Owner command: `./scripts/dev.ps1 verify`; then configure `origin`, push `master`, and confirm hosted CI.
 - Next: M2-S04 credential protection.
+
+## 2026-12-22 09:18 (UTC) — Codex — M2-S04 Credential protection
+- Stories: M2-S04 (AUTHORED; AES-GCM credential envelope, context-bound encryption, write-only connector creation response, encrypted database storage, and credential redaction implemented)
+- Commits: pending; no git remote is configured
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 52 passed; focused integration security tests → 3 passed, covering canary-secret confidentiality, tampering, tenant/connector context binding, key length, response omission, and log redaction; API and MockSystems OpenAPI drift checks → pass; license check → pass.
+- Decisions: credentials use a random 96-bit nonce, 128-bit authentication tag, and tenant/connector authenticated data; configuration requires a base64 32-byte `Encryption:Key`; OpenAPI generation uses a design-time-only key provider, while runtime startup requires the configured environment/Key Vault value.
+- Blocked/Risks: Docker smoke and hosted CI remain unverified. Owner command: `./scripts/dev.ps1 verify`; then configure `origin`, push `master`, and confirm hosted CI.
+- Next: M2-S05 connector management API and UI.

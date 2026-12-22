@@ -747,6 +747,45 @@
           }
         }
       }
+    },
+    "/connectors": {
+      "post": {
+        "tags": [
+          "Triagent.Api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateConnectorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -880,6 +919,82 @@
             "type": "string",
             "format": "date-time"
           }
+        }
+      },
+      "ConnectorResponse": {
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "baseUrl",
+          "authType",
+          "isEnabled",
+          "lastHealthStatus",
+          "lastHealthAt",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "authType": {
+            "type": "string"
+          },
+          "isEnabled": {
+            "type": "boolean"
+          },
+          "lastHealthStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastHealthAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CreateConnectorRequest": {
+        "required": [
+          "kind",
+          "name",
+          "baseUrl",
+          "authType"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "authType": {
+            "type": "string"
+          },
+          "credentials": { }
         }
       },
       "CreateTicketRequest": {

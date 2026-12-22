@@ -43,7 +43,7 @@ Roles: **V**iewer, **O**perator, **A**pprover, **Ad**min. Each role includes tho
 | Method | Path | Role | Notes |
 |---|---|---|---|
 | GET | `/connectors` | O | credentials never returned |
-| POST | `/connectors` | Ad | credentials write-only |
+| POST | `/connectors` | Ad | `credentials` is write-only and encrypted before storage; response and audit omit the value |
 | PUT/DELETE | `/connectors/{id}` | Ad | |
 | POST | `/connectors/{id}/test` | Ad | health check; updates `last_health_*` |
 | GET | `/tools` | O | registry merged with tenant policy |
