@@ -4,7 +4,13 @@
 
 ASP.NET Core · Angular · PostgreSQL · structured-output LLM agents · tool-level safety policy · human approvals · idempotent, resumable execution
 
-> **Project status:** implementation is in progress. The Compose skeleton and CI workflow are authored; Docker startup and hosted CI are not yet verified. See [`STATUS.md`](STATUS.md) for the live checklist. Do not treat an `AUTHORED` item as verified functionality.
+> **Project status:** implementation is in progress. Local Compose and integration verification passed on 2026-12-22; hosted CI has no recorded run. See [`STATUS.md`](STATUS.md) for the live checklist. Do not treat an `AUTHORED` item as verified functionality.
+
+## Verification status
+
+As of 2026-12-22, these stories are `VERIFIED` by recorded local output: M0-S02, M0-S03, M1-S01, M1-S02, M1-S03, M1-S06, M1-S07, M1-S09, and M1-S11. The doctor check passed, Compose smoke checks passed for web, API, and MockSystems, and all 11 Testcontainers integration tests passed. The Release solution restore/build/test passed with warnings as errors, including 57 unit tests and all 11 integration tests. E2E was skipped because `tests/e2e/package.json` does not exist. Output files are [`evidence/_pending/2026-12-22-doctor.log`](evidence/_pending/2026-12-22-doctor.log), [`evidence/_pending/2026-12-22-111217.log`](evidence/_pending/2026-12-22-111217.log), [`evidence/_pending/2026-12-22-111217-integration.log`](evidence/_pending/2026-12-22-111217-integration.log), and [`evidence/_pending/2026-12-22-112200-release-tests.log`](evidence/_pending/2026-12-22-112200-release-tests.log).
+
+13 stories remain `AUTHORED`: M0-S04, M0-S06, M0-S07, M1-S08, M1-S10, M2-S01 through M2-S07, and M3-S01. They still need their listed CI or story-specific verification. No hosted CI run URL/result is recorded. Although the owner reports a configured and pushed `origin`, this checkout has no visible Git remote; push is pending here. The frontend production initial bundle was 285.44 kB under the unchanged 500 kB warning budget, with 8 frontend tests passed, as recorded in [`STATUS.md`](STATUS.md).
 
 ## What it does (target)
 

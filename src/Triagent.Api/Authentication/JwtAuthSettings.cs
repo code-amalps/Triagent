@@ -89,7 +89,8 @@ public sealed class JwtAuthSettings
                 }
                 else if (context.Principal?.FindAll(ClaimTypes.Role).Any() != true && context.Principal?.Identity is ClaimsIdentity identity)
                 {
-                    foreach (var role in context.Principal.FindAll("role").Concat(context.Principal.FindAll("roles")))
+                    var roles = context.Principal.FindAll("role").Concat(context.Principal.FindAll("roles")).ToArray();
+                    foreach (var role in roles)
                         identity.AddClaim(new Claim(ClaimTypes.Role, role.Value));
                 }
                 return Task.CompletedTask;

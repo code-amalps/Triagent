@@ -6,6 +6,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -100,6 +101,10 @@ public sealed class OpenApiTenantIsolationTests
         builder.Services.AddDbContext<TriagentDbContext>((services, options) => options.UseNpgsql(postgres.GetConnectionString())
             .AddInterceptors(services.GetRequiredService<TenantSaveChangesInterceptor>()));
         builder.Services.AddScoped<IAuditLog, AuditLogService>();
+        var passwordHasher = new PasswordHasher<User>();
+        builder.Services.AddSingleton<IPasswordHasher<User>>(passwordHasher);
+        builder.Services.AddSingleton(passwordHasher.HashPassword(new User(), "synthetic-openapi-test-dummy-password"));
+        builder.Services.AddScoped<AuthenticationUserStore>();
         builder.Services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
         builder.Services.AddScoped(typeof(ValidationEndpointFilter<>));
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -133,7 +138,7 @@ public sealed class OpenApiTenantIsolationTests
                 var requestPath = BuildTenantBProbePath(endpoint.Name, tenantAIds);
                 using var request = CreateForeignIdRequest(method, endpoint.Name, requestPath);
                 using var response = await client.SendAsync(request);
-                response.StatusCode.ShouldBe(HttpStatusCode.NotFound, $"Tenant B could access or mutate tenant A's resource via {method.ToUpperInvariant()} {endpoint.Name}.");
+                response.StatusCode.ShouldBe(HttpStatusCode.NotFound, $"Tenant B could access or mutate tenant A's resource via {method.ToUpperInvariant()} {endpoint.Name}. Response: {await response.Content.ReadAsStringAsync()}");
             }
         }
 
@@ -148,7 +153,7 @@ public sealed class OpenApiTenantIsolationTests
                 continue;
             }
 
-            response.StatusCode.ShouldBe(HttpStatusCode.OK, $"OpenAPI GET endpoint {endpoint.Name} did not return successfully.");
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, $"OpenAPI GET endpoint {endpoint.Name} did not return successfully. Response: {await response.Content.ReadAsStringAsync()}");
             var responseBody = await response.Content.ReadAsStringAsync();
             foreach (var tenantAId in tenantAIds.Values)
                 responseBody.Contains(tenantAId.ToString(), StringComparison.OrdinalIgnoreCase)

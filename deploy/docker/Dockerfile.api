@@ -5,6 +5,7 @@ RUN dotnet restore src/Triagent.Api/Triagent.Api.csproj -m:1
 RUN dotnet publish src/Triagent.Api/Triagent.Api.csproj --configuration Release --no-restore --output /app -m:1
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
+RUN apt-get update && apt-get install -y --no-install-recommends wget && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080

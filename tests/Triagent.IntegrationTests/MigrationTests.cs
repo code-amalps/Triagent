@@ -32,6 +32,12 @@ public sealed class MigrationTests
         var tenantId = Guid.NewGuid();
         var eventId = Guid.NewGuid();
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO tenants (id, name, slug, settings, created_at) VALUES ({tenantId}, 'Test', 'test', '{{}}'::jsonb, now())");
+
+        var articleId = Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO kb_articles (id, tenant_id, title, body, tags, updated_at) VALUES ({articleId}, {tenantId}, 'Quartz title', 'Velvet body', ARRAY['cobalt'], now())");
+        var searchVectorMatches = await db.Database.SqlQueryRaw<bool>("SELECT search_vector @@ plainto_tsquery('english', 'quartz velvet cobalt') AS \"Value\" FROM kb_articles WHERE id = {0}", articleId).SingleAsync();
+        searchVectorMatches.ShouldBeTrue("the generated search vector includes title, body, and tags after a fresh database migration");
+
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO audit_events (id, tenant_id, occurred_at, actor_type, actor_id, action, entity_type, entity_id, correlation_id, summary) VALUES ({eventId}, {tenantId}, now(), 'System', 'test', 'created', 'test', 'one', 'correlation-test', '{{}}'::jsonb)");
 
         var update = await Should.ThrowAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"UPDATE audit_events SET action = 'changed' WHERE id = {eventId}"));

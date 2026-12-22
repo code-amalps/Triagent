@@ -216,10 +216,9 @@ public static class ResourceEndpoints
         {
             if (string.IsNullOrWhiteSpace(q) || q.Length > 300 || topK is < 1 or > 20)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["q"] = ["q is required (max 300 characters) and topK must be between 1 and 20."] });
-            var tsQuery = EF.Functions.PlainToTsQuery("english", q);
             var hits = await db.KbArticles.AsNoTracking()
-                .Where(article => EF.Property<NpgsqlTsVector>(article, "SearchVector").Matches(tsQuery))
-                .OrderByDescending(article => EF.Property<NpgsqlTsVector>(article, "SearchVector").Rank(tsQuery))
+                .Where(article => EF.Property<NpgsqlTsVector>(article, "SearchVector").Matches(EF.Functions.PlainToTsQuery("english", q)))
+                .OrderByDescending(article => EF.Property<NpgsqlTsVector>(article, "SearchVector").Rank(EF.Functions.PlainToTsQuery("english", q)))
                 .Take(topK ?? 5).ToListAsync(ct);
             return Results.Ok(hits.Select(ToArticle));
         }).RequireAuthorization(AuthorizationPolicies.Operator);
