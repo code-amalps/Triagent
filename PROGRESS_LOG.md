@@ -227,3 +227,10 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: response DTOs are schema-checked by exact property sets; request route schemas are checked for expected payload property sets; generated OpenAPI remains the source of truth, and the build drift check detects unpublished MockSystems changes.
 - Blocked/Risks: hosted CI cannot be observed without a configured remote. Owner command: `./scripts/check-mock-systems-openapi.ps1`; after configuring `origin` and pushing, confirm the backend CI job passes.
 - Next: M3-S01 job queue and worker.
+
+## 2026-12-22 10:20 (UTC) — Codex — M3-S01 Job queue and worker
+- Stories: M3-S01 (AUTHORED; `IJobQueue` Postgres implementation, atomic `FOR UPDATE SKIP LOCKED` claims, ownership-checked completion/heartbeat, expired lease reclaim, capped exponential retry with jitter, dead-lettering, and queue-consuming Worker host implemented; Testcontainers concurrency/retry/reclaim/dead-letter test added)
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 57 passed; integration test project build → pass. The PostgreSQL Testcontainers queue test was not run because Docker is unavailable in this environment.
+- Decisions: job payload errors are stored only as safe codes; jobs run inside an ambient tenant scope; unregistered job handlers fail into normal retry/dead-letter flow; the webhook intake scheduler remains a no-op until an execution handler is implemented.
+- Blocked/Risks: queue SQL integration, Compose startup, and hosted CI remain unverified. Owner command: `./scripts/dev.ps1 verify`. Push pending because no git remote is configured.
+- Next: M3-S02 LLM abstraction and providers.

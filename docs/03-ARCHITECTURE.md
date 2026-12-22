@@ -96,6 +96,8 @@ sequenceDiagram
 | Realtime | SignalR hub `/hubs/executions` | events `ExecutionUpdated`, `ApprovalRequested` |
 | Telemetry | Serilog (JSON) + OpenTelemetry traces/metrics | correlation ID as baggage |
 
+`PostgresJobQueue` claims due jobs atomically with `FOR UPDATE SKIP LOCKED`, stores an expiring worker lease, and increments the attempt count. A worker heartbeats long-running leases and can complete or fail only a still-owned lease. Failures use capped exponential backoff with jitter; exhausted jobs and max-attempt expired leases move to `DeadLetter`. A reclaimed expired lease increments attempts so concurrent workers cannot process the same unexpired claim.
+
 ## 5. Configuration (representative keys)
 
 | Key | Purpose | Default |

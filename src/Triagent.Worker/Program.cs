@@ -1,4 +1,9 @@
 using Triagent.Worker;
+using Microsoft.EntityFrameworkCore;
+using Triagent.Application.Jobs;
+using Triagent.Application.Tenancy;
+using Triagent.Infrastructure.Jobs;
+using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Telemetry;
 
 var builder = Host.CreateApplicationBuilder(args);
@@ -6,6 +11,16 @@ builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<TriagentTelemetry>();
+var connectionString = builder.Configuration.GetConnectionString("Triagent")
+    ?? throw new InvalidOperationException("ConnectionStrings:Triagent must be configured.");
+builder.Services.AddScoped<IJobTenantScope, JobTenantScope>();
+builder.Services.AddScoped<ITenantContext, WorkerTenantContext>();
+builder.Services.AddScoped<TenantSaveChangesInterceptor>();
+builder.Services.AddDbContext<TriagentDbContext>((services, options) => options.UseNpgsql(connectionString)
+    .AddInterceptors(services.GetRequiredService<TenantSaveChangesInterceptor>()));
+builder.Services.AddScoped<IJobQueue, PostgresJobQueue>();
+builder.Services.AddSingleton<IRetryDelayProvider, ExponentialRetryDelayProvider>();
+builder.Services.AddScoped<IJobProcessor, JobProcessor>();
 builder.Services.AddHostedService<Worker>();
 
 var host = builder.Build();
