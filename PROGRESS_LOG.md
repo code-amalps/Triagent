@@ -166,3 +166,11 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: JWT stays in memory only; role checks control both route access and navigation; unsupported dashboard metrics are displayed as unavailable; same-origin `/api` reverse proxy avoids cross-origin token handling. Login and list response schemas are explicit in ASP.NET metadata, and `docs/openapi/triagent.v1.json` plus the generated Angular client are refreshed from that source.
 - Blocked/Risks: hosted frontend CI is not yet available. Owner command is listed in `STATUS.md → Needs owner verification`; configure `origin`, push, and confirm the frontend job before promoting this story.
 - Next: M1-S11 isolation suite v1.
+
+## 2026-12-09 11:55 (UTC) — Codex — M1-S11 isolation suite v1
+- Stories: M1-S11 (AUTHORED; Testcontainers suite reads GET operations from the committed OpenAPI contract, probes foreign tenant-A IDs with a tenant-B JWT, and checks list, search, tenant, profile, and audit responses for tenant-A identifiers)
+- Commits: pending; no git remote is configured
+- Verification: Release integration-test project build → pass, 0 warnings/errors; integration test execution not attempted because Docker engine access is denied in this environment. The owner command is `./scripts/dev.ps1 verify`; results are logged under `evidence/_pending/`.
+- Decisions: use real signed Development JWTs and the production tenant-context/auth/authorization/resource endpoint mappings in a TestServer backed by PostgreSQL; seed only the existing synthetic demo tenants; map foreign entity IDs for every OpenAPI ID route and send valid update bodies where the route supports mutation.
+- Blocked/Risks: PostgreSQL-backed isolation assertions need Docker Desktop and remain unverified; hosted CI also needs an `origin` remote.
+- Next: M2-S01 MockSystems service.
