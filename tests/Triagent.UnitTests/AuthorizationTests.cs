@@ -11,6 +11,7 @@ using Triagent.Api.Endpoints;
 using Triagent.Api.Authentication;
 using Triagent.Application.Auditing;
 using Triagent.Application.Tenancy;
+using Triagent.Application.Tools;
 using Triagent.Infrastructure.Authentication.Allowlisted;
 using Triagent.Infrastructure.Persistence;
 using Xunit;
@@ -55,6 +56,7 @@ public sealed class AuthorizationTests
         builder.Services.AddScoped<IAuditLog>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
         builder.Services.AddScoped<TriagentDbContext>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
         builder.Services.AddScoped<ITenantContext>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
+        builder.Services.AddScoped<IKnowledgeBaseSearch>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
         await using var app = builder.Build();
         app.MapTriagentEndpoints();
 

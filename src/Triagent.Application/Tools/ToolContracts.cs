@@ -45,7 +45,14 @@ public sealed record ToolDefinition(
     public bool RequiresApprovalByDefault => Risk is ToolRiskLevels.WriteMedium or ToolRiskLevels.WriteHigh;
 }
 
-public sealed record KnowledgeBaseHit(Guid Id, string Title, string Body, string[] Tags);
+public static class KnowledgeBaseSearchLimits
+{
+    public const int DefaultTopK = 5;
+    public const int MaxTopK = 20;
+    public const int MaxQueryLength = 300;
+}
+
+public sealed record KnowledgeBaseHit(Guid Id, string Title, string Body, string[] Tags, DateTimeOffset UpdatedAt);
 
 public interface IKnowledgeBaseSearch
 {

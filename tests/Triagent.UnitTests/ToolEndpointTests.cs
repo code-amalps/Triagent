@@ -146,6 +146,7 @@ public sealed class ToolEndpointTests
         builder.Services.AddTriagentAuthorization();
         builder.Services.AddSingleton<ITenantContext>(new FixedTenantContext(TenantId));
         builder.Services.AddScoped<IAuditLog, NoOpAuditLog>();
+        builder.Services.AddSingleton<IKnowledgeBaseSearch, NoOpKnowledgeBaseSearch>();
         builder.Services.AddDbContext<TriagentDbContext>(options => options.UseInMemoryDatabase(databaseName));
         builder.Services.RemoveAll<TriagentDbContext>();
         builder.Services.AddScoped<TriagentDbContext>(provider => new ToolTestDbContext(

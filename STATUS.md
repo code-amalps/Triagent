@@ -2,8 +2,8 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-22 - M3-S03 tool registry, read tools, and WriteLow execution verified; 153 unit tests and 13 integration tests passed.
-**Overall:** 27/65 stories done · 0/10 gates verified · **Current milestone:** M3
+**Last updated:** 2026-12-22 - M3-S04 KB retrieval verified with seeded relevance, top-k, and tenant-scope tests; 155 unit tests and 14 integration tests passed.
+**Overall:** 28/65 stories done · 0/10 gates verified · **Current milestone:** M3
 **Remote:** no remote is visible in this checkout (`git remote -v` is empty); push pending (OQ-004).
 
 **Status vocabulary:** `TODO` · `IN-PROGRESS` · `DONE` (implemented + tests pass locally) · `VERIFIED` (evidence committed in `evidence/`) · `AUTHORED` (written but cannot be verified in the build environment) · `NOT IMPLEMENTED` (planned; implementation has not started) · `BLOCKED` (needs a human action; say which)
@@ -29,7 +29,7 @@ Compose startup, seeded demo, and the Testcontainers suite passed locally; see `
 | M0 | Foundations | 6/7 | IN-PROGRESS | — | — |
 | M1 | Core platform | 11/11 | IN-PROGRESS | — | — |
 | M2 | Integration hub | 7/7 | IN-PROGRESS | — | — |
-| M3 | Agent execution | 3/9 | IN-PROGRESS | - | - |
+| M3 | Agent execution | 4/9 | IN-PROGRESS | - | - |
 | M4 | Safety layer | 0/10 | TODO | — | — |
 | M5 | Reliability | 0/6 | TODO | — | — |
 | M6 | Evaluation and analytics | 0/7 | TODO | — | — |
@@ -91,7 +91,7 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 - [x] M3-S01 — Job queue and worker (VERIFIED: Testcontainers queue concurrency, retry, lease reclaim, and dead-letter test passed; see `evidence/2026-12-22/integration-tests.log`)
 - [x] M3-S02 - LLM abstraction and providers (VERIFIED: verified with mock and scripted providers; OpenAI-compatible and Azure clients not yet exercised against a real endpoint; redaction covers emails and phones only. Provider fake-HTTP, structured-output validation and one repair retry, pricing, and DI tests plus PostgreSQL `llm_calls` capture/redaction/tenant-scope integration test passed; 104 unit + 12 integration; see `evidence/2026-12-22/llm-tests.log`)
 - [x] M3-S03 — Tool registry and read tools (VERIFIED: code-defined 12-tool registry with JSON schemas, risk levels, approval defaults, and shared plan-eligible list; connector/KB read tools and WriteLow helpdesk tools execute with tenant-scoped connector lookup and safe error mapping; WriteMedium/WriteHigh return `NotEnabledYet` before validation or lookup; `GET /tools`, OpenAPI/client regeneration, unit and PostgreSQL KB-search integration tests passed; 153 unit + 13 integration; see `evidence/2026-12-22/tool-tests.log`)
-- [ ] M3-S04 — KB retrieval
+- [x] M3-S04 — KB retrieval (VERIFIED: PostgreSQL English FTS uses weighted title/tags/body vectors ranked by `ts_rank` with a deterministic title tie-break; top-k is bounded and defaulted (tool default 5, max 5; service and API 1–20) and tenant scope is enforced by the EF query filter; the `kb.search` tool and `GET /kb/search` share `IKnowledgeBaseSearch`; seeded-KB relevance sanity tests, endpoint validation/role tests, and seeded top-k/tenant-isolation integration tests passed; 155 unit + 14 integration; see `evidence/2026-12-22/kb-tests.log`)
 - [ ] M3-S05 — Orchestrator
 - [ ] M3-S06 — Execution APIs and live updates
 - [ ] M3-S07 — Execution UI
@@ -155,15 +155,16 @@ Run from the repository root in PowerShell 7:
 ## Verification checkpoint — 2026-12-22
 
 - Hosted CI run URL/result: not provided. Although the owner reports that `origin` was configured and pushed, this checkout reports no remotes (`git remote -v` is empty), so no hosted run can be looked up; M0-S04 remains `AUTHORED`.
-- Verified by passing recorded local output (22 stories): M0-S02, M0-S03, M0-S06, M0-S07, M1-S01, M1-S02, M1-S03, M1-S06, M1-S07, M1-S08, M1-S09, M1-S10, M1-S11, M2-S01, M2-S02, M2-S03, M2-S04, M2-S05, M2-S06, M2-S07, M3-S01, and M3-S02. M0-S01, M0-S05, M1-S04, and M1-S05 are ticked `[x]` as done.
+- Verified by passing recorded local output (24 stories): M0-S02, M0-S03, M0-S06, M0-S07, M1-S01, M1-S02, M1-S03, M1-S06, M1-S07, M1-S08, M1-S09, M1-S10, M1-S11, M2-S01, M2-S02, M2-S03, M2-S04, M2-S05, M2-S06, M2-S07, M3-S01, M3-S02, M3-S03, and M3-S04. M0-S01, M0-S05, M1-S04, and M1-S05 are ticked `[x]` as done.
 - Local `./scripts/dev.ps1 doctor`: passed; output: `evidence/2026-12-22/doctor.log`.
 - Local `./scripts/dev.ps1 verify`: passed; Compose smoke checks passed for web, API, and MockSystems; all 11 Testcontainers integration tests passed. The current run reports E2E as `NOT IMPLEMENTED`; output: `evidence/2026-12-22/compose-verify-explicit-e2e.log`.
 - Local `./scripts/dev.ps1 test` (earlier checkpoint): passed; 57 unit tests and 11 integration tests; output: `evidence/2026-12-22/dev-test.log`.
 - Local M3-S02 verification: Release solution build with `--warnaserror` passed (0 warnings, 0 errors); 104 unit tests and 12 integration tests passed, including provider fake-HTTP tests, schema-validation and repair-retry tests, pricing/DI tests, and the PostgreSQL `llm_calls` capture/redaction/tenant-scope test; output: `evidence/2026-12-22/llm-tests.log`. M3-S02 qualification: verified with mock and scripted providers; OpenAI-compatible and Azure clients not yet exercised against a real endpoint; redaction covers emails and phones only.
 - Local `./scripts/check-tracker.ps1`, `./scripts/check-openapi.ps1`, `./scripts/check-mock-systems-openapi.ps1`, and the web-app npm block (`npm ci`, `npm run api:gen`, `npm test`, `npm run build`, `npm audit --audit-level=high`) all passed. Outputs: `evidence/2026-12-22/check-tracker.log`, `check-openapi.log`, `check-mock-systems-openapi.log`, and `frontend-checks.log` (8 frontend tests, initial bundle 285.44 kB under the unchanged 500 kB budget, 0 audit vulnerabilities).
-- Local Release solution build/test with `--warnaserror` (earlier checkpoint): passed; 57 unit tests and 11 integration tests; output: `evidence/2026-12-22/release-tests.log`; the M3-S02 Release run with 104 unit and 12 integration tests is in `evidence/2026-12-22/llm-tests.log`; the current M3-S03 Release run with 153 unit and 13 integration tests is in `evidence/2026-12-22/tool-tests.log`.
+- Local Release solution build/test with `--warnaserror` (earlier checkpoint): passed; 57 unit tests and 11 integration tests; output: `evidence/2026-12-22/release-tests.log`; the M3-S02 Release run with 104 unit and 12 integration tests is in `evidence/2026-12-22/llm-tests.log`; the M3-S03 Release run with 153 unit and 13 integration tests is in `evidence/2026-12-22/tool-tests.log`; the current M3-S04 Release run with 155 unit and 14 integration tests is in `evidence/2026-12-22/kb-tests.log`.
 - M3-S03 checks: API and MockSystems OpenAPI drift checks, tracker integrity check, and the web-app regeneration/test/build/audit block passed (8 frontend tests, initial bundle 285.44 kB under the unchanged 500 kB budget, 0 audit vulnerabilities); `GET /tools` is in the regenerated Angular client. Outputs: `evidence/2026-12-22/tool-checks.log`.
-- 1 AUTHORED item remains: M0-S04 has no hosted CI run result. The AUTOPILOT guard is satisfied (1 ≤ 5), so resume at M3-S04 (KB retrieval). M3-S09 is tracked as `NOT IMPLEMENTED` and was not executed.
+- M3-S04 checks: API and MockSystems OpenAPI drift checks, tracker integrity check, and the web-app regeneration/test/build/audit block passed (8 frontend tests, initial bundle 285.44 kB under the unchanged 500 kB budget, 0 audit vulnerabilities); `GET /kb/search` now has a typed response in the regenerated Angular client. Outputs: `evidence/2026-12-22/kb-checks.log`.
+- 1 AUTHORED item remains: M0-S04 has no hosted CI run result. The AUTOPILOT guard is satisfied (1 ≤ 5), so resume at M3-S05 (Orchestrator). M3-S09 is tracked as `NOT IMPLEMENTED` and was not executed.
 - Evidence logs were moved out of `evidence/_pending/` into dated folders (`evidence/2026-12-09/` and `evidence/2026-12-22/`) and local usernames, hostnames, absolute paths, and secret-like values were redacted. The 2026-12-09 logs are historical failures recorded before Docker Desktop was available.
 
 ## Blocked / needs the owner
@@ -176,7 +177,7 @@ Run from the repository root in PowerShell 7:
 ## Next actions
 
 1. Restore `origin`, push the current branch, and record the GitHub Actions CI URL/result for M0-S04.
-2. Continue AUTOPILOT at M3-S04 (KB retrieval); keep tracker updates in story-sized commits.
+2. Continue AUTOPILOT at M3-S05 (Orchestrator); keep tracker updates in story-sized commits.
 3. Push after each story when a remote is visible in this checkout.
 4. Implement the planned E2E suite under M7-S03; until then `dev.ps1 verify` reports `NOT IMPLEMENTED`.
 5. Run the real-model eval (G4b) and Azure deployment verification when owner credentials/subscription exist (OQ-002, OQ-003).

@@ -17,6 +17,7 @@ using Triagent.Api.Resources;
 using Triagent.Api.Validation;
 using Triagent.Application.Auditing;
 using Triagent.Application.Tenancy;
+using Triagent.Application.Tools;
 using Triagent.Infrastructure.Persistence;
 using Xunit;
 
@@ -52,6 +53,7 @@ public sealed class ResourceApiTests
         builder.Services.AddSingleton<ITenantContext>(new FixedTenantContext(Guid.NewGuid()));
         builder.Services.AddDbContext<TriagentDbContext>(options => options.UseNpgsql("Host=localhost;Database=unused;Username=unused;Password=unused"));
         builder.Services.AddScoped<IAuditLog, NoOpAuditLog>();
+        builder.Services.AddSingleton<IKnowledgeBaseSearch, NoOpKnowledgeBaseSearch>();
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();

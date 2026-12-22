@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using NpgsqlTypes;
 using Triagent.Api.Authorization;
 using Triagent.Api.Auditing;
 using Triagent.Api.Errors;
@@ -213,16 +212,21 @@ public static class ResourceEndpoints
             return Results.NoContent();
         }).RequireAuthorization(AuthorizationPolicies.Admin);
 
-        app.MapGet("/kb/search", async (string q, int? topK, TriagentDbContext db, CancellationToken ct) =>
+        app.MapGet("/kb/search", async (string q, int? topK, IKnowledgeBaseSearch knowledgeBaseSearch, CancellationToken ct) =>
         {
-            if (string.IsNullOrWhiteSpace(q) || q.Length > 300 || topK is < 1 or > 20)
-                return Results.ValidationProblem(new Dictionary<string, string[]> { ["q"] = ["q is required (max 300 characters) and topK must be between 1 and 20."] });
-            var hits = await db.KbArticles.AsNoTracking()
-                .Where(article => EF.Property<NpgsqlTsVector>(article, "SearchVector").Matches(EF.Functions.PlainToTsQuery("english", q)))
-                .OrderByDescending(article => EF.Property<NpgsqlTsVector>(article, "SearchVector").Rank(EF.Functions.PlainToTsQuery("english", q)))
-                .Take(topK ?? 5).ToListAsync(ct);
-            return Results.Ok(hits.Select(ToArticle));
-        }).RequireAuthorization(AuthorizationPolicies.Operator);
+            if (string.IsNullOrWhiteSpace(q) || q.Length > KnowledgeBaseSearchLimits.MaxQueryLength ||
+                topK is < 1 or > KnowledgeBaseSearchLimits.MaxTopK)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["q"] = [$"q is required (max {KnowledgeBaseSearchLimits.MaxQueryLength} characters) and topK must be between 1 and {KnowledgeBaseSearchLimits.MaxTopK}."]
+                });
+            }
+
+            var hits = await knowledgeBaseSearch.SearchAsync(q, topK ?? KnowledgeBaseSearchLimits.DefaultTopK, ct);
+            return Results.Ok(hits.Select(hit => ToArticle(hit)));
+        }).RequireAuthorization(AuthorizationPolicies.Operator)
+          .Produces<IReadOnlyList<KnowledgeArticleResponse>>();
     }
 
     private static void MapTicketEndpoints(WebApplication app)
@@ -375,6 +379,7 @@ public static class ResourceEndpoints
     private static AgentResponse ToAgent(Agent agent) => new(agent.Id, agent.Name, agent.Description, agent.SystemPrompt,
         agent.Model, agent.Temperature, agent.AllowedTools, agent.IsDefault, agent.IsEnabled, agent.Version, agent.UpdatedAt);
     private static KnowledgeArticleResponse ToArticle(KbArticle article) => new(article.Id, article.Title, article.Body, article.Tags, article.UpdatedAt);
+    private static KnowledgeArticleResponse ToArticle(KnowledgeBaseHit article) => new(article.Id, article.Title, article.Body, article.Tags, article.UpdatedAt);
     private static TicketResponse ToTicket(Ticket ticket) => new(ticket.Id, ticket.ExternalId, ticket.Source, ticket.Subject, ticket.Body,
         ticket.CustomerEmail, ticket.Status, ticket.Category, ticket.Priority, ticket.CreatedAt, ticket.UpdatedAt);
 

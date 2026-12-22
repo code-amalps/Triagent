@@ -108,7 +108,7 @@ public sealed class ToolExecutor(
         var input = Deserialize<KbSearchArgs>(args);
         try
         {
-            var hits = await knowledgeBaseSearch.SearchAsync(input.Query, input.TopK ?? 5, cancellationToken);
+            var hits = await knowledgeBaseSearch.SearchAsync(input.Query, input.TopK ?? KnowledgeBaseSearchLimits.DefaultTopK, cancellationToken);
             return ToolExecutionResult.Ok(definition, hits);
         }
         catch (ArgumentException exception)

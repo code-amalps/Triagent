@@ -21,10 +21,12 @@ using Triagent.Api.Tenancy;
 using Triagent.Api.Validation;
 using Triagent.Application.Auditing;
 using Triagent.Application.Tenancy;
+using Triagent.Application.Tools;
 using Triagent.Infrastructure.Auditing;
 using Triagent.Infrastructure.Authentication.Allowlisted;
 using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Seeding;
+using Triagent.Infrastructure.Tools;
 using Xunit;
 
 namespace Triagent.IntegrationTests;
@@ -101,6 +103,7 @@ public sealed class OpenApiTenantIsolationTests
         builder.Services.AddDbContext<TriagentDbContext>((services, options) => options.UseNpgsql(postgres.GetConnectionString())
             .AddInterceptors(services.GetRequiredService<TenantSaveChangesInterceptor>()));
         builder.Services.AddScoped<IAuditLog, AuditLogService>();
+        builder.Services.AddScoped<IKnowledgeBaseSearch, PostgresKnowledgeBaseSearch>();
         var passwordHasher = new PasswordHasher<User>();
         builder.Services.AddSingleton<IPasswordHasher<User>>(passwordHasher);
         builder.Services.AddSingleton(passwordHasher.HashPassword(new User(), "synthetic-openapi-test-dummy-password"));

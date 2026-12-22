@@ -407,7 +407,7 @@ public sealed class ToolExecutorTests
         var hitId = Guid.NewGuid();
         harness.KnowledgeBase.Result =
         [
-            new KnowledgeBaseHit(hitId, "Refund policy", "How to handle a refund.", ["billing", "refunds"])
+            new KnowledgeBaseHit(hitId, "Refund policy", "How to handle a refund.", ["billing", "refunds"], DateTimeOffset.Parse("2026-12-22T10:00:00Z"))
         ];
 
         var defaultResult = await harness.Executor.ExecuteAsync("kb.search", Args("""{"query":"refund policy"}"""));

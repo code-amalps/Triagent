@@ -18,8 +18,10 @@ using Triagent.Api.Resources;
 using Triagent.Api.Validation;
 using Triagent.Application.Auditing;
 using Triagent.Application.Tenancy;
+using Triagent.Application.Tools;
 using Triagent.Infrastructure.Auditing;
 using Triagent.Infrastructure.Persistence;
+using Triagent.Infrastructure.Tools;
 using Xunit;
 
 namespace Triagent.IntegrationTests;
@@ -56,6 +58,7 @@ public sealed class ResourceWriteAuditTests
         builder.Services.AddDbContext<TriagentDbContext>((services, options) => options.UseNpgsql(postgres.GetConnectionString())
             .AddInterceptors(services.GetRequiredService<TenantSaveChangesInterceptor>()));
         builder.Services.AddScoped<IAuditLog, AuditLogService>();
+        builder.Services.AddScoped<IKnowledgeBaseSearch, PostgresKnowledgeBaseSearch>();
 
         await using var app = builder.Build();
         app.UseAuthentication();
