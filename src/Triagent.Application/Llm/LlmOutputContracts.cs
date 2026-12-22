@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Triagent.Application.Tools;
 
 namespace Triagent.Application.Llm;
 
@@ -34,14 +35,10 @@ public static class LlmOutputSchemas
     public const string PlanName = "plan";
     public const string ComposeName = "compose";
 
-    public static readonly IReadOnlyList<string> PlanEligibleTools =
-    [
-        "helpdesk.add_internal_note",
-        "helpdesk.update_ticket",
-        "billing.issue_refund",
-        "billing.apply_credit",
-        "billing.cancel_subscription"
-    ];
+    public static readonly IReadOnlyList<string> PlanEligibleTools = ToolRegistry.PlanEligibleNames;
+
+    private static readonly string PlanToolEnumJson =
+        "[" + string.Join(", ", ToolRegistry.PlanEligibleNames.Select(name => JsonSerializer.Serialize(name))) + "]";
 
     public static readonly LlmResponseSchema Classification = new(ClassificationName, """
         {
@@ -61,7 +58,7 @@ public static class LlmOutputSchemas
         }
         """);
 
-    public static readonly LlmResponseSchema Plan = new(PlanName, """
+    public static readonly LlmResponseSchema Plan = new(PlanName, $$"""
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -76,7 +73,7 @@ public static class LlmOutputSchemas
                 "additionalProperties": false,
                 "required": ["tool", "args", "rationale"],
                 "properties": {
-                  "tool": { "type": "string", "enum": ["helpdesk.add_internal_note", "helpdesk.update_ticket", "billing.issue_refund", "billing.apply_credit", "billing.cancel_subscription"] },
+                  "tool": { "type": "string", "enum": {{PlanToolEnumJson}} },
                   "args": { "type": "object" },
                   "rationale": { "type": "string", "minLength": 1, "maxLength": 400 }
                 }

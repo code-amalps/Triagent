@@ -726,6 +726,28 @@
         }
       }
     },
+    "/tools": {
+      "get": {
+        "tags": [
+          "Triagent.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ToolRegistryItemResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/tool-policies/{toolName}": {
       "put": {
         "tags": [
@@ -1261,6 +1283,7 @@
         "type": "string",
         "format": "binary"
       },
+      "JsonElement": { },
       "KbArticleRequest": {
         "required": [
           "title",
@@ -1738,6 +1761,70 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "ToolRegistryItemResponse": {
+        "required": [
+          "name",
+          "connector",
+          "risk",
+          "planEligible",
+          "description",
+          "argsSchema",
+          "enabled",
+          "requiresApproval",
+          "requiresApprovalOverride",
+          "maxPerHour",
+          "policyUpdatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "connector": {
+            "type": "string"
+          },
+          "risk": {
+            "type": "string"
+          },
+          "planEligible": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "argsSchema": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "requiresApproval": {
+            "type": "boolean"
+          },
+          "requiresApprovalOverride": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "maxPerHour": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "policyUpdatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

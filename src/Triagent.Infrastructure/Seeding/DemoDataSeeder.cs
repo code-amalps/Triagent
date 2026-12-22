@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Triagent.Application.Tenancy;
+using Triagent.Application.Tools;
 using Triagent.Infrastructure.Persistence;
 
 namespace Triagent.Infrastructure.Seeding;
@@ -13,17 +14,8 @@ public sealed class DemoDataSeeder(
     TimeProvider timeProvider)
 {
     private const string DemoPassword = "Demo!12345";
-    private static readonly string[] PlanEligibleTools =
-    [
-        "helpdesk.add_internal_note", "helpdesk.update_ticket", "billing.issue_refund",
-        "billing.apply_credit", "billing.cancel_subscription"
-    ];
-    private static readonly string[] ToolNames =
-    [
-        "crm.find_customer", "billing.get_orders", "billing.get_subscription", "helpdesk.get_ticket", "kb.search",
-        "helpdesk.add_internal_note", "helpdesk.update_ticket", "helpdesk.add_reply", "email.send",
-        "billing.issue_refund", "billing.apply_credit", "billing.cancel_subscription"
-    ];
+    private static readonly string[] PlanEligibleTools = [.. ToolRegistry.PlanEligibleNames];
+    private static readonly string[] ToolNames = [.. ToolRegistry.All.Select(tool => tool.Name)];
     private static readonly SeedTenant[] Tenants =
     [
         new("acme-retail", "Acme Retail"), new("globex", "Globex")

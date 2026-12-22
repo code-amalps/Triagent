@@ -1,0 +1,35 @@
+# M3-S03 - Tool registry and read tools: local verification
+# UTC timestamp: 2026-12-22 14:05:27Z
+# Command: dotnet build Triagent.sln -c Release --no-restore -m:1 -warnaserror; dotnet test Triagent.sln -c Release --no-build --no-restore -m:1 --logger "console;verbosity=minimal"
+# Result: build exit 0 (0 warnings, 0 errors); unit tests 153 passed; integration tests 13 passed (includes new ToolRegistry/ToolExecutor/ToolEndpoint tests and ToolKnowledgeBaseIntegrationTests)
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders.
+Triagent.Domain -> <repo-root>\src\Triagent.Domain\bin\Release\net10.0\Triagent.Domain.dll
+  Triagent.Application -> <repo-root>\src\Triagent.Application\bin\Release\net10.0\Triagent.Application.dll
+  Triagent.Infrastructure -> <repo-root>\src\Triagent.Infrastructure\bin\Release\net10.0\Triagent.Infrastructure.dll
+  Triagent.Api -> <repo-root>\src\Triagent.Api\bin\Release\net10.0\Triagent.Api.dll
+
+  GenerateOpenApiDocuments:
+    dotnet "<redacted-user-root>\.nuget\packages\microsoft.extensions.apidescription.server\10.0.15\build\../tools/dotnet-getdocument.dll" --assembly "<repo-root>\src\Triagent.Api\bin\Release\net10.0\Triagent.Api.dll" --file-list "obj\Triagent.Api.OpenApiFiles.cache" --framework ".NETCoreApp,Version=v10.0" --output "<repo-root>\src\Triagent.Api\obj\openapi" --project "Triagent.Api" --assets-file "<repo-root>\src\Triagent.Api\obj\project.assets.json" --platform "AnyCPU" --openapi-version OpenApi3_1 --file-name triagent_v1
+  Generating document named 'v1'.
+  Using discovered `GenerateAsync` overload with version parameter.
+  Writing document named 'v1' to '<repo-root>\src\Triagent.Api\obj\openapi\triagent_v1.json'.
+  Triagent.Worker -> <repo-root>\src\Triagent.Worker\bin\Release\net10.0\Triagent.Worker.dll
+  Triagent.MockSystems -> <repo-root>\src\Triagent.MockSystems\bin\Release\net10.0\Triagent.MockSystems.dll
+  Triagent.DataGen -> <repo-root>\tools\Triagent.DataGen\bin\Release\net10.0\Triagent.DataGen.dll
+  Triagent.EvalRunner -> <repo-root>\tools\Triagent.EvalRunner\bin\Release\net10.0\Triagent.EvalRunner.dll
+  Triagent.UnitTests -> <repo-root>\tests\Triagent.UnitTests\bin\Release\net10.0\Triagent.UnitTests.dll
+  Triagent.IntegrationTests -> <repo-root>\tests\Triagent.IntegrationTests\bin\Release\net10.0\Triagent.IntegrationTests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:12.29
+Test run for <repo-root>\tests\Triagent.UnitTests\bin\Release\net10.0\Triagent.UnitTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   153, Skipped:     0, Total:   153, Duration: 2 s - Triagent.UnitTests.dll (net10.0)
+Test run for <repo-root>\tests\Triagent.IntegrationTests\bin\Release\net10.0\Triagent.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    13, Skipped:     0, Total:    13, Duration: 33 s - Triagent.IntegrationTests.dll (net10.0)

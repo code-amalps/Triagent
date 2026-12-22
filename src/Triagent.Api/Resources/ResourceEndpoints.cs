@@ -12,6 +12,7 @@ using Triagent.Api.Pagination;
 using Triagent.Api.Validation;
 using Triagent.Application.Auditing;
 using Triagent.Application.Tenancy;
+using Triagent.Application.Tools;
 using Triagent.Infrastructure.Persistence;
 
 namespace Triagent.Api.Resources;
@@ -309,6 +310,15 @@ public static class ResourceEndpoints
 
     private static void MapToolPolicyEndpoints(WebApplication app)
     {
+        app.MapGet("/tools", async (TriagentDbContext db, CancellationToken ct) =>
+        {
+            var policies = (await db.ToolPolicies.AsNoTracking().ToListAsync(ct))
+                .ToDictionary(policy => policy.ToolName, StringComparer.Ordinal);
+            var tools = ToolRegistry.All.Select(tool => ToToolRegistryItem(tool, policies.GetValueOrDefault(tool.Name))).ToArray();
+            return Results.Ok(tools);
+        }).RequireAuthorization(AuthorizationPolicies.Operator)
+          .Produces<ToolRegistryItemResponse[]>();
+
         app.MapPut("/tool-policies/{toolName}", async (string toolName, ToolPolicyRequest request, HttpContext context,
             TriagentDbContext db, IAuditLog audit, CancellationToken ct) =>
         {
@@ -368,6 +378,23 @@ public static class ResourceEndpoints
     private static TicketResponse ToTicket(Ticket ticket) => new(ticket.Id, ticket.ExternalId, ticket.Source, ticket.Subject, ticket.Body,
         ticket.CustomerEmail, ticket.Status, ticket.Category, ticket.Priority, ticket.CreatedAt, ticket.UpdatedAt);
 
+    private static ToolRegistryItemResponse ToToolRegistryItem(ToolDefinition tool, ToolPolicy? policy)
+    {
+        using var schema = JsonDocument.Parse(tool.ArgsSchemaJson);
+        return new ToolRegistryItemResponse(
+            tool.Name,
+            tool.Connector,
+            tool.Risk,
+            tool.PlanEligible,
+            tool.Description,
+            schema.RootElement.Clone(),
+            policy?.Enabled ?? true,
+            tool.RequiresApprovalByDefault || policy?.RequiresApprovalOverride == true,
+            policy?.RequiresApprovalOverride,
+            policy?.MaxPerHour,
+            policy?.UpdatedAt);
+    }
+
     private sealed record ExecutionSummary(Guid Id, string Status, string Outcome, DateTimeOffset CreatedAt);
     private sealed record TicketDetail(TicketResponse Ticket, ExecutionSummary? LatestExecution);
     private sealed record ToolPolicyResponse(Guid Id, string ToolName, bool Enabled, bool? RequiresApprovalOverride, int? MaxPerHour, DateTimeOffset UpdatedAt);
@@ -379,3 +406,5 @@ public sealed record AgentResponse(Guid Id, string Name, string? Description, st
 public sealed record KnowledgeArticleResponse(Guid Id, string Title, string Body, string[] Tags, DateTimeOffset UpdatedAt);
 public sealed record TicketResponse(Guid Id, string? ExternalId, string Source, string Subject, string Body, string CustomerEmail,
     string Status, string? Category, string? Priority, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+public sealed record ToolRegistryItemResponse(string Name, string Connector, string Risk, bool PlanEligible, string Description,
+    JsonElement ArgsSchema, bool Enabled, bool RequiresApproval, bool? RequiresApprovalOverride, int? MaxPerHour, DateTimeOffset? PolicyUpdatedAt);

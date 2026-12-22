@@ -1,4 +1,5 @@
 using FluentValidation;
+using Triagent.Application.Tools;
 
 namespace Triagent.Api.Resources;
 
@@ -70,11 +71,8 @@ public sealed class UpdateUserRequestValidator : AbstractValidator<UpdateUserReq
 
 public sealed class AgentRequestValidator : AbstractValidator<AgentRequest>
 {
-    private static readonly HashSet<string> PlanEligibleTools = new(StringComparer.Ordinal)
-    {
-        "helpdesk.add_internal_note", "helpdesk.update_ticket", "billing.issue_refund",
-        "billing.apply_credit", "billing.cancel_subscription"
-    };
+    private static readonly HashSet<string> PlanEligibleTools =
+        new(ToolRegistry.PlanEligibleNames, StringComparer.Ordinal);
 
     public AgentRequestValidator()
     {

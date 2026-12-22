@@ -51,6 +51,8 @@ export type { TicketsIdGet$Params as TicketsIdGet$Params } from './fn/triagent-a
 export { ticketsIdGet as ticketsIdGet } from './fn/triagent-api/tickets-id-get';
 export type { TicketsImportPost$Params as TicketsImportPost$Params } from './fn/triagent-api/tickets-import-post';
 export { ticketsImportPost as ticketsImportPost } from './fn/triagent-api/tickets-import-post';
+export type { ToolsGet$Params as ToolsGet$Params } from './fn/triagent-api/tools-get';
+export { toolsGet as toolsGet } from './fn/triagent-api/tools-get';
 export type { ToolPoliciesToolNamePut$Params as ToolPoliciesToolNamePut$Params } from './fn/triagent-api/tool-policies-tool-name-put';
 export { toolPoliciesToolNamePut as toolPoliciesToolNamePut } from './fn/triagent-api/tool-policies-tool-name-put';
 export type { ConnectorsGet$Params as ConnectorsGet$Params } from './fn/triagent-api/connectors-get';

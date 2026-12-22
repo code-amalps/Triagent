@@ -26,6 +26,7 @@ using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Authentication.Allowlisted;
 using Triagent.Infrastructure.Seeding;
 using Triagent.Infrastructure.Connectors;
+using Triagent.Infrastructure.Tools;
 
 var builder = WebApplication.CreateBuilder(args);
 var isOpenApiGeneration = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
@@ -70,6 +71,7 @@ else builder.Services.AddSingleton<IConnectorCredentialProtector>(_ => new AesGc
 builder.Services.AddSingleton<IConnectorDnsResolver, SystemConnectorDnsResolver>();
 builder.Services.AddSingleton<ConnectorAddressGuard>();
 builder.Services.AddSingleton<IConnectorFactory, ConnectorClientFactory>();
+builder.Services.AddTriagentTools();
 builder.Services.AddSingleton<IIntakeRunScheduler, NoOpIntakeRunScheduler>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IJobTenantScope, JobTenantScope>();

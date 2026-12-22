@@ -1,11 +1,14 @@
 using Triagent.Worker;
 using Microsoft.EntityFrameworkCore;
+using Triagent.Application.Connectors;
 using Triagent.Application.Jobs;
 using Triagent.Application.Tenancy;
+using Triagent.Infrastructure.Connectors;
 using Triagent.Infrastructure.Jobs;
 using Triagent.Infrastructure.Llm;
 using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Telemetry;
+using Triagent.Infrastructure.Tools;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.ClearProviders();
@@ -22,6 +25,10 @@ builder.Services.AddDbContext<TriagentDbContext>((services, options) => options.
 builder.Services.AddScoped<IJobQueue, PostgresJobQueue>();
 builder.Services.AddSingleton<IRetryDelayProvider, ExponentialRetryDelayProvider>();
 builder.Services.AddScoped<IJobProcessor, JobProcessor>();
+builder.Services.AddSingleton<IConnectorDnsResolver, SystemConnectorDnsResolver>();
+builder.Services.AddSingleton<ConnectorAddressGuard>();
+builder.Services.AddSingleton<IConnectorFactory, ConnectorClientFactory>();
+builder.Services.AddTriagentTools();
 builder.Services.AddTriagentLlm(builder.Configuration);
 builder.Services.AddHostedService<Worker>();
 
