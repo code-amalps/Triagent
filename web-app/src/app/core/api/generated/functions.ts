@@ -63,3 +63,5 @@ export type { ConnectorsIdDelete$Params as ConnectorsIdDelete$Params } from './f
 export { connectorsIdDelete as connectorsIdDelete } from './fn/triagent-api/connectors-id-delete';
 export type { ConnectorsIdTestPost$Params as ConnectorsIdTestPost$Params } from './fn/triagent-api/connectors-id-test-post';
 export { connectorsIdTestPost as connectorsIdTestPost } from './fn/triagent-api/connectors-id-test-post';
+export type { WebhooksTicketsPost$Params as WebhooksTicketsPost$Params } from './fn/triagent-api/webhooks-tickets-post';
+export { webhooksTicketsPost as webhooksTicketsPost } from './fn/triagent-api/webhooks-tickets-post';

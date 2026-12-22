@@ -213,3 +213,10 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: health checks use the configured connector factory and a five-second readiness request; credentials remain write-only in the UI and are preserved on edits when no replacement is supplied; test-only EF model isolates connector persistence while retaining tenant query filtering.
 - Blocked/Risks: Compose, Testcontainers, and hosted CI verification remain pending. Owner command: `./scripts/dev.ps1 verify`.
 - Next: M2-S06 webhook ingestion.
+
+## 2026-12-22 10:02 (UTC) — Codex — M2-S06 Webhook ingestion
+- Stories: M2-S06 (AUTHORED; signed webhook ticket ingestion with tenant-secret HMAC-SHA256, constant-time signature check, ±5 minute timestamp validation, 1 MiB bound, tenant-scoped external ID idempotency, and auto-run scheduler interface implemented)
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 54 passed; focused webhook route test → pass for invalid signature, stale timestamp, valid create, duplicate delivery, tenant assignment, and scheduler call; authorization tests → 13 passed; frontend tests → 8 passed; frontend production build → pass with initial bundle 513.21 kB, 13.21 kB above the existing 500 kB warning budget; OpenAPI drift check → pass.
+- Decisions: the unsigned tenant header only selects which configured tenant secret to verify; a valid HMAC and an existing tenant record are required before ticket creation; `auto_run_on_intake` calls an interface whose current implementation is a no-op pending the M3 worker.
+- Blocked/Risks: Compose, Testcontainers, and hosted CI verification remain pending. Owner command: `./scripts/dev.ps1 verify`.
+- Next: M2-S07 connector contract drift detection.

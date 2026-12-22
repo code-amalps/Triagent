@@ -67,7 +67,9 @@ Roles: **V**iewer, **O**perator, **A**pprover, **Ad**min. Each role includes tho
 | POST | `/tickets` | O | manual create |
 | POST | `/tickets/import` | Ad | multipart JSONL up to 5 MiB / 1,000 rows; labels are ignored; returns imported/skipped counts; idempotent on external_id |
 | POST | `/tickets/{id}/run` | O | `{agentId?}` → 202 `{executionId}` |
-| POST | `/webhooks/tickets` | signed | headers `X-Signature` (HMAC-SHA256 hex of `timestamp.body`), `X-Timestamp`; ±5 min; idempotent on `external_id`; 202 |
+| POST | `/webhooks/tickets` | signed | headers `X-Tenant-Id` (tenant UUID), `X-Signature` (HMAC-SHA256 hex of the exact UTF-8 `timestamp.body` bytes), `X-Timestamp` (Unix seconds); secret configured at `Webhooks:TenantSecrets:<tenant-guid>`; ±5 min; 1 MiB limit; tenant-scoped idempotency on `external_id`; 202 |
+
+Webhook JSON body: `{ "externalId": "helpdesk-ticket-123", "subject": "...", "body": "...", "customerEmail": "customer@example.test" }`. The request's tenant header is accepted only when its signature verifies against that tenant's configured secret. The request body cannot select a tenant. Configure secrets through environment variables such as `Webhooks__TenantSecrets__<tenant-guid>`; never commit real webhook secrets. When tenant `auto_run_on_intake` is enabled, the API calls the intake scheduler interface; M3 supplies the durable worker implementation.
 
 ### Executions and approvals
 | Method | Path | Role | Notes |

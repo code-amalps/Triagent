@@ -13,6 +13,7 @@ using Triagent.Api.Tenancy;
 using Triagent.Api.Authentication;
 using Triagent.Api.Authorization;
 using Triagent.Api.Endpoints;
+using Triagent.Api.Resources;
 using Triagent.Api.Errors;
 using Triagent.Api.Auditing;
 using Triagent.Api.Validation;
@@ -69,6 +70,7 @@ else builder.Services.AddSingleton<IConnectorCredentialProtector>(_ => new AesGc
 builder.Services.AddSingleton<IConnectorDnsResolver, SystemConnectorDnsResolver>();
 builder.Services.AddSingleton<ConnectorAddressGuard>();
 builder.Services.AddSingleton<IConnectorFactory, ConnectorClientFactory>();
+builder.Services.AddSingleton<IIntakeRunScheduler, NoOpIntakeRunScheduler>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IJobTenantScope, JobTenantScope>();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();

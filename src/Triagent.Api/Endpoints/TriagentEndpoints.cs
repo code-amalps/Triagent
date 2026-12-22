@@ -14,5 +14,6 @@ public static class TriagentEndpoints
         app.MapAuditEndpoints();
         app.MapResourceEndpoints();
         app.MapConnectorEndpoints();
+        app.MapWebhookEndpoints();
     }
 }

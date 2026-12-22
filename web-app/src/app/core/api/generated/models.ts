@@ -25,3 +25,5 @@ export type { UpdateTenantRequest } from './models/update-tenant-request';
 export type { UpdateUserRequest } from './models/update-user-request';
 export type { UserIdentityResponse } from './models/user-identity-response';
 export type { UserResponse } from './models/user-response';
+export type { WebhookTicketRequest } from './models/webhook-ticket-request';
+export type { WebhookTicketResponse } from './models/webhook-ticket-response';

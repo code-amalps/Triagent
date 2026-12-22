@@ -31,6 +31,8 @@ export type { UpdateTenantRequest } from './models/update-tenant-request';
 export type { UpdateUserRequest } from './models/update-user-request';
 export type { UserIdentityResponse } from './models/user-identity-response';
 export type { UserResponse } from './models/user-response';
+export type { WebhookTicketRequest } from './models/webhook-ticket-request';
+export type { WebhookTicketResponse } from './models/webhook-ticket-response';
 
 export type { HealthLiveGet$Params as HealthLiveGet$Params } from './fn/triagent-api/health-live-get';
 export { healthLiveGet as healthLiveGet } from './fn/triagent-api/health-live-get';
@@ -94,3 +96,5 @@ export type { ConnectorsIdDelete$Params as ConnectorsIdDelete$Params } from './f
 export { connectorsIdDelete as connectorsIdDelete } from './fn/triagent-api/connectors-id-delete';
 export type { ConnectorsIdTestPost$Params as ConnectorsIdTestPost$Params } from './fn/triagent-api/connectors-id-test-post';
 export { connectorsIdTestPost as connectorsIdTestPost } from './fn/triagent-api/connectors-id-test-post';
+export type { WebhooksTicketsPost$Params as WebhooksTicketsPost$Params } from './fn/triagent-api/webhooks-tickets-post';
+export { webhooksTicketsPost as webhooksTicketsPost } from './fn/triagent-api/webhooks-tickets-post';
