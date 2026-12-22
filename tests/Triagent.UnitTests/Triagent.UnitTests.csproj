@@ -19,5 +19,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Triagent.Api\Triagent.Api.csproj" />
     <ProjectReference Include="..\..\src\Triagent.Infrastructure\Triagent.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Triagent.MockSystems\Triagent.MockSystems.csproj" />
   </ItemGroup>
 </Project>

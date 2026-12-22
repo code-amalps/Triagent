@@ -2,7 +2,7 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-09 — M1-S10 Angular shell authored; hosted CI verification pending.
+**Last updated:** 2026-12-22 — M2-S01 MockSystems authored; Docker and hosted CI verification pending.
 **Overall:** 4/64 stories done · 0/10 gates verified · **Current milestone:** M1
 **Remote:** not yet pushed (see `OPEN_QUESTIONS.md` OQ-004)
 
@@ -79,7 +79,7 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 - [ ] M1-S11 — Isolation suite v1 (AUTHORED: OpenAPI-driven JWT tenant-isolation test covers all GET paths and ID-based reads/writes; Testcontainers verification pending)
 
 ### M2 — Integration hub
-- [ ] M2-S01 — MockSystems service
+- [ ] M2-S01 — MockSystems service (AUTHORED: deterministic connectors, admin controls, billing idempotency, and OpenAPI implemented; hosted CI pending)
 - [ ] M2-S02 — Connector framework
 - [ ] M2-S03 — Four connectors
 - [ ] M2-S04 — Credential protection
@@ -158,6 +158,7 @@ Run from the repository root in PowerShell 7:
 - **M1-S09** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and the Testcontainers seeder-twice/count test, and logs to `evidence/_pending/<UTC-date-time>.log`).
 - **M1-S10** — from the repository root in PowerShell 7: `Push-Location web-app; npm ci --ignore-scripts --no-audit --no-fund; npm run api:gen; npm test; npm run build; npm audit --audit-level=high; Pop-Location`. Then configure `origin`, run `git push -u origin master`, and confirm the hosted frontend CI job passes.
 - **M1-S11** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs the Testcontainers PostgreSQL isolation suite, which reads every GET route from OpenAPI and probes tenant-A IDs with a tenant-B JWT; output goes to `evidence/_pending/<UTC-date-time>.log`).
+- **M2-S01** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and the integration suite; output goes to `evidence/_pending/<UTC-date-time>.log`. Then configure `origin`, push `master`, and confirm hosted CI passes.)
 
 Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records that Docker CLI was unavailable in this environment.
 
@@ -170,11 +171,11 @@ Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records th
 
 ## Next actions
 
-1. M2-S01 MockSystems service
+1. M2-S02 Connector framework
 2. Owner verification for Docker-dependent stories: `./scripts/dev.ps1 verify`
 3. Owner verification for M0-S04/M0-S06/M0-S07/M1-S08/M1-S10: configure `origin`, push `master`, then confirm CI and OpenAPI/frontend checks
 4. Review owner results, promote only evidenced AUTHORED stories, then verify M0 and M1 milestones
-5. Continue with M2-S02 connector framework
+5. Continue with M2-S03 four connectors
 
 ## Known issues
 

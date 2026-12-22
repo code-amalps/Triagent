@@ -1,0 +1,19 @@
+[CmdletBinding()]
+param()
+
+$ErrorActionPreference = 'Stop'
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$project = Join-Path $repoRoot 'src/Triagent.MockSystems/Triagent.MockSystems.csproj'
+$generated = Join-Path $repoRoot 'src/Triagent.MockSystems/obj/openapi/mock_systems_v1.json'
+$destination = Join-Path $repoRoot 'docs/openapi/mock-systems.v1.json'
+
+Push-Location $repoRoot
+try {
+    & dotnet build $project --configuration Release --no-restore -m:1
+    if ($LASTEXITCODE -ne 0) { throw "MockSystems OpenAPI build failed with exit code $LASTEXITCODE." }
+}
+finally { Pop-Location }
+
+if (-not (Test-Path -LiteralPath $generated -PathType Leaf)) { throw "Generated OpenAPI file was not found at '$generated'." }
+Copy-Item -LiteralPath $generated -Destination $destination -Force
+Write-Host "Updated $destination"

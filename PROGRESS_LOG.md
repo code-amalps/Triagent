@@ -174,3 +174,11 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: use real signed Development JWTs and the production tenant-context/auth/authorization/resource endpoint mappings in a TestServer backed by PostgreSQL; seed only the existing synthetic demo tenants; map foreign entity IDs for every OpenAPI ID route and send valid update bodies where the route supports mutation.
 - Blocked/Risks: PostgreSQL-backed isolation assertions need Docker Desktop and remain unverified; hosted CI also needs an `origin` remote.
 - Next: M2-S01 MockSystems service.
+
+## 2026-12-22 08:44 (UTC) — Codex — M2-S01 MockSystems service
+- Stories: M2-S01 (AUTHORED; deterministic helpdesk, CRM, billing, and email sink service; admin reset/state/faults/emails endpoints; billing idempotency; published OpenAPI contract)
+- Commits: pending; no git remote is configured
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 48 passed; MockSystems OpenAPI drift check → pass; package license check → pass. Docker/Compose and hosted CI verification remain unavailable in this environment.
+- Decisions: seed both documented synthetic tenants with 50 customers, 20 products, 150 orders, and 40 subscriptions each; use fixed dates to keep fixtures deterministic; scope billing idempotency by tenant; initialize helpdesk tickets empty and mirror tickets as they are imported; email sink accepts only `.test` recipients.
+- Blocked/Risks: Docker smoke and hosted CI remain unverified. Owner command: `./scripts/dev.ps1 verify`; then configure `origin`, push `master`, and confirm hosted CI.
+- Next: M2-S02 connector framework.
