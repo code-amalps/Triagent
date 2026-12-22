@@ -1,10 +1,9 @@
 import { Routes } from '@angular/router';
 import { authGuard, roleGuard } from './core/auth/auth.guard';
 import { AppShell } from './layout/app-shell';
-import { LoginPage } from './features/auth/login-page';
 
 export const routes: Routes = [
-  { path: 'login', component: LoginPage },
+  { path: 'login', loadComponent: () => import('./features/auth/login-page').then(module => module.LoginPage) },
   {
     path: '', component: AppShell, canActivate: [authGuard], children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },

@@ -234,3 +234,11 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: job payload errors are stored only as safe codes; jobs run inside an ambient tenant scope; unregistered job handlers fail into normal retry/dead-letter flow; the webhook intake scheduler remains a no-op until an execution handler is implemented.
 - Blocked/Risks: queue SQL integration, Compose startup, and hosted CI remain unverified. Owner command: `./scripts/dev.ps1 verify`. Push pending because no git remote is configured.
 - Next: M3-S02 LLM abstraction and providers.
+
+## 2026-12-22 10:32 (UTC) — Codex — Verification checkpoint before M3-S02
+- CI: updated `.github/workflows/ci.yml` to pass `--warnaserror` explicitly on the Release solution build; the workflow already runs on `ubuntu-latest` and includes restore, full solution tests (unit + Testcontainers), frontend build/tests, and both OpenAPI drift checks.
+- Frontend: changed login to a lazy route; removed unused global Angular Material theme/component imports and replaced the small used controls/cards with native semantic markup and local styles. The unchanged 500 kB warning budget now reports an initial bundle of 285.44 kB (main 284.10 kB, styles 1.34 kB), down from 513.21 kB; no warning is emitted.
+- Verification: Release solution build with `--warnaserror` → pass, 0 warnings/errors; frontend tests → 8 passed; frontend production build → pass; API and MockSystems OpenAPI drift checks → pass.
+- Inputs: CI run URL = none yet; owner's full local verify result = not run. No AUTHORED item was promoted because neither input contains passing owner/CI evidence.
+- Guard: 22 AUTHORED items remain unverified (>5). Stop before M3-S02 and await the exact owner commands listed in `STATUS.md → Needs owner verification`.
+- Next: resume M3-S02 only after the unverified AUTHORED count is 5 or fewer.

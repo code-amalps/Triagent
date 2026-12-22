@@ -25,14 +25,14 @@ jobs:
       - name: Restore
         run: dotnet restore Triagent.sln --ignore-failed-sources -m:1
       - name: Build
-        run: dotnet build Triagent.sln --configuration Release --no-restore -m:1
+        run: dotnet build Triagent.sln --configuration Release --no-restore --warnaserror -m:1
       - name: Check OpenAPI drift
         shell: pwsh
         run: ./scripts/check-openapi.ps1 -NoBuild
       - name: Check MockSystems OpenAPI drift
         shell: pwsh
         run: ./scripts/check-mock-systems-openapi.ps1 -NoBuild
-      - name: Test
+      - name: Unit and Testcontainers integration tests
         run: dotnet test Triagent.sln --configuration Release --no-build --no-restore -m:1
       - name: Check tracker integrity
         shell: pwsh

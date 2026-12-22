@@ -1,14 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { AuthStore } from '../../core/auth/auth.store';
 
 @Component({
   selector: 'app-login-page',
-  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [ReactiveFormsModule],
   template: `
     <main class="login-frame">
       <section class="login-panel" aria-labelledby="login-title">
@@ -17,11 +14,11 @@ import { AuthStore } from '../../core/auth/auth.store';
         <h1 id="login-title">Welcome back</h1>
         <p class="intro">Sign in to your workspace to review tickets and agent activity.</p>
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-          <mat-form-field appearance="outline"><mat-label>Workspace slug</mat-label><input matInput formControlName="tenantSlug" autocomplete="organization" required><mat-hint>Provided by your administrator</mat-hint></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>Email</mat-label><input matInput type="email" formControlName="email" autocomplete="username" required></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>Password</mat-label><input matInput type="password" formControlName="password" autocomplete="current-password" required></mat-form-field>
+          <label>Workspace slug<input formControlName="tenantSlug" autocomplete="organization" required><small>Provided by your administrator</small></label>
+          <label>Email<input type="email" formControlName="email" autocomplete="username" required></label>
+          <label>Password<input type="password" formControlName="password" autocomplete="current-password" required></label>
           @if (message()) { <p class="form-error" role="alert">{{ message() }}</p> }
-          <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || auth.busy()">{{ auth.busy() ? 'Signing in…' : 'Sign in' }}</button>
+          <button class="submit-button" type="submit" [disabled]="form.invalid || auth.busy()">{{ auth.busy() ? 'Signing in…' : 'Sign in' }}</button>
         </form>
         <p class="secure-note"><span aria-hidden="true">●</span> Your workspace is isolated to the tenant in your sign-in.</p>
       </section>
@@ -41,7 +38,7 @@ import { AuthStore } from '../../core/auth/auth.store';
     .brand-mark { display:grid; place-items:center; width:2rem; height:2rem; border-radius:.55rem; color:#071a1b; background:var(--accent); }
     .eyebrow { margin:0 0 .75rem; color:var(--accent); font-size:.68rem; font-weight:700; letter-spacing:.13em; }
     h1 { margin:0; font-size:2rem; letter-spacing:-.045em; }.intro { margin:.65rem 0 2rem; color:var(--text-secondary); line-height:1.55; font-size:.9rem; }
-    form { display:grid; gap:.65rem; } mat-form-field { width:100%; } form button { width:100%; height:3rem; margin-top:.3rem; }
+    form { display:grid; gap:.85rem; } label { display:grid; gap:.35rem; color:var(--text-secondary); font-size:.76rem; font-weight:600; } label input { width:100%; min-height:2.8rem; box-sizing:border-box; padding:.6rem .7rem; border:1px solid var(--border); border-radius:.45rem; background:var(--surface); color:var(--text-primary); font:inherit; } label input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; } label small { color:var(--text-muted); font-size:.68rem; font-weight:400; }.submit-button { width:100%; height:3rem; margin-top:.3rem; border:0; border-radius:.45rem; background:var(--accent); color:#071a1b; font:inherit; font-size:.86rem; font-weight:700; cursor:pointer; }.submit-button:disabled { opacity:.6; cursor:wait; }
     .form-error { color:var(--danger); margin:0; font-size:.82rem; }.secure-note { margin-top:1.3rem; color:var(--text-muted); font-size:.73rem; }.secure-note span { color:var(--good); margin-right:.35rem; }
     .login-aside { position:relative; overflow:hidden; min-height:500px; display:flex; flex-direction:column; justify-content:flex-end; padding:3rem; border:1px solid var(--border); border-radius:.9rem; background:linear-gradient(145deg,var(--surface-raised),var(--surface)); }
     .login-aside h2 { position:relative; z-index:1; margin:0; font-size:clamp(2.4rem,5vw,4.2rem); line-height:1.03; letter-spacing:-.06em; }.login-aside>p:not(.eyebrow) { position:relative; z-index:1; max-width:26rem; color:var(--text-secondary); line-height:1.65; }

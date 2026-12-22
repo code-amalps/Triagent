@@ -2,7 +2,7 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-22 — M3-S01 job queue and worker authored; PostgreSQL integration verification pending.
+**Last updated:** 2026-12-22 — verification checkpoint: CI build uses warnings-as-errors; frontend initial bundle is 285.44 kB; owner verification results pending.
 **Overall:** 4/64 stories done · 0/10 gates verified · **Current milestone:** M3
 **Remote:** not yet pushed (see `OPEN_QUESTIONS.md` OQ-004)
 
@@ -75,7 +75,7 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 - [ ] M1-S07 — CRUD APIs (AUTHORED: tenant/user/agent/KB/ticket/tool-policy routes and tests written; Docker integration pending)
 - [ ] M1-S08 — OpenAPI and client contract (AUTHORED: generated spec, Development Scalar UI, and CI drift check written; hosted CI pending)
 - [ ] M1-S09 — Demo seeding (AUTHORED: development-only idempotent seeder and Testcontainers repeat/count test written; Docker verification pending)
-- [ ] M1-S10 — Angular shell (AUTHORED: Angular app, auth shell/guards/interceptors, generated API client, and requested pages implemented; local tests/build pass, hosted CI pending)
+- [ ] M1-S10 — Angular shell (AUTHORED: Angular app, auth shell/guards/interceptors, generated API client, and requested pages implemented; frontend tests pass and the production initial bundle is 285.44 kB under the unchanged 500 kB warning budget; hosted CI pending)
 - [ ] M1-S11 — Isolation suite v1 (AUTHORED: OpenAPI-driven JWT tenant-isolation test covers all GET paths and ID-based reads/writes; Testcontainers verification pending)
 
 ### M2 — Integration hub
@@ -167,6 +167,14 @@ Run from the repository root in PowerShell 7:
 - **M2-S07** — `./scripts/check-mock-systems-openapi.ps1`; then configure `origin`, push `master`, and confirm the backend CI job passes.
 - **M3-S01** — `./scripts/dev.ps1 verify` (requires Docker Desktop; this runs Compose smoke and the PostgreSQL Testcontainers queue concurrency, lease reclaim, retry, and dead-letter checks; output goes to `evidence/_pending/<UTC-date-time>.log`. Then configure `origin`, push `master`, and confirm hosted CI passes.)
 
+## Verification checkpoint — 2026-12-22
+
+- CI run URL: none yet. The `ubuntu-latest` workflow restores, builds Release with `--warnaserror`, checks both OpenAPI documents, runs the full solution test suite (unit and Testcontainers integration projects), and builds/tests the frontend.
+- Owner's full local verify result: not run; no passing verify log was supplied.
+- Local results observed here: Release solution build with `--warnaserror` passed with 0 warnings/errors; API and MockSystems OpenAPI drift checks passed; frontend tests passed (8 tests); frontend production build passed with a 285.44 kB initial bundle (main 284.10 kB, styles 1.34 kB) and no budget warning. The 500 kB warning budget is unchanged. Login and authenticated feature routes use lazy loading.
+- No AUTHORED items were promoted because there is no recorded passing full verify log or hosted CI run.
+- 22 AUTHORED items remain unverified, which exceeds the AUTOPILOT limit of 5. Stop before M3-S02 until owner verification reduces the count to 5 or fewer.
+
 Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records that Docker CLI was unavailable in this environment.
 
 ## Blocked / needs the owner
@@ -178,11 +186,11 @@ Local verification attempt: `evidence/_pending/2026-12-09-084641.log` records th
 
 ## Next actions
 
-1. M3-S02 LLM abstraction and providers
-2. M3-S03 Tool registry and read tools
-3. Owner verification for Docker-dependent stories: `./scripts/dev.ps1 verify`
-4. Owner verification for hosted CI items: configure `origin`, push `master`, then confirm CI and OpenAPI/frontend checks
-5. Review owner results, promote only evidenced AUTHORED stories, then continue M3
+1. Run `./scripts/dev.ps1 doctor` for M0-S02, then `./scripts/dev.ps1 verify` for Docker-dependent AUTHORED items.
+2. Configure `origin`, push `master`, and confirm the GitHub Actions CI workflow passes.
+3. Run the story-specific non-Docker commands in Needs owner verification (including `./scripts/check-mock-systems-openapi.ps1`).
+4. Review recorded owner outputs and promote only items with passing evidence.
+5. Resume M3-S02 once 5 or fewer AUTHORED items remain unverified.
 
 ## Known issues
 

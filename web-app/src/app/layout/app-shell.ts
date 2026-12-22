@@ -1,13 +1,12 @@
 import { Component, computed, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
 import { filter } from 'rxjs';
 import { AuthStore } from '../core/auth/auth.store';
 import { ErrorStore } from '../core/errors/error.store';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, MatButtonModule],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet],
   template: `
     <div class="app-frame">
       <aside class="side-nav" aria-label="Main navigation">
@@ -29,11 +28,11 @@ import { ErrorStore } from '../core/errors/error.store';
         <header class="topbar">
           <div class="breadcrumbs"><span>Workspace</span><span aria-hidden="true">/</span><strong>{{ currentSection() }}</strong></div>
           <div class="topbar-actions">
-            <button mat-button class="theme-button" type="button" (click)="toggleTheme()" [attr.aria-label]="theme() === 'dark' ? 'Use light theme' : 'Use dark theme'">
+            <button class="theme-button" type="button" (click)="toggleTheme()" [attr.aria-label]="theme() === 'dark' ? 'Use light theme' : 'Use dark theme'">
               <span class="theme-glyph" aria-hidden="true">{{ theme() === 'dark' ? '☼' : '◐' }}</span><span>{{ theme() === 'dark' ? 'Light' : 'Dark' }}</span>
             </button>
             <div class="user-menu"><span class="avatar">{{ initials() }}</span><span class="user-copy"><strong>{{ auth.user()?.displayName }}</strong><small>{{ auth.user()?.role }}</small></span></div>
-            <button mat-button class="sign-out" type="button" (click)="signOut()">Sign out</button>
+            <button class="sign-out" type="button" (click)="signOut()">Sign out</button>
           </div>
         </header>
         @if (errors.message()) {
