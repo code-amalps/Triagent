@@ -220,3 +220,10 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: the unsigned tenant header only selects which configured tenant secret to verify; a valid HMAC and an existing tenant record are required before ticket creation; `auto_run_on_intake` calls an interface whose current implementation is a no-op pending the M3 worker.
 - Blocked/Risks: Compose, Testcontainers, and hosted CI verification remain pending. Owner command: `./scripts/dev.ps1 verify`.
 - Next: M2-S07 connector contract drift detection.
+
+## 2026-12-22 10:09 (UTC) — Codex — M2-S07 Connector contract drift detection
+- Stories: M2-S07 (AUTHORED; MockSystems publishes typed response schemas; unit contract test compares six connector DTOs and all used request/response routes against the committed OpenAPI contract; CI runs the MockSystems OpenAPI drift check)
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 55 passed, including the focused schema drift test; API and MockSystems OpenAPI drift checks → pass; package license check → pass; tracker check → pass.
+- Decisions: response DTOs are schema-checked by exact property sets; request route schemas are checked for expected payload property sets; generated OpenAPI remains the source of truth, and the build drift check detects unpublished MockSystems changes.
+- Blocked/Risks: hosted CI cannot be observed without a configured remote. Owner command: `./scripts/check-mock-systems-openapi.ps1`; after configuring `origin` and pushing, confirm the backend CI job passes.
+- Next: M3-S01 job queue and worker.

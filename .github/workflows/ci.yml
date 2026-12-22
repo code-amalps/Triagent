@@ -29,6 +29,9 @@ jobs:
       - name: Check OpenAPI drift
         shell: pwsh
         run: ./scripts/check-openapi.ps1 -NoBuild
+      - name: Check MockSystems OpenAPI drift
+        shell: pwsh
+        run: ./scripts/check-mock-systems-openapi.ps1 -NoBuild
       - name: Test
         run: dotnet test Triagent.sln --configuration Release --no-build --no-restore -m:1
       - name: Check tracker integrity
