@@ -182,3 +182,11 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: seed both documented synthetic tenants with 50 customers, 20 products, 150 orders, and 40 subscriptions each; use fixed dates to keep fixtures deterministic; scope billing idempotency by tenant; initialize helpdesk tickets empty and mirror tickets as they are imported; email sink accepts only `.test` recipients.
 - Blocked/Risks: Docker smoke and hosted CI remain unverified. Owner command: `./scripts/dev.ps1 verify`; then configure `origin`, push `master`, and confirm hosted CI.
 - Next: M2-S02 connector framework.
+
+## 2026-12-22 09:12 (UTC) — Codex — M2-S02 Connector framework
+- Stories: M2-S02 (AUTHORED; `IConnector`/factory contracts, per-connector timeout, bounded retry for GET and idempotent writes, HTTP(S) allowlist, DNS-resolved private-address blocking, DNS-pinned sockets, and redirect suppression implemented)
+- Commits: pending; no git remote is configured
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 51 passed, including SSRF address/scheme checks, retry safety, origin validation, and timeout behavior.
+- Decisions: reject private and special-use DNS answers unless `AllowPrivateNetworks` is explicit; repeat the address policy in the socket connection callback to close the DNS rebinding gap; retry only safe GETs and writes carrying an idempotency key; use no new package dependencies.
+- Blocked/Risks: Docker smoke and hosted CI remain unverified. Owner command: `./scripts/dev.ps1 verify`; then configure `origin`, push `master`, and confirm hosted CI.
+- Next: M2-S03 four connectors.
