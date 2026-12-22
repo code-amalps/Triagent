@@ -190,3 +190,11 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: reject private and special-use DNS answers unless `AllowPrivateNetworks` is explicit; repeat the address policy in the socket connection callback to close the DNS rebinding gap; retry only safe GETs and writes carrying an idempotency key; use no new package dependencies.
 - Blocked/Risks: Docker smoke and hosted CI remain unverified. Owner command: `./scripts/dev.ps1 verify`; then configure `origin`, push `master`, and confirm hosted CI.
 - Next: M2-S03 four connectors.
+
+## 2026-12-22 09:38 (UTC) — Codex — M2-S03 Four connectors
+- Stories: M2-S03 (AUTHORED; typed helpdesk, CRM, billing, and email clients map agent-design operations to explicit tenant-scoped DTOs; MockSystems contract tests exercise the operations)
+- Commits: pending; no git remote is configured
+- Verification: Release solution build → pass, 0 warnings/errors; unit tests → 52 passed, including a TestServer contract test for all four connectors, billing idempotency, and stateful credit/subscription operations; MockSystems OpenAPI drift check → pass.
+- Decisions: connector instances receive an explicit configured tenant namespace and escape it as a path segment; helpdesk tickets mirror imports; order lookup enforces a maximum of 10; credits and subscription cancellation update MockSystems state; email outbox records the tenant.
+- Blocked/Risks: Docker smoke and hosted CI remain unverified. Owner command: `./scripts/dev.ps1 verify`; then configure `origin`, push `master`, and confirm hosted CI.
+- Next: M2-S04 credential protection.

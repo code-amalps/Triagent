@@ -211,6 +211,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -635,6 +647,16 @@
         "tags": [
           "Email"
         ],
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -658,6 +680,10 @@
       "CancellationRequest": {
         "type": "object",
         "properties": {
+          "effective": {
+            "type": "string",
+            "default": "period_end"
+          },
           "reasonCode": {
             "type": "string",
             "default": "other"

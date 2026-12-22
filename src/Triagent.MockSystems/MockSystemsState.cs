@@ -2,14 +2,14 @@ using System.Collections.Concurrent;
 
 namespace Triagent.MockSystems;
 
-public sealed record Customer(string Id, string Email, string Plan, string Status);
+public sealed record Customer(string Id, string Email, string Plan, string Status, decimal CreditBalance = 0);
 public sealed record Product(string Id, string Name, decimal Price);
 public sealed record Order(string Id, string CustomerId, string ProductId, string Status, DateOnly DeliveryDate, decimal Total, decimal Refunded = 0);
-public sealed record Subscription(string Id, string CustomerId, string Status, decimal MonthlyAmount, DateOnly RenewalDate);
+public sealed record Subscription(string Id, string CustomerId, string Status, decimal MonthlyAmount, DateOnly RenewalDate, string? CancellationEffective = null, string? CancellationReasonCode = null);
 public sealed record Ticket(string Id, string ExternalId, string CustomerEmail, string Subject, string Status, string Priority, string[] Tags, string[] Notes, string[] Replies);
-public sealed record EmailMessage(string Id, string To, string Subject, string Body, DateTimeOffset SentAt);
+public sealed record EmailMessage(string Id, string Tenant, string To, string Subject, string Body, DateTimeOffset SentAt);
 public sealed record FaultSettings(int LatencyMs = 0, double ErrorRate = 0, bool Outage = false);
-public sealed record BillingResult(string Operation, string ResourceId, decimal Amount, string Status);
+public sealed record BillingResult(string Operation, string ResourceId, decimal Amount, string Status, string? ReasonCode, string? Effective);
 
 public sealed class MockSystemsState
 {
@@ -54,7 +54,7 @@ public sealed class MockSystemsState
     public IReadOnlyList<Customer> Customers(string tenant) { lock (_sync) return Get(tenant)?.Customers.ToArray() ?? []; }
     public Customer? FindCustomer(string tenant, string email) { lock (_sync) return Get(tenant)?.Customers.FirstOrDefault(x => string.Equals(x.Email, email, StringComparison.OrdinalIgnoreCase)); }
     public IReadOnlyList<Product> Products(string tenant) { lock (_sync) return Get(tenant)?.Products.ToArray() ?? []; }
-    public IReadOnlyList<Order> Orders(string tenant, string? customerId = null) { lock (_sync) return Get(tenant)?.Orders.Where(x => customerId is null || x.CustomerId == customerId).ToArray() ?? []; }
+    public IReadOnlyList<Order> Orders(string tenant, string? customerId = null, int? limit = null) { lock (_sync) return Get(tenant)?.Orders.Where(x => customerId is null || x.CustomerId == customerId).Take(limit ?? int.MaxValue).ToArray() ?? []; }
     public IReadOnlyList<Subscription> Subscriptions(string tenant, string? customerId = null) { lock (_sync) return Get(tenant)?.Subscriptions.Where(x => customerId is null || x.CustomerId == customerId).ToArray() ?? []; }
     public IReadOnlyList<Ticket> Tickets(string tenant) { lock (_sync) return Get(tenant)?.Tickets.ToArray() ?? []; }
 
@@ -85,12 +85,12 @@ public sealed class MockSystemsState
 
     public Ticket? AddNote(string tenant, string id, string note) => ChangeTicket(tenant, id, t => t with { Notes = [.. t.Notes, note] });
     public Ticket? AddReply(string tenant, string id, string reply) => ChangeTicket(tenant, id, t => t with { Replies = [.. t.Replies, reply] });
-    public EmailMessage SendEmail(string to, string subject, string body)
+    public EmailMessage SendEmail(string tenant, string to, string subject, string body)
     {
-        var message = new EmailMessage(Guid.NewGuid().ToString("N"), to, subject, body, DateTimeOffset.UtcNow); _emails.Enqueue(message); return message;
+        var message = new EmailMessage(Guid.NewGuid().ToString("N"), tenant, to, subject, body, DateTimeOffset.UtcNow); _emails.Enqueue(message); return message;
     }
 
-    public (BillingResult Result, bool Duplicate) ApplyBilling(string tenant, string key, string operation, string resourceId, decimal amount)
+    public (BillingResult Result, bool Duplicate) ApplyBilling(string tenant, string key, string operation, string resourceId, decimal amount, string? reasonCode = null, string? effective = null)
     {
         if (string.IsNullOrWhiteSpace(key) || key.Length > 200) throw new ArgumentException("A valid Idempotency-Key header is required.", nameof(key));
         lock (_sync)
@@ -107,18 +107,22 @@ public sealed class MockSystemsState
             else if (operation == "cancel_subscription")
             {
                 var index = data.Subscriptions.FindIndex(x => x.Id == resourceId);
-                if (index < 0 || data.Subscriptions[index].Status != "active") throw new InvalidOperationException("Only an active subscription in this tenant can be cancelled.");
-                data.Subscriptions[index] = data.Subscriptions[index] with { Status = "cancelled" };
+                if (index < 0 || data.Subscriptions[index].Status != "active" || (effective is not "now" and not "period_end")) throw new InvalidOperationException("Only an active subscription in this tenant can be cancelled with effective now or period_end.");
+                data.Subscriptions[index] = effective == "now"
+                    ? data.Subscriptions[index] with { Status = "cancelled", CancellationEffective = effective, CancellationReasonCode = reasonCode }
+                    : data.Subscriptions[index] with { CancellationEffective = effective, CancellationReasonCode = reasonCode };
             }
             else if (operation == "credit")
             {
-                if (!data.Customers.Any(x => x.Id == resourceId) || amount <= 0) throw new InvalidOperationException("A positive credit amount and customer in this tenant are required.");
+                var index = data.Customers.FindIndex(x => x.Id == resourceId);
+                if (index < 0 || amount <= 0) throw new InvalidOperationException("A positive credit amount and customer in this tenant are required.");
+                data.Customers[index] = data.Customers[index] with { CreditBalance = data.Customers[index].CreditBalance + amount };
             }
             else
             {
                 throw new InvalidOperationException("Unsupported billing operation.");
             }
-            var result = new BillingResult(operation, resourceId, amount, "accepted"); _idempotency.Add(scopedKey, result); return (result, false);
+            var result = new BillingResult(operation, resourceId, amount, "accepted", reasonCode, effective); _idempotency.Add(scopedKey, result); return (result, false);
         }
     }
 
