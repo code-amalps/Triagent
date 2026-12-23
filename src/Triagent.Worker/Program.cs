@@ -6,6 +6,7 @@ using Triagent.Application.Tenancy;
 using Triagent.Infrastructure.Connectors;
 using Triagent.Infrastructure.Jobs;
 using Triagent.Infrastructure.Llm;
+using Triagent.Infrastructure.Orchestration;
 using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Telemetry;
 using Triagent.Infrastructure.Tools;
@@ -30,6 +31,9 @@ builder.Services.AddSingleton<ConnectorAddressGuard>();
 builder.Services.AddSingleton<IConnectorFactory, ConnectorClientFactory>();
 builder.Services.AddTriagentTools();
 builder.Services.AddTriagentLlm(builder.Configuration);
+builder.Services.AddTriagentOrchestration(builder.Configuration);
+builder.Services.AddScoped<IJobHandler, RunExecutionJobHandler>();
+builder.Services.AddScoped<IJobHandler, ResumeExecutionJobHandler>();
 builder.Services.AddHostedService<Worker>();
 
 var host = builder.Build();

@@ -275,4 +275,73 @@ public sealed class LlmStructuredServiceTests
         client.Requests.ShouldBeEmpty();
         recorder.Records.ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task MaxAttempts_one_returns_invalid_output_after_a_single_call_without_repair()
+    {
+        var client = new ScriptedMockLlmClient();
+        client.Enqueue(LlmTestHelpers.InvalidClassificationJson, 10, 5, "gpt-test");
+        var options = LlmTestHelpers.PricedOptions("gpt-test");
+        var recorder = new RecordingLlmCallRecorder();
+        var service = LlmTestHelpers.CreateService(client, recorder, options);
+
+        var result = await service.CompleteAsync<LlmClassification>(
+            LlmTestHelpers.ClassificationRequest() with { MaxAttempts = 1 });
+
+        result.Success.ShouldBeFalse();
+        result.Value.ShouldBeNull();
+        result.FailureCode.ShouldBe(LlmFailureCodes.InvalidOutput);
+        result.Error.ShouldNotBeNull();
+        result.Error.ShouldContain("$.category");
+        result.Calls.Count.ShouldBe(1);
+        result.Calls[0].Status.ShouldBe(LlmCallStatuses.InvalidOutput);
+        client.Requests.Count.ShouldBe(1);
+        client.Requests[0].Messages.Count.ShouldBe(1);
+        recorder.Records.Count.ShouldBe(1);
+        recorder.Records[0].Status.ShouldBe(LlmCallStatuses.InvalidOutput);
+    }
+
+    [Fact]
+    public async Task MaxAttempts_explicit_two_still_repairs_once()
+    {
+        var client = new ScriptedMockLlmClient();
+        client.Enqueue(LlmTestHelpers.InvalidClassificationJson, 10, 5, "gpt-test");
+        client.Enqueue(LlmTestHelpers.ValidClassificationJson, 12, 6, "gpt-test");
+        var options = LlmTestHelpers.PricedOptions("gpt-test");
+        var recorder = new RecordingLlmCallRecorder();
+        var service = LlmTestHelpers.CreateService(client, recorder, options);
+
+        var result = await service.CompleteAsync<LlmClassification>(
+            LlmTestHelpers.ClassificationRequest() with { MaxAttempts = 2 });
+
+        result.Success.ShouldBeTrue();
+        result.FailureCode.ShouldBeNull();
+        result.Calls.Count.ShouldBe(2);
+        result.Calls[0].Status.ShouldBe(LlmCallStatuses.InvalidOutput);
+        result.Calls[1].Status.ShouldBe(LlmCallStatuses.Ok);
+        client.Requests.Count.ShouldBe(2);
+        client.Requests[1].Messages.Count.ShouldBe(3);
+        client.Requests[1].Messages[2].Content.ShouldContain("previous response was invalid");
+        recorder.Records.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Out_of_range_MaxAttempts_is_rejected_before_calling_the_provider()
+    {
+        var client = new ScriptedMockLlmClient();
+        var recorder = new RecordingLlmCallRecorder();
+        var options = new LlmOptions { Provider = LlmProviders.ScriptedMock };
+        var service = LlmTestHelpers.CreateService(client, recorder, options);
+        var valid = LlmTestHelpers.ClassificationRequest();
+
+        await Should.ThrowAsync<ArgumentOutOfRangeException>(() => service.CompleteAsync<LlmClassification>(
+            valid with { MaxAttempts = 0 }));
+        await Should.ThrowAsync<ArgumentOutOfRangeException>(() => service.CompleteAsync<LlmClassification>(
+            valid with { MaxAttempts = 3 }));
+        await Should.ThrowAsync<ArgumentOutOfRangeException>(() => service.CompleteAsync<LlmClassification>(
+            valid with { MaxAttempts = -1 }));
+
+        client.Requests.ShouldBeEmpty();
+        recorder.Records.ShouldBeEmpty();
+    }
 }

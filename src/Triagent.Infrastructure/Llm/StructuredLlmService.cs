@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Triagent.Application.Llm;
+using Triagent.Application.Orchestration;
 
 namespace Triagent.Infrastructure.Llm;
 
@@ -24,8 +25,11 @@ public sealed class StructuredLlmService(
         var provider = client.Provider;
         var messages = request.Messages.ToList();
         var calls = new List<LlmCallSummary>();
+        var maxAttempts = request.MaxAttempts ?? OrchestrationLimits.MaxStructuredAttempts;
+        if (maxAttempts is < 1 or > OrchestrationLimits.MaxStructuredAttempts)
+            throw new ArgumentOutOfRangeException(nameof(request), $"LLM MaxAttempts must be between 1 and {OrchestrationLimits.MaxStructuredAttempts}.");
 
-        for (var attempt = 0; attempt < 2; attempt++)
+        for (var attempt = 0; attempt < maxAttempts; attempt++)
         {
             var redactedPrompt = LlmPromptRedactor.BuildRedactedPrompt(request.SystemPrompt, messages);
             var promptHash = LlmPromptRedactor.Hash(redactedPrompt);
@@ -89,7 +93,7 @@ public sealed class StructuredLlmService(
                 pricing, Math.Max(0, completion.LatencyMs), promptHash, redactedPrompt, completion.Content, cancellationToken);
             calls.Add(ToSummary(invalidRecord));
 
-            if (attempt == 0)
+            if (attempt < maxAttempts - 1)
             {
                 if (!string.IsNullOrEmpty(completion.Content))
                     messages.Add(new LlmMessage("assistant", completion.Content));

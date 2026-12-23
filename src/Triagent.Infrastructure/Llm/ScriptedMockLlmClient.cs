@@ -28,6 +28,7 @@ public sealed class ScriptedMockLlmClient : ILlmClient
     public int Remaining => _responses.Count;
     public IReadOnlyList<LlmRequest> Requests => _requests.ToArray();
 
+    public void Clear() { while (_responses.TryDequeue(out _)) { } }
     public void Enqueue(ScriptedLlmResponse response) => _responses.Enqueue(response);
     public void Enqueue(string content, int promptTokens = 0, int completionTokens = 0, string? model = null) =>
         _responses.Enqueue(ScriptedLlmResponse.Json(content, promptTokens, completionTokens, model));

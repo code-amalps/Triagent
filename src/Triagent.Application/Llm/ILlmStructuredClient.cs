@@ -14,7 +14,8 @@ public sealed record LlmStructuredRequest(
     IReadOnlyList<LlmMessage> Messages,
     double Temperature,
     int MaxTokens,
-    LlmResponseSchema ResponseSchema);
+    LlmResponseSchema ResponseSchema,
+    int? MaxAttempts = null);
 
 public sealed record LlmCallRecord(
     Guid Id,

@@ -2,8 +2,8 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-22 - M3-S04 KB retrieval verified with seeded relevance, top-k, and tenant-scope tests; 155 unit tests and 14 integration tests passed.
-**Overall:** 28/65 stories done · 0/10 gates verified · **Current milestone:** M3
+**Last updated:** 2026-12-23 - M3-S05 Orchestrator verified with scripted-mock scenarios for every path, resume-from-each-step tests, limit/default-agent tests, Worker job handler tests, and DI validation tests; 234 unit tests and 14 integration tests passed.
+**Overall:** 29/65 stories done · 0/10 gates verified · **Current milestone:** M3
 **Remote:** no remote is visible in this checkout (`git remote -v` is empty); push pending (OQ-004).
 
 **Status vocabulary:** `TODO` · `IN-PROGRESS` · `DONE` (implemented + tests pass locally) · `VERIFIED` (evidence committed in `evidence/`) · `AUTHORED` (written but cannot be verified in the build environment) · `NOT IMPLEMENTED` (planned; implementation has not started) · `BLOCKED` (needs a human action; say which)
@@ -29,7 +29,7 @@ Compose startup, seeded demo, and the Testcontainers suite passed locally; see `
 | M0 | Foundations | 6/7 | IN-PROGRESS | — | — |
 | M1 | Core platform | 11/11 | IN-PROGRESS | — | — |
 | M2 | Integration hub | 7/7 | IN-PROGRESS | — | — |
-| M3 | Agent execution | 4/9 | IN-PROGRESS | - | - |
+| M3 | Agent execution | 5/9 | IN-PROGRESS | - | - |
 | M4 | Safety layer | 0/10 | TODO | — | — |
 | M5 | Reliability | 0/6 | TODO | — | — |
 | M6 | Evaluation and analytics | 0/7 | TODO | — | — |
@@ -92,7 +92,7 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 - [x] M3-S02 - LLM abstraction and providers (VERIFIED: verified with mock and scripted providers; OpenAI-compatible and Azure clients not yet exercised against a real endpoint; redaction covers emails and phones only. Provider fake-HTTP, structured-output validation and one repair retry, pricing, and DI tests plus PostgreSQL `llm_calls` capture/redaction/tenant-scope integration test passed; 104 unit + 12 integration; see `evidence/2026-12-22/llm-tests.log`)
 - [x] M3-S03 — Tool registry and read tools (VERIFIED: code-defined 12-tool registry with JSON schemas, risk levels, approval defaults, and shared plan-eligible list; connector/KB read tools and WriteLow helpdesk tools execute with tenant-scoped connector lookup and safe error mapping; WriteMedium/WriteHigh return `NotEnabledYet` before validation or lookup; `GET /tools`, OpenAPI/client regeneration, unit and PostgreSQL KB-search integration tests passed; 153 unit + 13 integration; see `evidence/2026-12-22/tool-tests.log`)
 - [x] M3-S04 — KB retrieval (VERIFIED: PostgreSQL English FTS uses weighted title/tags/body vectors ranked by `ts_rank` with a deterministic title tie-break; top-k is bounded and defaulted (tool default 5, max 5; service and API 1–20) and tenant scope is enforced by the EF query filter; the `kb.search` tool and `GET /kb/search` share `IKnowledgeBaseSearch`; seeded-KB relevance sanity tests, endpoint validation/role tests, and seeded top-k/tenant-isolation integration tests passed; 155 unit + 14 integration; see `evidence/2026-12-22/kb-tests.log`)
-- [ ] M3-S05 — Orchestrator
+- [x] M3-S05 - Orchestrator (VERIFIED: state machine over the 10 persisted steps (`Classify`, `Retrieve`, `Lookup`, `Plan`, `PolicyCheck`, `ApprovalWait`, `ToolCall`, `Compose`, `Reply`, `Finalize`) with persisted inputs/outputs and idempotency keys; resumable from each step without repeating completed LLM/retrieval/tool steps; default enabled agent selected deterministically, snapshotted, and used across resume; limits enforced for 5 LLM calls/execution, token budget before and after calls, active execution seconds (human approval wait excluded), and 3 actions; abstain/escalate paths for low confidence, `other`, `suspected_injection`, plan escalation, policy block, rejected/expired/tampered approvals, missing customer, LLM/retrieval/tool failure, limit hits, and missing default agent; fail-closed pre-M4 policy check (`POL-001/002/003/004`, `POL-050`, `POL-051`, `POL-OVERRIDE`) with approvals bound to canonical tool+args hashes; `helpdesk.add_reply` approval pause/resume; Worker `RunExecution`/`ResumeExecution` job handlers and validated `Limits` config. Pre-M4 boundary: the production `ToolExecutor` still returns `NotEnabledYet` for WriteMedium/WriteHigh, so approved refund/reply writes fail honestly in the Worker until the M4 tool gateway; tests use a fake executor to prove the full approved flow. Scripted-mock scenario, limit, default-agent, resume-from-each-step, cancellation/resume, LLM `MaxAttempts`, job-handler, and DI tests passed with 234 unit + 14 integration; see `evidence/2026-12-23/orchestrator-tests.log`)
 - [ ] M3-S06 — Execution APIs and live updates
 - [ ] M3-S07 — Execution UI
 - [ ] M3-S08 — Heuristic mock quality
@@ -141,6 +141,8 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 
 The code is written; hosted CI or story-specific verification is still required for the items listed below.
 
+- **M0-S04 - CI pipeline** - workflow is authored; no hosted CI run URL/result is available in this checkout (OQ-004).
+
 ## Planned but not implemented
 
 - **M3-S09 — Gated live-provider smoke test** — `NOT IMPLEMENTED`. Requires explicit live-provider opt-in environment variables (provider, endpoint/model, credentials, and a positive spend cap); refuses otherwise and makes no network call. Must refuse a call that would exceed the spend cap and record provider, model, tokens, and estimated spend in a local ledger under `.tmp/`. Never run automatically; no live-provider smoke test was executed in this build.
@@ -167,6 +169,15 @@ Run from the repository root in PowerShell 7:
 - 1 AUTHORED item remains: M0-S04 has no hosted CI run result. The AUTOPILOT guard is satisfied (1 ≤ 5), so resume at M3-S05 (Orchestrator). M3-S09 is tracked as `NOT IMPLEMENTED` and was not executed.
 - Evidence logs were moved out of `evidence/_pending/` into dated folders (`evidence/2026-12-09/` and `evidence/2026-12-22/`) and local usernames, hostnames, absolute paths, and secret-like values were redacted. The 2026-12-09 logs are historical failures recorded before Docker Desktop was available.
 
+## Verification checkpoint - 2026-12-23
+
+- Hosted CI run URL/result: none provided; `git remote -v` is still empty in this checkout, so no hosted run can be looked up and push remains pending (OQ-004). M0-S04 remains `AUTHORED`.
+- Verified by passing recorded local output since the previous checkpoint (1 new story): M3-S05. Total verified stories: 25. M0-S01, M0-S05, M1-S04, and M1-S05 remain ticked `[x]` as done without a separate evidence file.
+- Local M3-S05 verification: Release solution build with `-warnaserror` passed (0 warnings, 0 errors); 234 unit tests and 14 integration tests passed. New coverage: 24 orchestrator scenario tests (approval hash, order-status and refund flows with reply approval pause/approve, approvals non-disableable, tenant override, rejection, expiry, tampered hash, low-confidence abstain, tenant threshold and `other` abstain, suspected injection, plan escalate, policy blocks, invalid LLM output with/without repair, provider failure, lookup tool failure, customer not found, partial second-action failure, subscription cancel, customer-only categories, tenant scoping); limit tests (LLM call limit, token budget after and before a call, active execution time limit, human approval wait excluded from time limit, max-actions limit, multi-approval wait/rejection, policy change blocked on resume, KB retrieval failure); default-agent tests (missing/disabled default `no_default_agent` with no LLM calls, deterministic selection and frozen snapshot across resume); resume-from-each-step tests for all 10 steps proving completed LLM/retrieval/tool work is not repeated; cancellation during Compose followed by resume without repeating completed work; StructuredLlmService `MaxAttempts` 1/2/out-of-range tests; Worker `RunExecution`/`ResumeExecution` handler and job-processor tests; orchestration DI/options validation tests. Output: `evidence/2026-12-23/orchestrator-tests.log`.
+- Pre-M4 boundary recorded for M3-S05: the orchestrator enforces fail-closed policy and approval gating, but the production `ToolExecutor` returns `NotEnabledYet` for WriteMedium/WriteHigh until the M4 tool gateway lands. Approved refund/reply writes therefore fail honestly in the Worker today; the full approved flow is proven with a fake tool executor in unit tests. `helpdesk.add_reply` is approved by default (`POL-051`) and is exempt from `POL-003` only in the reply stage because API-validated agent `allowedTools` are restricted to plan-eligible tools.
+- Local M3-S05 checks: `./scripts/check-tracker.ps1`, `./scripts/check-openapi.ps1 -NoBuild`, and `./scripts/check-mock-systems-openapi.ps1 -NoBuild` passed; no public API or frontend contract changed in this story, so the web-app npm block was not rerun. Output: `evidence/2026-12-23/orchestrator-checks.log`.
+- 1 AUTHORED item remains: M0-S04 has no hosted CI run result. The AUTOPILOT guard is satisfied (1 <= 5), so resume at M3-S06 (Execution APIs and live updates). M3-S09 remains `NOT IMPLEMENTED` and was not executed.
+
 ## Blocked / needs the owner
 
 - Restore the remote in this checkout before pushing; owner reports it is configured and pushed, but `git remote -v` is empty here — OQ-004
@@ -177,7 +188,7 @@ Run from the repository root in PowerShell 7:
 ## Next actions
 
 1. Restore `origin`, push the current branch, and record the GitHub Actions CI URL/result for M0-S04.
-2. Continue AUTOPILOT at M3-S05 (Orchestrator); keep tracker updates in story-sized commits.
+2. Continue AUTOPILOT at M3-S06 (Execution APIs and live updates); keep tracker updates in story-sized commits.
 3. Push after each story when a remote is visible in this checkout.
 4. Implement the planned E2E suite under M7-S03; until then `dev.ps1 verify` reports `NOT IMPLEMENTED`.
 5. Run the real-model eval (G4b) and Azure deployment verification when owner credentials/subscription exist (OQ-002, OQ-003).
