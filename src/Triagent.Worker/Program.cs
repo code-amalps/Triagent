@@ -31,6 +31,8 @@ builder.Services.AddSingleton<ConnectorAddressGuard>();
 builder.Services.AddSingleton<IConnectorFactory, ConnectorClientFactory>();
 builder.Services.AddTriagentTools();
 builder.Services.AddTriagentLlm(builder.Configuration);
+builder.Services.AddScoped<Triagent.Application.Orchestration.IExecutionEventPublisher,
+    Triagent.Infrastructure.Orchestration.PgNotifyExecutionEventPublisher>();
 builder.Services.AddTriagentOrchestration(builder.Configuration);
 builder.Services.AddScoped<IJobHandler, RunExecutionJobHandler>();
 builder.Services.AddScoped<IJobHandler, ResumeExecutionJobHandler>();

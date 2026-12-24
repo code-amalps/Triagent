@@ -72,7 +72,78 @@ public sealed class WebhookEndpointTests
         tickets[0].TenantId.ShouldBe(TenantId);
         tickets[0].Source.ShouldBe("webhook");
         tickets[0].ExternalId.ShouldBe("helpdesk-ticket-123");
-        scheduler.Scheduled.ShouldBe([(TenantId, tickets[0].Id)]);
+        var scheduled = scheduler.Scheduled.ShouldHaveSingleItem();
+        scheduled.TenantId.ShouldBe(TenantId);
+        scheduled.TicketId.ShouldBe(tickets[0].Id);
+        scheduled.CorrelationId.ShouldNotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public async Task Webhook_auto_run_defaults_on_for_missing_setting_and_is_disabled_only_by_explicit_false()
+    {
+        var scheduler = new RecordingIntakeRunScheduler();
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        var databaseName = Guid.NewGuid().ToString("N");
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [$"Webhooks:TenantSecrets:{TenantId:D}"] = Secret
+        });
+        builder.Services.AddDbContext<TriagentDbContext>(options => options.UseInMemoryDatabase(databaseName));
+        builder.Services.RemoveAll<TriagentDbContext>();
+        builder.Services.AddScoped<TriagentDbContext>(services => new WebhookTestDbContext(
+            services.GetRequiredService<DbContextOptions<TriagentDbContext>>()));
+        builder.Services.AddSingleton<TimeProvider>(new FrozenTimeProvider(now));
+        builder.Services.AddSingleton<IIntakeRunScheduler>(scheduler);
+        await using var app = builder.Build();
+        app.MapWebhookEndpoints();
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+
+        async Task SetTenantSettingsAsync(string json)
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<TriagentDbContext>();
+            var tenant = await db.Tenants.SingleOrDefaultAsync(row => row.Id == TenantId);
+            if (tenant is null)
+            {
+                db.Tenants.Add(new Tenant { Id = TenantId, Name = "Synthetic Tenant", Slug = "synthetic", Settings = JsonDocument.Parse(json), CreatedAt = now });
+            }
+            else
+            {
+                tenant.Settings = JsonDocument.Parse(json);
+            }
+            await db.SaveChangesAsync();
+        }
+
+        async Task<HttpStatusCode> SendTicketAsync(string externalId)
+        {
+            var json = $$"""{"externalId":"{{externalId}}","subject":"Billing question","body":"Please check my synthetic invoice.","customerEmail":"customer@example.test"}""";
+            return (await SendAsync(client, json, now, Sign(json, now))).StatusCode;
+        }
+
+        // FR-004: webhook intake defaults to auto-run when the tenant setting is absent.
+        await SetTenantSettingsAsync("{}");
+        (await SendTicketAsync("ticket-default")).ShouldBe(HttpStatusCode.Accepted);
+        scheduler.Scheduled.Count.ShouldBe(1);
+
+        // Explicit false disables auto-run for webhook intake.
+        await SetTenantSettingsAsync("""{"auto_run_on_intake":false}""");
+        (await SendTicketAsync("ticket-disabled")).ShouldBe(HttpStatusCode.Accepted);
+        scheduler.Scheduled.Count.ShouldBe(1);
+
+        // Explicit true keeps auto-run enabled.
+        await SetTenantSettingsAsync("""{"auto_run_on_intake":true}""");
+        (await SendTicketAsync("ticket-enabled")).ShouldBe(HttpStatusCode.Accepted);
+        scheduler.Scheduled.Count.ShouldBe(2);
+
+        await using var verifyScope = app.Services.CreateAsyncScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<TriagentDbContext>();
+        var scheduledTickets = await verifyDb.Tickets.Where(ticket => ticket.ExternalId == "ticket-default" || ticket.ExternalId == "ticket-enabled")
+            .OrderBy(ticket => ticket.ExternalId).Select(ticket => ticket.Id).ToListAsync();
+        scheduler.Scheduled.Select(item => item.TicketId).ShouldBe(scheduledTickets, ignoreOrder: true);
+        scheduler.Scheduled.ShouldAllBe(item => !string.IsNullOrWhiteSpace(item.CorrelationId));
     }
 
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string json, DateTimeOffset timestamp, string signature)
@@ -121,10 +192,10 @@ public sealed class WebhookEndpointTests
 
     private sealed class RecordingIntakeRunScheduler : IIntakeRunScheduler
     {
-        public List<(Guid TenantId, Guid TicketId)> Scheduled { get; } = [];
-        public ValueTask EnqueueTicketRunAsync(Guid tenantId, Guid ticketId, CancellationToken cancellationToken)
+        public List<(Guid TenantId, Guid TicketId, string CorrelationId)> Scheduled { get; } = [];
+        public ValueTask EnqueueTicketRunAsync(Guid tenantId, Guid ticketId, string correlationId, CancellationToken cancellationToken)
         {
-            Scheduled.Add((tenantId, ticketId));
+            Scheduled.Add((tenantId, ticketId, correlationId));
             return ValueTask.CompletedTask;
         }
     }

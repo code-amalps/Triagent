@@ -21,6 +21,8 @@ public static class OrchestrationServiceCollectionExtensions
         services.AddSingleton(options);
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<IAuditLog, AuditLogService>();
+        services.TryAddSingleton<IExecutionEventPublisher>(NoOpExecutionEventPublisher.Instance);
+        services.TryAddScoped<IExecutionPreparer, ExecutionPreparer>();
         services.TryAddScoped<IExecutionOrchestrator, ExecutionOrchestrator>();
         return services;
     }

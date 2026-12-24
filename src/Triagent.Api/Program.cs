@@ -13,6 +13,8 @@ using Triagent.Api.Tenancy;
 using Triagent.Api.Authentication;
 using Triagent.Api.Authorization;
 using Triagent.Api.Endpoints;
+using Triagent.Api.Jobs;
+using Triagent.Api.Realtime;
 using Triagent.Api.Resources;
 using Triagent.Api.Errors;
 using Triagent.Api.Auditing;
@@ -21,7 +23,11 @@ using FluentValidation;
 using Triagent.Application.Tenancy;
 using Triagent.Application.Auditing;
 using Triagent.Application.Connectors;
+using Triagent.Application.Jobs;
+using Triagent.Application.Orchestration;
 using Triagent.Infrastructure.Auditing;
+using Triagent.Infrastructure.Jobs;
+using Triagent.Infrastructure.Orchestration;
 using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Authentication.Allowlisted;
 using Triagent.Infrastructure.Seeding;
@@ -72,7 +78,13 @@ builder.Services.AddSingleton<IConnectorDnsResolver, SystemConnectorDnsResolver>
 builder.Services.AddSingleton<ConnectorAddressGuard>();
 builder.Services.AddSingleton<IConnectorFactory, ConnectorClientFactory>();
 builder.Services.AddTriagentTools();
-builder.Services.AddSingleton<IIntakeRunScheduler, NoOpIntakeRunScheduler>();
+builder.Services.AddSignalR();
+builder.Services.AddScoped<IJobQueue, PostgresJobQueue>();
+builder.Services.AddSingleton<IRetryDelayProvider, ExponentialRetryDelayProvider>();
+builder.Services.AddScoped<IIntakeRunScheduler, DurableIntakeRunScheduler>();
+builder.Services.AddSingleton<IExecutionEventPublisher, SignalRExecutionEventPublisher>();
+builder.Services.AddScoped<IExecutionPreparer, ExecutionPreparer>();
+if (!isOpenApiGeneration) builder.Services.AddHostedService<ExecutionHubNotificationRelay>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IJobTenantScope, JobTenantScope>();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
@@ -80,7 +92,11 @@ builder.Services.AddScoped<TenantSaveChangesInterceptor>();
 var jwtSettings = JwtAuthSettings.FromConfiguration(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton(jwtSettings);
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options => jwtSettings.Configure(options));
+    .AddJwtBearer(options =>
+    {
+        jwtSettings.Configure(options);
+        options.Events = ExecutionHubAuthentication.PrependTo(options.Events);
+    });
 builder.Services.AddTriagentAuthorization();
 builder.Services.AddRateLimiter(options =>
 {

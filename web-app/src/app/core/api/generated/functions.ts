@@ -55,6 +55,16 @@ export type { ToolsGet$Params as ToolsGet$Params } from './fn/triagent-api/tools
 export { toolsGet as toolsGet } from './fn/triagent-api/tools-get';
 export type { ToolPoliciesToolNamePut$Params as ToolPoliciesToolNamePut$Params } from './fn/triagent-api/tool-policies-tool-name-put';
 export { toolPoliciesToolNamePut as toolPoliciesToolNamePut } from './fn/triagent-api/tool-policies-tool-name-put';
+export type { ExecutionsGet$Params as ExecutionsGet$Params } from './fn/triagent-api/executions-get';
+export { executionsGet as executionsGet } from './fn/triagent-api/executions-get';
+export type { ExecutionsIdGet$Params as ExecutionsIdGet$Params } from './fn/triagent-api/executions-id-get';
+export { executionsIdGet as executionsIdGet } from './fn/triagent-api/executions-id-get';
+export type { ExecutionsIdCancelPost$Params as ExecutionsIdCancelPost$Params } from './fn/triagent-api/executions-id-cancel-post';
+export { executionsIdCancelPost as executionsIdCancelPost } from './fn/triagent-api/executions-id-cancel-post';
+export type { ExecutionsIdRetryPost$Params as ExecutionsIdRetryPost$Params } from './fn/triagent-api/executions-id-retry-post';
+export { executionsIdRetryPost as executionsIdRetryPost } from './fn/triagent-api/executions-id-retry-post';
+export type { TicketsIdRunPost$Params as TicketsIdRunPost$Params } from './fn/triagent-api/tickets-id-run-post';
+export { ticketsIdRunPost as ticketsIdRunPost } from './fn/triagent-api/tickets-id-run-post';
 export type { ConnectorsGet$Params as ConnectorsGet$Params } from './fn/triagent-api/connectors-get';
 export { connectorsGet as connectorsGet } from './fn/triagent-api/connectors-get';
 export type { ConnectorsPost$Params as ConnectorsPost$Params } from './fn/triagent-api/connectors-post';

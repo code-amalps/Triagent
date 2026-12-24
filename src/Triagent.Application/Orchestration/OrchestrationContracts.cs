@@ -117,8 +117,21 @@ public sealed record ExecutionRunResult(
     bool AwaitingApproval,
     string? Error = null);
 
+/// <summary>
+/// Persists a new Queued execution with its 10 pipeline steps and an agent snapshot without running it.
+/// Used by the API so a manual run or retry can return an execution id before the Worker claims the job.
+/// </summary>
+public interface IExecutionPreparer
+{
+    Task<ExecutionRunResult> PrepareAsync(Guid ticketId, string? correlationId = null, Guid? initiatedByUserId = null,
+        Guid? agentId = null, CancellationToken cancellationToken = default);
+}
+
 public interface IExecutionOrchestrator
 {
+    Task<ExecutionRunResult> PrepareAsync(Guid ticketId, string? correlationId = null, Guid? initiatedByUserId = null,
+        Guid? agentId = null, CancellationToken cancellationToken = default);
+
     Task<ExecutionRunResult> StartAsync(Guid ticketId, string? correlationId = null, Guid? initiatedByUserId = null,
         CancellationToken cancellationToken = default);
 

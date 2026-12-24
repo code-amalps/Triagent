@@ -173,11 +173,13 @@ internal sealed class OrchestratorHarness : IAsyncDisposable
     public FakeKnowledgeBaseSearch Kb { get; } = new();
     public FakeToolExecutor Tools { get; }
     public OrchestratorTestTimeProvider Time { get; }
+    public DbContextOptions<TriagentDbContext> DbOptions { get; }
     public OrchestrationOptions Options { get; }
     public ExecutionOrchestrator Orchestrator { get; }
     public Tenant TenantRow { get; }
     public Agent Agent { get; }
     public Ticket Ticket { get; }
+    public RecordingExecutionEventPublisher Events { get; }
 
     public OrchestratorHarness(
         OrchestrationOptions? options = null,
@@ -187,14 +189,16 @@ internal sealed class OrchestratorHarness : IAsyncDisposable
         string? tenantSettingsJson = null,
         bool seedDefaultAgent = true,
         bool seedPolicies = true,
-        ILlmClient? llmClient = null)
+        ILlmClient? llmClient = null,
+        IExecutionEventPublisher? eventPublisher = null)
     {
+        Events = eventPublisher as RecordingExecutionEventPublisher ?? new RecordingExecutionEventPublisher();
         TenantContext = new MutableTestTenantContext(TenantId);
-        var dbOptions = new DbContextOptionsBuilder<TriagentDbContext>()
+        DbOptions = new DbContextOptionsBuilder<TriagentDbContext>()
             .UseInMemoryDatabase("orchestrator-" + Guid.NewGuid().ToString("N"))
             .AddInterceptors(new TenantSaveChangesInterceptor(TenantContext))
             .Options;
-        Db = new OrchestratorTestDbContext(dbOptions, TenantContext);
+        Db = new OrchestratorTestDbContext(DbOptions, TenantContext);
         Time = new OrchestratorTestTimeProvider(new DateTimeOffset(2026, 12, 23, 9, 0, 0, TimeSpan.Zero));
         Options = options ?? new OrchestrationOptions();
         ScriptedLlm = new ScriptedMockLlmClient();
@@ -206,7 +210,7 @@ internal sealed class OrchestratorHarness : IAsyncDisposable
             NullLogger<StructuredLlmService>.Instance);
         var audit = new AuditLogService(Db);
         Orchestrator = new ExecutionOrchestrator(Db, TenantContext, structured, Kb, Tools, audit, Options, Time,
-            NullLogger<ExecutionOrchestrator>.Instance);
+            NullLogger<ExecutionOrchestrator>.Instance, Events);
 
         TenantRow = new Tenant
         {

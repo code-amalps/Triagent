@@ -163,6 +163,9 @@ public sealed class ExecutionJobHandlerTests
         public List<(Guid ExecutionId, CancellationToken CancellationToken)> Runs { get; } = [];
         public List<(Guid ExecutionId, CancellationToken CancellationToken)> Resumes { get; } = [];
 
+        public Task<ExecutionRunResult> PrepareAsync(Guid ticketId, string? correlationId = null, Guid? initiatedByUserId = null,
+            Guid? agentId = null, CancellationToken cancellationToken = default) => Task.FromResult(Result());
+
         public Task<ExecutionRunResult> StartAsync(Guid ticketId, string? correlationId = null, Guid? initiatedByUserId = null,
             CancellationToken cancellationToken = default)
         {

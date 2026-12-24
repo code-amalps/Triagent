@@ -1,4 +1,5 @@
 using Triagent.Api.Authentication;
+using Triagent.Api.Realtime;
 using Triagent.Api.Resources;
 using Triagent.Api.Auditing;
 
@@ -13,7 +14,9 @@ public static class TriagentEndpoints
         app.MapAuthEndpoints();
         app.MapAuditEndpoints();
         app.MapResourceEndpoints();
+        app.MapExecutionEndpoints();
         app.MapConnectorEndpoints();
         app.MapWebhookEndpoints();
+        app.MapRealtimeEndpoints();
     }
 }

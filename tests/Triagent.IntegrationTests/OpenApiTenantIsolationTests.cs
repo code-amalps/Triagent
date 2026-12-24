@@ -33,7 +33,7 @@ namespace Triagent.IntegrationTests;
 
 public sealed class OpenApiTenantIsolationTests
 {
-    private static readonly string[] IdPrefixes = ["/users/", "/agents/", "/kb/articles/", "/tickets/"];
+    private static readonly string[] IdPrefixes = ["/users/", "/agents/", "/kb/articles/", "/tickets/", "/executions/"];
 
     [Fact]
     public async Task OpenApi_get_endpoints_do_not_expose_tenant_a_rows_to_tenant_b()
@@ -66,12 +66,20 @@ public sealed class OpenApiTenantIsolationTests
         };
 
         var tenantATicketId = tenantAIds["/tickets/{id}"];
+        var tenantAExecutionId = Guid.CreateVersion7();
+        tenantAIds["/executions/{id}"] = tenantAExecutionId;
         using (tenantScope.Begin(tenantA.Id))
         {
             setup.Tickets.Add(new Ticket
             {
                 Id = tenantATicketId, Source = "manual", Subject = "Tenant A isolation fixture", Body = "Synthetic only.",
                 CustomerEmail = "viewer@acme-retail.test", Status = "New", CreatedAt = TimeProvider.System.GetUtcNow(), UpdatedAt = TimeProvider.System.GetUtcNow()
+            });
+            setup.Executions.Add(new Execution
+            {
+                Id = tenantAExecutionId, TenantId = tenantA.Id, TicketId = tenantATicketId, Status = "Queued", Outcome = "None",
+                CorrelationId = "tenant-a-execution", AgentConfigSnapshot = JsonDocument.Parse("{}"),
+                CreatedAt = TimeProvider.System.GetUtcNow()
             });
             setup.AuditEvents.Add(new AuditEvent
             {
@@ -96,6 +104,7 @@ public sealed class OpenApiTenantIsolationTests
         builder.Services.AddSingleton(jwtSettings);
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<DevJwtTokenIssuer>();
+        builder.Services.AddSignalR();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<IJobTenantScope, JobTenantScope>();
         builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
@@ -104,6 +113,12 @@ public sealed class OpenApiTenantIsolationTests
             .AddInterceptors(services.GetRequiredService<TenantSaveChangesInterceptor>()));
         builder.Services.AddScoped<IAuditLog, AuditLogService>();
         builder.Services.AddScoped<IKnowledgeBaseSearch, PostgresKnowledgeBaseSearch>();
+        builder.Services.AddSingleton<Triagent.Application.Orchestration.IExecutionEventPublisher>(
+            Triagent.Application.Orchestration.NoOpExecutionEventPublisher.Instance);
+        builder.Services.AddScoped<Triagent.Application.Orchestration.IExecutionPreparer,
+            Triagent.Infrastructure.Orchestration.ExecutionPreparer>();
+        builder.Services.AddScoped<Triagent.Application.Jobs.IJobQueue>(_ =>
+            throw new NotSupportedException("This isolation probe does not enqueue jobs."));
         var passwordHasher = new PasswordHasher<User>();
         builder.Services.AddSingleton<IPasswordHasher<User>>(passwordHasher);
         builder.Services.AddSingleton(passwordHasher.HashPassword(new User(), "synthetic-openapi-test-dummy-password"));

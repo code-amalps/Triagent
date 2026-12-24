@@ -10,6 +10,8 @@ using Triagent.Api.Authorization;
 using Triagent.Api.Endpoints;
 using Triagent.Api.Authentication;
 using Triagent.Application.Auditing;
+using Triagent.Application.Jobs;
+using Triagent.Application.Orchestration;
 using Triagent.Application.Tenancy;
 using Triagent.Application.Tools;
 using Triagent.Infrastructure.Authentication.Allowlisted;
@@ -49,6 +51,7 @@ public sealed class AuthorizationTests
     public async Task Every_mapped_route_declares_authorization_or_is_on_the_anonymous_allowlist()
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
+        builder.Services.AddSignalR();
         builder.Services.AddTriagentAuthorization();
         builder.Services.AddSingleton(JwtAuthSettings.FromConfiguration(builder.Configuration, builder.Environment));
         builder.Services.AddScoped<AuthenticationUserStore>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
@@ -57,6 +60,10 @@ public sealed class AuthorizationTests
         builder.Services.AddScoped<TriagentDbContext>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
         builder.Services.AddScoped<ITenantContext>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
         builder.Services.AddScoped<IKnowledgeBaseSearch>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
+        builder.Services.AddScoped<IExecutionPreparer>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
+        builder.Services.AddScoped<IJobQueue>(_ => throw new NotSupportedException("This metadata test does not execute endpoints."));
+        builder.Services.AddSingleton<IExecutionEventPublisher>(NoOpExecutionEventPublisher.Instance);
+        builder.Services.AddSingleton(TimeProvider.System);
         await using var app = builder.Build();
         app.MapTriagentEndpoints();
 
@@ -87,6 +94,14 @@ public sealed class AuthorizationTests
         AuthorizationPolicyFor(endpoints, "POST", "/agents").ShouldBe(AuthorizationPolicies.Admin);
         AuthorizationPolicyFor(endpoints, "GET", "/agents").ShouldBe(AuthorizationPolicies.Operator);
         AuthorizationPolicyFor(endpoints, "GET", "/audit-events").ShouldBe(AuthorizationPolicies.Viewer);
+        AuthorizationPolicyFor(endpoints, "GET", "/executions").ShouldBe(AuthorizationPolicies.Viewer);
+        AuthorizationPolicyFor(endpoints, "GET", "/executions/{id:guid}").ShouldBe(AuthorizationPolicies.Viewer);
+        AuthorizationPolicyFor(endpoints, "POST", "/executions/{id:guid}/cancel").ShouldBe(AuthorizationPolicies.Operator);
+        AuthorizationPolicyFor(endpoints, "POST", "/executions/{id:guid}/retry").ShouldBe(AuthorizationPolicies.Operator);
+        AuthorizationPolicyFor(endpoints, "POST", "/tickets/{id:guid}/run").ShouldBe(AuthorizationPolicies.Operator);
+        var hub = endpoints.SingleOrDefault(endpoint => endpoint.RoutePattern.RawText == "/hubs/executions");
+        hub.ShouldNotBeNull();
+        hub!.Metadata.GetOrderedMetadata<IAuthorizeData>().ShouldContain(metadata => metadata.Policy == AuthorizationPolicies.Viewer);
     }
 
     private static string? AuthorizationPolicyFor(IEnumerable<RouteEndpoint> endpoints, string method, string route) =>

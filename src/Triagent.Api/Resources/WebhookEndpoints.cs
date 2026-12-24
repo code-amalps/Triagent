@@ -17,7 +17,7 @@ public static class WebhookEndpoints
 
     public static void MapWebhookEndpoints(this WebApplication app)
     {
-        app.MapPost("/webhooks/tickets", async (HttpRequest request, IConfiguration configuration, TriagentDbContext db,
+        app.MapPost("/webhooks/tickets", async (HttpRequest request, HttpContext context, IConfiguration configuration, TriagentDbContext db,
             TimeProvider timeProvider, [FromServices] IIntakeRunScheduler scheduler, CancellationToken cancellationToken) =>
         {
             if (!Guid.TryParse(request.Headers["X-Tenant-Id"], out var tenantId) ||
@@ -73,7 +73,13 @@ public static class WebhookEndpoints
             }
 
             if (await ShouldAutoRunAsync(db, tenantId, cancellationToken))
-                await scheduler.EnqueueTicketRunAsync(tenantId, ticket.Id, cancellationToken);
+            {
+                var correlationId = context.Response.Headers["X-Correlation-Id"].FirstOrDefault();
+                if (string.IsNullOrWhiteSpace(correlationId)) correlationId = context.TraceIdentifier;
+                if (string.IsNullOrWhiteSpace(correlationId)) correlationId = Guid.CreateVersion7().ToString("N");
+                if (correlationId.Length > 120) correlationId = correlationId[..120];
+                await scheduler.EnqueueTicketRunAsync(tenantId, ticket.Id, correlationId, cancellationToken);
+            }
 
             return Results.Accepted(value: new WebhookTicketResponse("created", payload.ExternalId));
         }).AllowAnonymous()
@@ -128,8 +134,12 @@ public static class WebhookEndpoints
     {
         var settings = await db.Tenants.AsNoTracking().Where(tenant => tenant.Id == tenantId)
             .Select(tenant => tenant.Settings).SingleOrDefaultAsync(cancellationToken);
-        return settings is not null && settings.RootElement.TryGetProperty("auto_run_on_intake", out var autoRun) &&
-            autoRun.ValueKind == JsonValueKind.True;
+        if (settings is null) return false;
+        // FR-004: webhook intake defaults to auto-run when the tenant setting is absent and is disabled
+        // only by an explicit false. Manual tickets never auto-run on creation; they use POST /tickets/{id}/run.
+        if (settings.RootElement.TryGetProperty("auto_run_on_intake", out var autoRun))
+            return autoRun.ValueKind == JsonValueKind.True;
+        return true;
     }
 
     private static bool IsUniqueViolation(DbUpdateException exception) => exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
@@ -140,10 +150,5 @@ public static class WebhookEndpoints
 
 public interface IIntakeRunScheduler
 {
-    ValueTask EnqueueTicketRunAsync(Guid tenantId, Guid ticketId, CancellationToken cancellationToken);
-}
-
-public sealed class NoOpIntakeRunScheduler : IIntakeRunScheduler
-{
-    public ValueTask EnqueueTicketRunAsync(Guid tenantId, Guid ticketId, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    ValueTask EnqueueTicketRunAsync(Guid tenantId, Guid ticketId, string correlationId, CancellationToken cancellationToken);
 }
