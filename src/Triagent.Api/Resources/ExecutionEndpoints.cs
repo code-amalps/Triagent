@@ -30,7 +30,7 @@ public static class ExecutionEndpoints
 
     public static void MapExecutionEndpoints(this WebApplication app)
     {
-        app.MapGet("/executions", async (string? status, string? outcome, Guid? ticketId, DateTimeOffset? from, DateTimeOffset? to,
+        app.MapGet("/executions", async ([FromQuery] string? status, [FromQuery] string? outcome, Guid? ticketId, DateTimeOffset? from, DateTimeOffset? to,
             [AsParameters] PageRequest page, TriagentDbContext db, CancellationToken ct) =>
         {
             if (status is not null && !ExecutionStatusValues.Contains(status, StringComparer.Ordinal) ||

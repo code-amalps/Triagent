@@ -7,6 +7,7 @@ import { filter, map } from 'rxjs/operators';
 import { StrictHttpResponse } from '../../strict-http-response';
 import { RequestBuilder } from '../../request-builder';
 
+import { AuditEventPage } from '../../models/audit-event-page';
 
 export interface AuditEventsGet$Params {
   Page?: (number | string);
@@ -16,7 +17,7 @@ export interface AuditEventsGet$Params {
   To?: string;
 }
 
-export function auditEventsGet(http: HttpClient, rootUrl: string, params?: AuditEventsGet$Params, context?: HttpContext): Observable<StrictHttpResponse<void>> {
+export function auditEventsGet(http: HttpClient, rootUrl: string, params?: AuditEventsGet$Params, context?: HttpContext): Observable<StrictHttpResponse<AuditEventPage>> {
   const rb = new RequestBuilder(rootUrl, auditEventsGet.PATH, 'get');
   if (params) {
     rb.query('Page', params.Page, {});
@@ -27,11 +28,11 @@ export function auditEventsGet(http: HttpClient, rootUrl: string, params?: Audit
   }
 
   return http.request(
-    rb.build({ responseType: 'text', accept: '*/*', context })
+    rb.build({ responseType: 'json', accept: 'application/json', context })
   ).pipe(
     filter((r: any): r is HttpResponse<any> => r instanceof HttpResponse),
     map((r: HttpResponse<any>) => {
-      return (r as HttpResponse<any>).clone({ body: undefined }) as StrictHttpResponse<void>;
+      return r as StrictHttpResponse<AuditEventPage>;
     })
   );
 }

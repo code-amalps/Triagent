@@ -9,6 +9,8 @@ export { Api } from './api';
 
 export type { AgentRequest } from './models/agent-request';
 export type { AgentResponse } from './models/agent-response';
+export type { AuditEventPage } from './models/audit-event-page';
+export type { AuditEventRecord } from './models/audit-event-record';
 export type { ConnectorResponse } from './models/connector-response';
 export type { CreateConnectorRequest } from './models/create-connector-request';
 export type { CreateTicketRequest } from './models/create-ticket-request';
@@ -35,6 +37,8 @@ export type { ProblemDetails } from './models/problem-details';
 export type { RunExecutionResponse } from './models/run-execution-response';
 export type { RunTicketRequest } from './models/run-ticket-request';
 export type { TenantSettings } from './models/tenant-settings';
+export type { TicketDetailResponse } from './models/ticket-detail-response';
+export type { TicketExecutionSummary } from './models/ticket-execution-summary';
 export type { TicketResponse } from './models/ticket-response';
 export type { ToolPolicyRequest } from './models/tool-policy-request';
 export type { ToolRegistryItemResponse } from './models/tool-registry-item-response';

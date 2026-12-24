@@ -212,7 +212,7 @@ public static class ResourceEndpoints
             return Results.NoContent();
         }).RequireAuthorization(AuthorizationPolicies.Admin);
 
-        app.MapGet("/kb/search", async (string q, int? topK, IKnowledgeBaseSearch knowledgeBaseSearch, CancellationToken ct) =>
+        app.MapGet("/kb/search", async ([FromQuery] string q, int? topK, IKnowledgeBaseSearch knowledgeBaseSearch, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(q) || q.Length > KnowledgeBaseSearchLimits.MaxQueryLength ||
                 topK is < 1 or > KnowledgeBaseSearchLimits.MaxTopK)
@@ -231,7 +231,7 @@ public static class ResourceEndpoints
 
     private static void MapTicketEndpoints(WebApplication app)
     {
-        app.MapGet("/tickets", async (string? status, string? category, string? q, DateTimeOffset? from,
+        app.MapGet("/tickets", async ([FromQuery] string? status, [FromQuery] string? category, [FromQuery] string? q, DateTimeOffset? from,
             DateTimeOffset? to, [AsParameters] PageRequest page, TriagentDbContext db, CancellationToken ct) =>
         {
             if (status is not null && status is not ("New" or "Triaging" or "AwaitingApproval" or "Resolved" or "Escalated" or "Failed") ||
@@ -254,10 +254,12 @@ public static class ResourceEndpoints
             var ticket = await db.Tickets.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct);
             if (ticket is null) return ApiProblemDetails.NotFound();
             var latestExecution = await db.Executions.AsNoTracking().Where(row => row.TicketId == id)
-                .OrderByDescending(row => row.CreatedAt).Select(row => (ExecutionSummary?)new(row.Id, row.Status, row.Outcome, row.CreatedAt))
+                .OrderByDescending(row => row.CreatedAt).Select(row => (TicketExecutionSummary?)new(row.Id, row.Status, row.Outcome, row.CreatedAt))
                 .FirstOrDefaultAsync(ct);
-            return Results.Ok(new TicketDetail(ToTicket(ticket), latestExecution));
-        }).RequireAuthorization(AuthorizationPolicies.Viewer);
+            return Results.Ok(new TicketDetailResponse(ToTicket(ticket), latestExecution));
+        }).RequireAuthorization(AuthorizationPolicies.Viewer)
+          .Produces<TicketDetailResponse>()
+          .ProducesProblem(StatusCodes.Status404NotFound);
 
         app.MapPost("/tickets", async (CreateTicketRequest request, HttpContext context, TriagentDbContext db,
             IAuditLog audit, CancellationToken ct) =>
@@ -400,8 +402,6 @@ public static class ResourceEndpoints
             policy?.UpdatedAt);
     }
 
-    private sealed record ExecutionSummary(Guid Id, string Status, string Outcome, DateTimeOffset CreatedAt);
-    private sealed record TicketDetail(TicketResponse Ticket, ExecutionSummary? LatestExecution);
     private sealed record ToolPolicyResponse(Guid Id, string ToolName, bool Enabled, bool? RequiresApprovalOverride, int? MaxPerHour, DateTimeOffset UpdatedAt);
 }
 
@@ -411,5 +411,7 @@ public sealed record AgentResponse(Guid Id, string Name, string? Description, st
 public sealed record KnowledgeArticleResponse(Guid Id, string Title, string Body, string[] Tags, DateTimeOffset UpdatedAt);
 public sealed record TicketResponse(Guid Id, string? ExternalId, string Source, string Subject, string Body, string CustomerEmail,
     string Status, string? Category, string? Priority, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+public sealed record TicketExecutionSummary(Guid Id, string Status, string Outcome, DateTimeOffset CreatedAt);
+public sealed record TicketDetailResponse(TicketResponse Ticket, TicketExecutionSummary? LatestExecution);
 public sealed record ToolRegistryItemResponse(string Name, string Connector, string Risk, bool PlanEligible, string Description,
     JsonElement ArgsSchema, bool Enabled, bool RequiresApproval, bool? RequiresApprovalOverride, int? MaxPerHour, DateTimeOffset? PolicyUpdatedAt);

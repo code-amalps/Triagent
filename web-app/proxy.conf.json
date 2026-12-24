@@ -3,6 +3,13 @@
     "target": "http://localhost:5080",
     "secure": false,
     "changeOrigin": true,
+    "ws": true,
     "pathRewrite": { "^/api": "" }
+  },
+  "/hubs/**": {
+    "target": "http://localhost:5080",
+    "secure": false,
+    "changeOrigin": true,
+    "ws": true
   }
 }

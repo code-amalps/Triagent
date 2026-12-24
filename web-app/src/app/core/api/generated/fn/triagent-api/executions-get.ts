@@ -10,6 +10,8 @@ import { RequestBuilder } from '../../request-builder';
 import { PageResultOfExecutionResponse } from '../../models/page-result-of-execution-response';
 
 export interface ExecutionsGet$Params {
+  status?: string;
+  outcome?: string;
   ticketId?: string;
   from?: string;
   to?: string;
@@ -20,6 +22,8 @@ export interface ExecutionsGet$Params {
 export function executionsGet(http: HttpClient, rootUrl: string, params?: ExecutionsGet$Params, context?: HttpContext): Observable<StrictHttpResponse<PageResultOfExecutionResponse>> {
   const rb = new RequestBuilder(rootUrl, executionsGet.PATH, 'get');
   if (params) {
+    rb.query('status', params.status, {});
+    rb.query('outcome', params.outcome, {});
     rb.query('ticketId', params.ticketId, {});
     rb.query('from', params.from, {});
     rb.query('to', params.to, {});

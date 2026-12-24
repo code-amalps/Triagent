@@ -10,12 +10,14 @@ import { RequestBuilder } from '../../request-builder';
 import { KnowledgeArticleResponse } from '../../models/knowledge-article-response';
 
 export interface KbSearchGet$Params {
+  q: string;
   topK?: (number | string);
 }
 
-export function kbSearchGet(http: HttpClient, rootUrl: string, params?: KbSearchGet$Params, context?: HttpContext): Observable<StrictHttpResponse<Array<KnowledgeArticleResponse>>> {
+export function kbSearchGet(http: HttpClient, rootUrl: string, params: KbSearchGet$Params, context?: HttpContext): Observable<StrictHttpResponse<Array<KnowledgeArticleResponse>>> {
   const rb = new RequestBuilder(rootUrl, kbSearchGet.PATH, 'get');
   if (params) {
+    rb.query('q', params.q, {});
     rb.query('topK', params.topK, {});
   }
 

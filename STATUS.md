@@ -2,8 +2,8 @@
 
 > Single source of truth for **what is done, what is verified, and what is left**. Updated by the building agent in the same commit as the work. Checked by `scripts/check-tracker.ps1`.
 
-**Last updated:** 2026-12-24 - M3-S06 Execution APIs and live updates verified: run/cancel/retry/list/get endpoints, SignalR tenant-group hub and JWT query-token support for WebSockets, PostgreSQL NOTIFY relay for worker events, durable FR-004 webhook auto-run scheduling, API/unit/integration coverage; 252 unit tests and 15 integration tests passed.
-**Overall:** 30/65 stories done · 0/10 gates verified · **Current milestone:** M3
+**Last updated:** 2026-12-24 - M3-S07 Execution UI verified: ticket detail with Run/Retry, executions list with status/outcome filters, execution timeline with live SignalR status and redacted step input/output, LLM calls/approvals/audit tabs, correlation-id copy, ticket-list "Run agent" row action; 33 frontend tests across 10 files and a Playwright smoke that runs an order-status ticket against the Compose stack passed.
+**Overall:** 31/65 stories done · 0/10 gates verified · **Current milestone:** M3
 **Remote:** no remote is visible in this checkout (`git remote -v` is empty); push pending (OQ-004).
 
 **Status vocabulary:** `TODO` · `IN-PROGRESS` · `DONE` (implemented + tests pass locally) · `VERIFIED` (evidence committed in `evidence/`) · `AUTHORED` (written but cannot be verified in the build environment) · `NOT IMPLEMENTED` (planned; implementation has not started) · `BLOCKED` (needs a human action; say which)
@@ -20,7 +20,7 @@ dotnet restore Triagent.sln --ignore-failed-sources -m:1
 dotnet build Triagent.sln --no-restore -m:1
 ```
 
-Compose startup, seeded demo, and the Testcontainers suite passed locally; see `evidence/2026-12-22/compose-verify-explicit-e2e.log`. The timed fresh-clone G10 check remains unverified.
+Compose startup, seeded demo, and the Testcontainers suite passed locally; see `evidence/2026-12-22/compose-verify-explicit-e2e.log`. The Playwright execution-UI smoke against the Compose stack passed on 2026-12-24; see `evidence/2026-12-24/execution-ui-e2e.log`. The timed fresh-clone G10 check remains unverified.
 
 ## Milestones
 
@@ -29,7 +29,7 @@ Compose startup, seeded demo, and the Testcontainers suite passed locally; see `
 | M0 | Foundations | 6/7 | IN-PROGRESS | — | — |
 | M1 | Core platform | 11/11 | IN-PROGRESS | — | — |
 | M2 | Integration hub | 7/7 | IN-PROGRESS | — | — |
-| M3 | Agent execution | 5/9 | IN-PROGRESS | - | - |
+| M3 | Agent execution | 6/9 | IN-PROGRESS | - | - |
 | M4 | Safety layer | 0/10 | TODO | — | — |
 | M5 | Reliability | 0/6 | TODO | — | — |
 | M6 | Evaluation and analytics | 0/7 | TODO | — | — |
@@ -94,7 +94,7 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 - [x] M3-S04 — KB retrieval (VERIFIED: PostgreSQL English FTS uses weighted title/tags/body vectors ranked by `ts_rank` with a deterministic title tie-break; top-k is bounded and defaulted (tool default 5, max 5; service and API 1–20) and tenant scope is enforced by the EF query filter; the `kb.search` tool and `GET /kb/search` share `IKnowledgeBaseSearch`; seeded-KB relevance sanity tests, endpoint validation/role tests, and seeded top-k/tenant-isolation integration tests passed; 155 unit + 14 integration; see `evidence/2026-12-22/kb-tests.log`)
 - [x] M3-S05 - Orchestrator (VERIFIED: state machine over the 10 persisted steps (`Classify`, `Retrieve`, `Lookup`, `Plan`, `PolicyCheck`, `ApprovalWait`, `ToolCall`, `Compose`, `Reply`, `Finalize`) with persisted inputs/outputs and idempotency keys; resumable from each step without repeating completed LLM/retrieval/tool steps; default enabled agent selected deterministically, snapshotted, and used across resume; limits enforced for 5 LLM calls/execution, token budget before and after calls, active execution seconds (human approval wait excluded), and 3 actions; abstain/escalate paths for low confidence, `other`, `suspected_injection`, plan escalation, policy block, rejected/expired/tampered approvals, missing customer, LLM/retrieval/tool failure, limit hits, and missing default agent; fail-closed pre-M4 policy check (`POL-001/002/003/004`, `POL-050`, `POL-051`, `POL-OVERRIDE`) with approvals bound to canonical tool+args hashes; `helpdesk.add_reply` approval pause/resume; Worker `RunExecution`/`ResumeExecution` job handlers and validated `Limits` config. Pre-M4 boundary: the production `ToolExecutor` still returns `NotEnabledYet` for WriteMedium/WriteHigh, so approved refund/reply writes fail honestly in the Worker until the M4 tool gateway; tests use a fake executor to prove the full approved flow. Scripted-mock scenario, limit, default-agent, resume-from-each-step, cancellation/resume, LLM `MaxAttempts`, job-handler, and DI tests passed with 234 unit + 14 integration; see `evidence/2026-12-23/orchestrator-tests.log`)
 - [x] M3-S06 - Execution APIs and live updates (VERIFIED: `POST /tickets/{id}/run` `{agentId?}` creates a queued execution with 10 steps and enqueues `RunExecution`, returning 202 `{executionId}`; `GET /executions` with status/outcome/ticketId/from/to filters and pagination; `GET /executions/{id}` with steps, LLM call metadata/cost summary (prompt/response text omitted) and approvals; `POST /executions/{id}/cancel` marks the execution Cancelled, skips pending steps and supersedes pending approvals; `POST /executions/{id}/retry` creates a new queued execution for the same ticket; Viewer vs Operator policies, 404 for missing/cross-tenant rows, 409 state conflicts, 422 disabled agent selection, audit events throughout; SignalR hub `/hubs/executions` joins only the validated `tid` tenant group with no client-callable methods, accepts `access_token` query only on the hub path, and exposes `ExecutionUpdated`/`ApprovalRequested`; Worker publishes via PostgreSQL NOTIFY and the API relay forwards to SignalR; FR-004 webhook auto-run defaults to true when `auto_run_on_intake` is absent and is disabled only by explicit false, manual ticket creation never auto-runs; cancellation is cooperative between steps. Pre-M4 boundary: approved WriteMedium/WriteHigh actions still fail honestly in the Worker until the M4 tool gateway. 252 unit + 15 integration; see `evidence/2026-12-24/execution-api-tests.log`)
-- [ ] M3-S07 — Execution UI
+- [x] M3-S07 — Execution UI (VERIFIED: ticket list links to `/tickets/:id` and shows the Operator "Run agent" row action; ticket detail shows the latest execution and Run/Retry with live status; `/executions` lists executions with status/outcome filters, pagination, and links; `/executions/:id` shows a step timeline with kind, status, duration, tokens, expandable redacted input/output (emails and phones masked), LLM calls, approvals, and audit tabs, correlation-id copy, Operator cancel/retry, and live SignalR status; Angular client regenerated for the typed ticket-detail/audit/query contracts; 33 frontend tests across 10 files and a Playwright smoke that runs an order-status ticket from ticket detail passed against the Compose stack under `tests/e2e`; 253 unit + 15 integration; see `evidence/2026-12-24/execution-ui-tests.log`, `evidence/2026-12-24/execution-ui-checks.log`, and `evidence/2026-12-24/execution-ui-e2e.log`)
 - [ ] M3-S08 — Heuristic mock quality
 - [ ] M3-S09 — Gated live-provider smoke test (NOT IMPLEMENTED: opt-in only; requires explicit live-provider environment variables and a positive spend cap, refuses otherwise, and records spend in a local ledger; not executed)
 
@@ -130,7 +130,7 @@ Details and acceptance criteria: `docs/13-BACKLOG.md`. Tick `[x]` only when the 
 ### M7 — Production readiness
 - [ ] M7-S01 — Observability
 - [ ] M7-S02 — Performance test (G7)
-- [ ] M7-S03 — E2E suite (G10) (NOT IMPLEMENTED: Playwright package and tests/e2e/package.json are absent; planned by docs/08-UI-SPEC.md §5, docs/09-TEST-AND-EVAL-PLAN.md G10, and this story.)
+- [ ] M7-S03 — E2E suite (G10) (NOT IMPLEMENTED: the M3-S07 Playwright smoke exists under `tests/e2e/` and `./scripts/dev.ps1 verify` runs it after Compose startup, but the full G10 acceptance suite is not implemented yet; the CI workflow does not reference E2E.)
 - [ ] M7-S04 — Security hardening (G9)
 - [ ] M7-S05 — Azure IaC and guide
 - [ ] M7-S06 — Operations and customer documents
@@ -146,7 +146,7 @@ The code is written; hosted CI or story-specific verification is still required 
 ## Planned but not implemented
 
 - **M3-S09 — Gated live-provider smoke test** — `NOT IMPLEMENTED`. Requires explicit live-provider opt-in environment variables (provider, endpoint/model, credentials, and a positive spend cap); refuses otherwise and makes no network call. Must refuse a call that would exceed the spend cap and record provider, model, tokens, and estimated spend in a local ledger under `.tmp/`. Never run automatically; no live-provider smoke test was executed in this build.
-- **M7-S03 — E2E suite (G10)** — `NOT IMPLEMENTED`. Playwright acceptance coverage is planned in `docs/08-UI-SPEC.md` §5 and `docs/09-TEST-AND-EVAL-PLAN.md` G10. No E2E project exists yet. The CI workflow does not reference E2E; `./scripts/dev.ps1 verify` reports this state explicitly.
+- **M7-S03 — E2E suite (G10)** — `NOT IMPLEMENTED`. The M3-S07 Playwright smoke lives in `tests/e2e/` (run by `npx playwright test` or `./scripts/dev.ps1 verify` after Compose startup), but the full G10 acceptance coverage planned in `docs/08-UI-SPEC.md` §5 and `docs/09-TEST-AND-EVAL-PLAN.md` G10 is not implemented yet. The CI workflow does not reference E2E.
 
 ## Needs owner verification
 
@@ -187,6 +187,16 @@ Run from the repository root in PowerShell 7:
 - M3-S06 decisions: execution event transport is PostgreSQL `NOTIFY`/`LISTEN` (`triagent_execution_events`) from the Worker to an API hosted relay, then SignalR tenant group `tenant:{tenantId:D}`; the event envelope carries identifiers and status only. Cancellation is cooperative between persisted steps (a step already in flight finishes or fails rather than being interrupted mid-write); pending steps become `Skipped` and pending approvals become `Superseded` because approval status check constraints only allow `Pending|Approved|Rejected|Expired|Superseded`. Webhook `auto_run_on_intake` defaults to true when the key is absent per FR-004, while existing/seeded tenant settings explicitly set `false`; manual ticket create/import never auto-runs.
 - 1 AUTHORED item remains: M0-S04 has no hosted CI run result. The AUTOPILOT guard is satisfied (1 <= 5), so resume at M3-S07 (Execution UI). M3-S09 remains `NOT IMPLEMENTED` and was not executed.
 
+## Verification checkpoint - 2026-12-24 (M3-S07)
+
+- Hosted CI run URL/result: none provided; `git remote -v` is still empty in this checkout, so no hosted run can be looked up and push remains pending (OQ-004). M0-S04 remains `AUTHORED`.
+- Verified by passing recorded local output since the previous checkpoint (1 new story): M3-S07. Total verified stories: 27. M0-S01, M0-S05, M1-S04, and M1-S05 remain ticked `[x]` as done without a separate evidence file.
+- Local M3-S07 tests: Release solution build with `--warnaserror` passed (0 warnings, 0 errors); 253 unit tests and 15 integration tests passed (new regression test for the typed public ticket-detail/audit contracts and query binding). Output: `evidence/2026-12-24/execution-ui-tests.log`.
+- Local M3-S07 checks: `./scripts/check-tracker.ps1`, `./scripts/check-openapi.ps1 -NoBuild`, and `./scripts/check-mock-systems-openapi.ps1 -NoBuild` passed; OpenAPI and the committed Angular typed client were regenerated; the web-app `npm test`, `npm run build`, and `npm audit --audit-level=high` block passed with 33 frontend tests across 10 files, initial bundle 360.69 kB under the unchanged 500 kB warning budget, and 0 audit vulnerabilities. Component tests cover ticket detail (Viewer cannot run; Operator run POST + navigate; Retry disabled while active; live update + refresh; 404), executions list (rows/chips/links, filters + clear + pagination, live row updates, error retry), execution timeline (redacted steps, LLM/approvals/audit tabs, correlation copy, live update + audit refresh, Operator cancel/retry, 404), realtime service, and redaction/format helpers. Compose smoke passed for web, API, and MockSystems; `scripts/smoke.ps1` now passes `-UseBasicParsing` so it works in non-interactive Windows PowerShell 5.1. Output: `evidence/2026-12-24/execution-ui-checks.log`.
+- Local M3-S07 Playwright smoke (`tests/e2e`, `@playwright/test` 1.66.1): the Compose stack was rebuilt and started; the smoke seeds a synthetic order-status ticket via the API (admin login, connector ensure, mock helpdesk ticket import, Triagent ticket create), logs in through the UI as an Operator, sees the ticket-table "Run agent" row action, opens the ticket detail, clicks "Run agent", and asserts the execution timeline: 10 steps, ToolCall step Succeeded, lookup output redacted (`[redacted-email]`, original email absent) and containing the order id, connected live-updates label, correlation-id copy, LLM calls tab showing HeuristicMock, one Pending `helpdesk.add_reply` approval, audit table with correlation id, and the executions list link. Output: `evidence/2026-12-24/execution-ui-e2e.log`.
+- M3-S07 decisions: the UI uses existing custom CSS tokens; timeline styles live under `app-execution-timeline-page` in `styles.scss` to stay under the unchanged per-component style budget; `ExecutionRealtimeService` owns one best-effort SignalR connection (`/hubs/executions`, JWT via `accessTokenFactory`) connected by the shell; step input/output is redacted client-side for emails and phones only. Because `POL-051` still requires approval for every customer reply until M4-S05/POL-052, a successful order-status run ends in `AwaitingApproval` with a Pending reply approval; the smoke asserts that actual state and does not claim a terminal Succeeded timeline (the M7-S03 Succeeded UI check remains for later milestones). In this environment's Windows PowerShell 5.1, `scripts/dev.ps1 up` surfaced Docker build progress on stderr as a terminating `NativeCommandError` after the stack was already healthy; containers were verified healthy with `docker compose ps` and smoke/Playwright passed against the running stack.
+- 1 AUTHORED item remains: M0-S04 has no hosted CI run result. The AUTOPILOT guard is satisfied (1 <= 5), so resume at M3-S08 (Heuristic mock quality). M3-S09 remains `NOT IMPLEMENTED` and was not executed.
+
 ## Blocked / needs the owner
 
 - Restore the remote in this checkout before pushing; owner reports it is configured and pushed, but `git remote -v` is empty here — OQ-004
@@ -197,9 +207,9 @@ Run from the repository root in PowerShell 7:
 ## Next actions
 
 1. Restore `origin`, push the current branch, and record the GitHub Actions CI URL/result for M0-S04.
-2. Continue AUTOPILOT at M3-S07 (Execution UI); keep tracker updates in story-sized commits.
+2. Continue AUTOPILOT at M3-S08 (Heuristic mock quality); keep tracker updates in story-sized commits.
 3. Push after each story when a remote is visible in this checkout.
-4. Implement the planned E2E suite under M7-S03; until then `dev.ps1 verify` reports `NOT IMPLEMENTED`.
+4. Expand the Playwright coverage under M7-S03 beyond the M3-S07 execution-UI smoke to the full G10 acceptance suite.
 5. Run the real-model eval (G4b) and Azure deployment verification when owner credentials/subscription exist (OQ-002, OQ-003).
 
 ## Known issues

@@ -15,6 +15,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Shouldly;
+using Triagent.Api.Auditing;
 using Triagent.Api.Authorization;
 using Triagent.Api.Pagination;
 using Triagent.Api.Resources;
@@ -112,6 +113,53 @@ public sealed class ExecutionEndpointTests
         (await viewer.PostAsync($"/executions/{executionId}/cancel", JsonContent.Create(new { }))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await viewer.PostAsync($"/executions/{executionId}/retry", null)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await viewer.PostAsync($"/tickets/{ticketId}/run", JsonContent.Create(new { }))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Ticket_detail_includes_the_latest_execution_and_execution_audit_events_are_readable()
+    {
+        await using var host = await ExecutionApiHost.StartAsync();
+        var ticketId = Guid.NewGuid();
+        var olderId = Guid.NewGuid();
+        var latestId = Guid.NewGuid();
+        var stepId = Guid.NewGuid();
+        var foreignTicketId = Guid.NewGuid();
+        await host.SeedAsync(TenantId, db =>
+        {
+            db.Tickets.Add(Ticket(ticketId, TenantId, "New"));
+            var older = Execution(olderId, TenantId, ticketId, "Failed", "Escalated");
+            older.CreatedAt = BaseTime.AddMinutes(-10);
+            var latest = Execution(latestId, TenantId, ticketId, "Succeeded", "Resolved");
+            latest.CreatedAt = BaseTime;
+            db.Executions.AddRange(older, latest);
+            db.ExecutionSteps.Add(Step(stepId, TenantId, latestId, 1, "Classify", "Succeeded"));
+        });
+        await host.SeedAsync(OtherTenantId, db => db.Tickets.Add(Ticket(foreignTicketId, OtherTenantId, "New")));
+        using var viewer = host.Client("Viewer", TenantId);
+
+        var detailResponse = await viewer.GetAsync($"/tickets/{ticketId}");
+        detailResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var detail = await detailResponse.Content.ReadFromJsonAsync<TicketDetailResponse>(WebJson);
+        detail!.Ticket.Id.ShouldBe(ticketId);
+        detail.Ticket.Status.ShouldBe("New");
+        detail.LatestExecution.ShouldNotBeNull();
+        detail.LatestExecution.Id.ShouldBe(latestId);
+        detail.LatestExecution.Status.ShouldBe("Succeeded");
+        detail.LatestExecution.Outcome.ShouldBe("Resolved");
+        detail.LatestExecution.CreatedAt.ShouldBe(BaseTime);
+
+        (await viewer.GetAsync($"/tickets/{Guid.NewGuid()}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await viewer.GetAsync($"/tickets/{foreignTicketId}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        using var operatorClient = host.Client("Operator", TenantId);
+        var runResponse = await operatorClient.PostAsync($"/tickets/{ticketId}/run", JsonContent.Create(new { }));
+        runResponse.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        var run = await runResponse.Content.ReadFromJsonAsync<RunExecutionResponse>(WebJson);
+        var auditResponse = await viewer.GetAsync($"/audit-events?ExecutionId={run!.ExecutionId}");
+        auditResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var audit = await auditResponse.Content.ReadFromJsonAsync<AuditEventPage>(WebJson);
+        audit!.Items.ShouldContain(entry => entry.Action == "execution.requested");
+        audit.Items.ShouldAllBe(entry => entry.ExecutionId == run.ExecutionId);
     }
 
     [Fact]
@@ -532,6 +580,7 @@ public sealed class ExecutionEndpointTests
             app.UseAuthorization();
             app.MapResourceEndpoints();
             app.MapExecutionEndpoints();
+            app.MapAuditEndpoints();
             await app.StartAsync();
             return new ExecutionApiHost(app, time, jobs, events);
         }

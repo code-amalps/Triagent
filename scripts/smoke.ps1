@@ -20,7 +20,7 @@ foreach ($check in $checks) {
     $healthy = $false
     for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
         try {
-            $response = Invoke-WebRequest -Uri $check.Uri -TimeoutSec 3
+            $response = Invoke-WebRequest -Uri $check.Uri -TimeoutSec 3 -UseBasicParsing
             if ($response.StatusCode -eq 200) {
                 $healthy = $true
                 break

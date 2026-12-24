@@ -14,6 +14,7 @@ public static class AuditEndpoints
             return Results.Ok(page);
         })
         .RequireAuthorization(AuthorizationPolicies.Viewer)
+        .Produces<AuditEventPage>()
         .AddEndpointFilter<ValidationEndpointFilter<AuditEventsQuery>>();
     }
 }

@@ -1,8 +1,9 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, OnDestroy, computed, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthStore } from '../core/auth/auth.store';
 import { ErrorStore } from '../core/errors/error.store';
+import { ExecutionRealtimeService } from '../core/realtime/execution-realtime.service';
 
 @Component({
   selector: 'app-shell',
@@ -16,7 +17,7 @@ import { ErrorStore } from '../core/errors/error.store';
         <div class="workspace-label">WORKSPACE</div>
         <nav>
           @for (item of visibleLinks(); track item.path) {
-            <a class="nav-link" [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+            <a class="nav-link" [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.path === '/dashboard' }">
               <span class="nav-symbol" aria-hidden="true">{{ item.icon }}</span>{{ item.label }}
             </a>
           }
@@ -73,25 +74,35 @@ import { ErrorStore } from '../core/errors/error.store';
     @media(max-width:420px) { .breadcrumbs span:first-child { display:none; } .theme-button span { display:none; } .topbar-actions { gap:.4rem; } }
   `]
 })
-export class AppShell {
+export class AppShell implements OnDestroy {
   readonly theme = signal<'dark' | 'light'>(this.readTheme());
   readonly activePath = signal('');
   readonly links = [
     { label: 'Dashboard', path: '/dashboard', icon: '▦', role: 'Viewer' },
     { label: 'Tickets', path: '/tickets', icon: '▤', role: 'Viewer' },
+    { label: 'Executions', path: '/executions', icon: '▷', role: 'Viewer' },
     { label: 'Knowledge base', path: '/knowledge-base', icon: '◫', role: 'Operator' },
     { label: 'Agents', path: '/agents', icon: '◎', role: 'Operator' },
     { label: 'Connectors', path: '/connectors', icon: '↗', role: 'Operator' },
     { label: 'Users', path: '/users', icon: '♙', role: 'Admin' },
   ] as const;
   readonly visibleLinks = computed(() => this.links.filter(item => this.auth.hasRole(item.role)));
-  readonly currentSection = computed(() => this.links.find(item => item.path === this.activePath())?.label ?? 'Dashboard');
+  readonly currentSection = computed(() => {
+    const path = this.activePath();
+    const match = this.links.find(item => item.path === path || (item.path !== '/dashboard' && path.startsWith(`${item.path}/`)));
+    return match?.label ?? 'Dashboard';
+  });
   readonly initials = computed(() => (this.auth.user()?.displayName ?? 'User').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase());
 
-  constructor(readonly auth: AuthStore, readonly errors: ErrorStore, router: Router) {
+  constructor(readonly auth: AuthStore, readonly errors: ErrorStore, router: Router, private readonly realtime: ExecutionRealtimeService) {
     this.applyTheme(this.theme());
     this.activePath.set(router.url);
     router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd)).subscribe(event => this.activePath.set(event.urlAfterRedirects));
+    void this.realtime.connect();
+  }
+
+  ngOnDestroy(): void {
+    void this.realtime.disconnect();
   }
 
   toggleTheme(): void {
@@ -102,6 +113,7 @@ export class AppShell {
   }
 
   signOut(): void {
+    void this.realtime.disconnect();
     this.auth.clear();
     globalThis.location.assign('/login');
   }

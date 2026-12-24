@@ -1,0 +1,120 @@
+# M3-S07 - Execution UI: local verification
+# UTC timestamp: 2026-12-24 04:52:43Z
+# Commands: ./scripts/check-tracker.ps1; ./scripts/check-openapi.ps1 -NoBuild; ./scripts/check-mock-systems-openapi.ps1 -NoBuild; ./scripts/smoke.ps1; (web-app) npm run api:gen; npm test; npm run build; npm audit --audit-level=high
+# Result: tracker check passed; API and MockSystems OpenAPI drift checks passed; compose smoke passed (web, api, mock-systems HTTP 200); Angular client regenerated (42 models, 1 service); web-app build succeeded with initial bundle 360.69 kB; 33 frontend tests passed across 10 files; npm audit reported 0 vulnerabilities.
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders.
+Tracker check passed: 65 stories match; checked stories are logged; verified gates link to evidence.
+
+OpenAPI drift check passed.
+
+MockSystems OpenAPI drift check passed.
+
+PASS web http://localhost:8080/
+PASS api http://localhost:5080/health/ready
+PASS mock-systems http://localhost:5090/health/ready
+Compose smoke checks passed.
+
+
+> triagent-web@0.1.0 api:gen
+> ng-openapi-gen --config ng-openapi-gen.json && node scripts/normalize-generated.mjs
+
+Using OpenAPI specification version: 3.1.1
+node.exe : Operation '/health/live.get' didn't specify an 'operationId'. Assuming 'healthLiveGet'.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Operation '/hea...healthLiveGet'.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+Operation '/health/ready.get' didn't specify an 'operationId'. Assuming 'healthReadyGet'.
+Operation '/auth/me.get' didn't specify an 'operationId'. Assuming 'authMeGet'.
+Operation '/auth/login.post' didn't specify an 'operationId'. Assuming 'authLoginPost'.
+Operation '/audit-events.get' didn't specify an 'operationId'. Assuming 'auditEventsGet'.
+Operation '/tenants/current.get' didn't specify an 'operationId'. Assuming 'tenantsCurrentGet'.
+Operation '/tenants/current.put' didn't specify an 'operationId'. Assuming 'tenantsCurrentPut'.
+Operation '/users.get' didn't specify an 'operationId'. Assuming 'usersGet'.
+Operation '/users.post' didn't specify an 'operationId'. Assuming 'usersPost'.
+Operation '/users/{id}.get' didn't specify an 'operationId'. Assuming 'usersIdGet'.
+Operation '/users/{id}.patch' didn't specify an 'operationId'. Assuming 'usersIdPatch'.
+Operation '/agents.get' didn't specify an 'operationId'. Assuming 'agentsGet'.
+Operation '/agents.post' didn't specify an 'operationId'. Assuming 'agentsPost'.
+Operation '/agents/{id}.get' didn't specify an 'operationId'. Assuming 'agentsIdGet'.
+Operation '/agents/{id}.put' didn't specify an 'operationId'. Assuming 'agentsIdPut'.
+Operation '/kb/articles.get' didn't specify an 'operationId'. Assuming 'kbArticlesGet'.
+Operation '/kb/articles.post' didn't specify an 'operationId'. Assuming 'kbArticlesPost'.
+Operation '/kb/articles/{id}.get' didn't specify an 'operationId'. Assuming 'kbArticlesIdGet'.
+Operation '/kb/articles/{id}.put' didn't specify an 'operationId'. Assuming 'kbArticlesIdPut'.
+Operation '/kb/articles/{id}.delete' didn't specify an 'operationId'. Assuming 'kbArticlesIdDelete'.
+Operation '/kb/search.get' didn't specify an 'operationId'. Assuming 'kbSearchGet'.
+Operation '/tickets.get' didn't specify an 'operationId'. Assuming 'ticketsGet'.
+Operation '/tickets.post' didn't specify an 'operationId'. Assuming 'ticketsPost'.
+Operation '/tickets/{id}.get' didn't specify an 'operationId'. Assuming 'ticketsIdGet'.
+Operation '/tickets/import.post' didn't specify an 'operationId'. Assuming 'ticketsImportPost'.
+Operation '/tools.get' didn't specify an 'operationId'. Assuming 'toolsGet'.
+Operation '/tool-policies/{toolName}.put' didn't specify an 'operationId'. Assuming 'toolPoliciesToolNamePut'.
+Operation '/executions.get' didn't specify an 'operationId'. Assuming 'executionsGet'.
+Operation '/executions/{id}.get' didn't specify an 'operationId'. Assuming 'executionsIdGet'.
+Operation '/executions/{id}/cancel.post' didn't specify an 'operationId'. Assuming 'executionsIdCancelPost'.
+Operation '/executions/{id}/retry.post' didn't specify an 'operationId'. Assuming 'executionsIdRetryPost'.
+Operation '/tickets/{id}/run.post' didn't specify an 'operationId'. Assuming 'ticketsIdRunPost'.
+Operation '/connectors.get' didn't specify an 'operationId'. Assuming 'connectorsGet'.
+Operation '/connectors.post' didn't specify an 'operationId'. Assuming 'connectorsPost'.
+Operation '/connectors/{id}.put' didn't specify an 'operationId'. Assuming 'connectorsIdPut'.
+Operation '/connectors/{id}.delete' didn't specify an 'operationId'. Assuming 'connectorsIdDelete'.
+Operation '/connectors/{id}/test.post' didn't specify an 'operationId'. Assuming 'connectorsIdTestPost'.
+Operation '/webhooks/tickets.post' didn't specify an 'operationId'. Assuming 'webhooksTicketsPost'.
+Wrote src\app\core\api\generated\api-configuration.ts
+Wrote src\app\core\api\generated\models\create-connector-request.ts
+Wrote src\app\core\api\generated\models\i-form-file.ts
+Wrote src\app\core\api\generated\models\json-element.ts
+Wrote src\app\core\api\generated\models\update-connector-request.ts
+Generation from ../docs/openapi/triagent.v1.json finished with 42 models and 1 services.
+
+
+> triagent-web@0.1.0 test
+> ng test --watch=false
+
+> Building...
+ΓêÜ Building...
+Application bundle generation complete. [16.937 seconds] - 2026-12-24T04:50:34.572Z
+
+
+ RUN  v5.0.4 <repo-root>/web-app
+
+
+ Test Files  10 passed (10)
+      Tests  33 passed (33)
+   Start at  10:20:36
+   Duration  23.10s (environment 57%, setup 25%, tests 9%, import 4%, transform 3%, worker 1%)
+
+
+> triagent-web@0.1.0 build
+> ng build
+
+> Building...
+ΓêÜ Building...
+Initial chunk files | Names                   |  Raw size | Estimated transfer size
+main-AQVNBJ4M.js    | main                    | 347.02 kB |                90.04 kB
+styles-LJBVRD7R.css | styles                  |  13.67 kB |                 2.66 kB
+
+                    | Initial total           | 360.69 kB |                92.70 kB
+
+Lazy chunk files    | Names                   |  Raw size | Estimated transfer size
+chunk-CH7VPrHu.js   | -                       |  52.39 kB |                10.96 kB
+chunk-BCboj86u.js   | execution-timeline-page |  19.33 kB |                 5.29 kB
+chunk-BbjHWsgP.js   | connectors-page         |  16.11 kB |                 4.36 kB
+chunk-C_PPFbC6.js   | resource-list-page      |  11.45 kB |                 3.49 kB
+chunk-CafdUz1f.js   | ticket-detail-page      |  10.43 kB |                 3.44 kB
+chunk-DbNyHlpo.js   | executions-list-page    |   9.51 kB |                 3.23 kB
+chunk-BDZ2ZPfm.js   | login-page              |   7.36 kB |                 2.35 kB
+chunk-CEC9os4N.js   | dashboard-page          |   5.95 kB |                 1.70 kB
+chunk-CUthwfHR.js   | -                       |   3.85 kB |                 1.10 kB
+chunk-De7mYLPf.js   | -                       |   1.96 kB |               743 bytes
+chunk-CM8tr9qA.js   | -                       | 847 bytes |               847 bytes
+chunk-BH0Di1uf.js   | -                       | 336 bytes |               336 bytes
+
+Application bundle generation complete. [19.593 seconds] - 2026-12-24T04:51:29.252Z
+
+Output location: <repo-root>\web-app\dist\triagent-web
+
+found 0 vulnerabilities

@@ -10,6 +10,9 @@ import { RequestBuilder } from '../../request-builder';
 import { PageResultOfTicketResponse } from '../../models/page-result-of-ticket-response';
 
 export interface TicketsGet$Params {
+  status?: string;
+  category?: string;
+  q?: string;
   from?: string;
   to?: string;
   Page?: (number | string);
@@ -19,6 +22,9 @@ export interface TicketsGet$Params {
 export function ticketsGet(http: HttpClient, rootUrl: string, params?: TicketsGet$Params, context?: HttpContext): Observable<StrictHttpResponse<PageResultOfTicketResponse>> {
   const rb = new RequestBuilder(rootUrl, ticketsGet.PATH, 'get');
   if (params) {
+    rb.query('status', params.status, {});
+    rb.query('category', params.category, {});
+    rb.query('q', params.q, {});
     rb.query('from', params.from, {});
     rb.query('to', params.to, {});
     rb.query('Page', params.Page, {});

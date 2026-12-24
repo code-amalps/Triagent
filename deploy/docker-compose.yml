@@ -60,6 +60,7 @@ services:
     environment:
       ConnectionStrings__Triagent: Host=postgres;Port=5432;Database=triagent;Username=triagent;Password=${POSTGRES_PASSWORD:-triagent_dev_only}
       Llm__Provider: HeuristicMock
+      Connectors__AllowPrivateNetworks: "true"
     depends_on:
       postgres:
         condition: service_healthy

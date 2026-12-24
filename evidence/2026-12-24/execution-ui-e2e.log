@@ -1,0 +1,19 @@
+# M3-S07 - Execution UI: local verification
+# UTC timestamp: 2026-12-24 04:54:06Z
+# Commands: docker compose --file deploy/docker-compose.yml up --build --detach --wait --wait-timeout 120; ./scripts/smoke.ps1; (tests/e2e) npx playwright test
+# Result: compose stack built and started (postgres, api, worker, mock-systems, web); compose smoke passed for web, api, and mock-systems; Playwright smoke spec 'runs an order-status ticket from ticket detail and shows the live timeline' passed (1 passed, 0 failed). The smoke logs in via the UI as an Operator, sees the 'Run agent' row action on the tickets table, opens the created ticket, clicks 'Run agent', and verifies the execution timeline steps, redacted tool output, connected live-updates status, correlation-id copy, LLM calls tab, pending reply approval, audit events and executions list linkage; mock latency was reset afterwards.
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders.
+
+Running 1 test using 1 worker
+
+node.exe : (node:27524) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:27524) Wa... env being set.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 specs\run-order-status-ticket.spec.ts:16:3 ΓÇ║ execution UI smoke @smoke ΓÇ║ runs an order-status ticket from ticket detail and shows the live timeline (6.1s)
+
+  1 passed (9.8s)
