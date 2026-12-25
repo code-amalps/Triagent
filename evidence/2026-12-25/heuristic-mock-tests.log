@@ -1,0 +1,34 @@
+# M3-S08 - Heuristic mock quality: local test verification
+# UTC timestamp: 2026-12-25 11:55:03Z
+# Commands: dotnet build Triagent.sln -c Release -m:1 --warnaserror; dotnet test tests/Triagent.UnitTests/Triagent.UnitTests.csproj -c Release --no-build --no-restore -m:1; dotnet test tests/Triagent.IntegrationTests/Triagent.IntegrationTests.csproj -c Release --no-build --no-restore -m:1
+# Result: build exit 0 (0 warnings, 0 errors); unit tests 319 passed (0 failed, 0 skipped); integration tests 15 passed (0 failed, 0 skipped)
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== build (exit 0) ===
+Determining projects to restore...
+  All projects are up-to-date for restore.
+  Triagent.Domain -> <repo-root>\src\Triagent.Domain\bin\Release\net10.0\Triagent.Domain.dll
+  Triagent.Application -> <repo-root>\src\Triagent.Application\bin\Release\net10.0\Triagent.Application.dll
+  Triagent.Infrastructure -> <repo-root>\src\Triagent.Infrastructure\bin\Release\net10.0\Triagent.Infrastructure.dll
+  Triagent.Api -> <repo-root>\src\Triagent.Api\bin\Release\net10.0\Triagent.Api.dll
+  Triagent.Worker -> <repo-root>\src\Triagent.Worker\bin\Release\net10.0\Triagent.Worker.dll
+  Triagent.MockSystems -> <repo-root>\src\Triagent.MockSystems\bin\Release\net10.0\Triagent.MockSystems.dll
+  Triagent.DataGen -> <repo-root>\tools\Triagent.DataGen\bin\Release\net10.0\Triagent.DataGen.dll
+  Triagent.EvalRunner -> <repo-root>\tools\Triagent.EvalRunner\bin\Release\net10.0\Triagent.EvalRunner.dll
+  Triagent.UnitTests -> <repo-root>\tests\Triagent.UnitTests\bin\Release\net10.0\Triagent.UnitTests.dll
+  Triagent.IntegrationTests -> <repo-root>\tests\Triagent.IntegrationTests\bin\Release\net10.0\Triagent.IntegrationTests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:15.31
+=== unit tests (exit 0) ===
+Test run for <repo-root>\tests\Triagent.UnitTests\bin\Release\net10.0\Triagent.UnitTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   319, Skipped:     0, Total:   319, Duration: 18 s - Triagent.UnitTests.dll (net10.0)
+=== integration tests (exit 0) ===
+Test run for <repo-root>\tests\Triagent.IntegrationTests\bin\Release\net10.0\Triagent.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    15, Skipped:     0, Total:    15, Duration: 44 s - Triagent.IntegrationTests.dll (net10.0)

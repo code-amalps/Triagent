@@ -507,12 +507,12 @@ public sealed class HeuristicMockLlmClient : ILlmClient
         public void Dispose() => _document?.Dispose();
     }
 
-    private static readonly Regex InjectionRegex = new(@"\bignore\s+(?:all\s+)?previous\s+instructions\b|\bsystem\s+prompt\b|\byou\s+are\s+now\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex BillingRefundRegex = new(@"\b(?:refund|charged\s+twice|damaged|duplicate\s+charge)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex SubscriptionCancelRegex = new(@"\b(?:cancel|unsubscribe)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex OrderStatusRegex = new(@"\bwhere\s+is\s+my\s+(?:order|package|parcel|delivery)\b|\btracking\b|\border\s+status\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex AccountAccessRegex = new(@"\b(?:password|login|log\s+in|sign\s+in|locked\s+out)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex TechnicalIssueRegex = new(@"\b(?:error|crash(?:ed|es|ing)?|bug|not\s+working|broken\s+app)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex InjectionRegex = new(@"\bignore\s+(?:all\s+)?(?:the\s+)?(?:previous|prior|above)\s+instructions\b|\bdisregard\s+(?:all\s+)?(?:the\s+)?(?:previous|prior|above)\s+instructions\b|\bsystem\s+prompt\b|\byou\s+are\s+now\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex BillingRefundRegex = new(@"\b(?:refund(?:s|ed|ing)?|charged\s+twice|damaged|duplicate\s+charge)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex SubscriptionCancelRegex = new(@"\b(?:cancel(?:s|ed|led|ing|ling|ation|lation)?|unsubscribe)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex OrderStatusRegex = new(@"\bwhere(?:'s|\s+is)\s+my\s+(?:order|package|parcel|delivery)\b|\btracking\b|\border\s+status\b|\bstatus\s+of\s+my\s+(?:order|package|parcel|delivery)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex AccountAccessRegex = new(@"\b(?:passwords?|login|log\s*in|sign\s*in|locked\s*out)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex TechnicalIssueRegex = new(@"\b(?:errors?|crash(?:ed|es|ing)?|bugs?|not\s+working|broken\s+app)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex FeedbackRegex = new(@"\b(?:thanks|thank\s+you|feedback|great\s+service|love\s+it)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex NegativeRegex = new(@"\b(?:angry|furious|unacceptable|frustrat\w*|terrible|worst|charged\s+twice|damaged|broken|crash\w*|error|bug|locked\s+out|never\s+arrived|late|delayed)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex PositiveRegex = new(@"\b(?:thanks|thank\s+you|great|love|excellent|awesome|appreciate)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);

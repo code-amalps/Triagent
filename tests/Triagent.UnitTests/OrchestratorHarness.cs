@@ -190,7 +190,8 @@ internal sealed class OrchestratorHarness : IAsyncDisposable
         bool seedDefaultAgent = true,
         bool seedPolicies = true,
         ILlmClient? llmClient = null,
-        IExecutionEventPublisher? eventPublisher = null)
+        IExecutionEventPublisher? eventPublisher = null,
+        string? ticketExternalId = null)
     {
         Events = eventPublisher as RecordingExecutionEventPublisher ?? new RecordingExecutionEventPublisher();
         TenantContext = new MutableTestTenantContext(TenantId);
@@ -254,7 +255,7 @@ internal sealed class OrchestratorHarness : IAsyncDisposable
         {
             Id = Guid.Parse("bbbbbbbb-1111-4111-8111-bbbbbbbbbbbb"),
             TenantId = TenantId,
-            ExternalId = "acme-retail-tic-1001",
+            ExternalId = ticketExternalId ?? "acme-retail-tic-1001",
             Source = "webhook",
             Subject = ticketSubject,
             Body = ticketBody,

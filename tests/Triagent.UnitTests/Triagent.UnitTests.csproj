@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <None Include="..\..\docs\openapi\mock-systems.v1.json" Link="mock-systems.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\evals\datasets\demo.v1.jsonl" Link="evals\datasets\demo.v1.jsonl" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\Triagent.Api\Triagent.Api.csproj" />
     <ProjectReference Include="..\..\src\Triagent.Infrastructure\Triagent.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Triagent.MockSystems\Triagent.MockSystems.csproj" />
