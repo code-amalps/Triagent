@@ -1,0 +1,26 @@
+# M3-S09 - Gated live-provider smoke test: local test verification
+# UTC timestamp: 2026-12-25 16:40:18Z
+# Commands: dotnet build Triagent.sln -c Release -m:1 --warnaserror; dotnet test tests/Triagent.UnitTests -c Release --no-build --no-restore -m:1; dotnet test tests/Triagent.IntegrationTests -c Release --no-build --no-restore -m:1
+# Result: Release solution build passed (0 warnings, 0 errors); 349 unit tests passed; 15 integration tests passed; no live provider call executed (fake provider only)
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== build (exit 0, tail) ===
+  Triagent.EvalRunner -> <repo>\tools\Triagent.EvalRunner\bin\Release\net10.0\Triagent.EvalRunner.dll
+  Triagent.LiveSmoke -> <repo>\tools\Triagent.LiveSmoke\bin\Release\net10.0\Triagent.LiveSmoke.dll
+  Triagent.UnitTests -> <repo>\tests\Triagent.UnitTests\bin\Release\net10.0\Triagent.UnitTests.dll
+  Triagent.IntegrationTests -> <repo>\tests\Triagent.IntegrationTests\bin\Release\net10.0\Triagent.IntegrationTests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:10.84
+=== unit tests (exit 0, tail) ===
+Test run for <repo>\tests\Triagent.UnitTests\bin\Release\net10.0\Triagent.UnitTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   349, Skipped:     0, Total:   349, Duration: 10 s - Triagent.UnitTests.dll (net10.0)
+=== integration tests (exit 0, tail) ===
+Test run for <repo>\tests\Triagent.IntegrationTests\bin\Release\net10.0\Triagent.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    15, Skipped:     0, Total:    15, Duration: 41 s - Triagent.IntegrationTests.dll (net10.0)

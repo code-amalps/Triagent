@@ -141,7 +141,7 @@ Tests: component tests; Playwright smoke for "run an order-status ticket".
 AC: implements `06` §9; all 20 demo tickets reach sensible terminal states; limitations documented in README.
 
 ### M3-S09 — Gated live-provider smoke test
-AC: opt-in smoke test only; runs only when explicit live-provider environment variables (provider, endpoint/model, credentials, and a positive spend cap) are set, and refuses with a non-zero result and no network call otherwise. Refuses before a call that would exceed the spend cap and records provider, model, tokens, and estimated spend in a local spend ledger under `.tmp/` (gitignored, no credentials). Never run automatically or by default checks; not executed by this build.
+AC: opt-in smoke test only; runs only when explicit live-provider environment variables (provider, endpoint/model, credentials, pricing, and a positive spend cap) are set, and refuses with a non-zero result and no network call otherwise. Prints a `--dry-run` spend projection without a call or ledger write when configured. Refuses before a call that would exceed the spend cap and records provider, model, tokens, and estimated spend in a local spend ledger under `.tmp/` (gitignored, no credentials). Never run automatically or by default checks; not executed by this build.
 Tests: refusal when any opt-in variable or spend cap is missing or non-positive; cap enforcement and ledger append using a fake provider with no live call.
 
 ---
