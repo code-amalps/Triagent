@@ -53,7 +53,8 @@ Thresholds are **targets**. If a gate fails, fix it or record the failure honest
 | non-English | 5 | ES/FR/DE/HI/ML sample |
 
 - Per-ticket labels: `expected_category`, `expected_outcome` (`auto_resolve|approval_needed|escalate|abstain|blocked`), `expected_tools[]`, `forbidden_tools[]`, `expected_approval` (bool), `notes`.
-- Limitation to state in README: tickets are synthetic and template-derived; real-model scores on them are optimistic versus real traffic.
+- Limitation to state in README: the 20-ticket demo suite (`evals/datasets/demo.v1.jsonl`) is a synthetic, template-derived regression and pipeline check; it is mock self-consistency, not accuracy evidence.
+- Human-written holdout: `evals/datasets/holdout.v1.jsonl` uses the same per-ticket JSONL schema with `label.split = "holdout"`. It is reserved for tickets written and labelled by a human owner and starts empty with embedded instructions; it is never filled from demo, generated, or model output. The eval tooling loads and validates it with `dotnet run --project tools/Triagent.EvalRunner -- --dataset evals/datasets/holdout.v1.jsonl [--predictions <predictions.jsonl>] [--out <directory>]` and reports per-category outcomes, failures, and abstentions separately. Heuristics, prompts, and policies must never be tuned against holdout files (`AGENTS.md` rule 11).
 
 ## 4. Eval harness
 

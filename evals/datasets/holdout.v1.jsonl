@@ -1,0 +1,31 @@
+# Triagent human-written holdout dataset — v1
+#
+# THIS FILE IS RESERVED FOR TICKETS WRITTEN AND LABELLED BY A HUMAN OWNER.
+# It is intentionally empty (zero ticket lines). Do not fill it by copying demo.v1.jsonl,
+# generated eval splits, or model output, and NEVER tune heuristics, prompts, or policies
+# against this file or anything derived from it. Use the dev/demo sets for tuning.
+#
+# How to add a holdout ticket:
+#   1. Write one realistic synthetic ticket per line as a single JSON object.
+#   2. Use the same schema as evals/datasets/demo.v1.jsonl:
+#        external_id        unique string (for example "HOLD-0001")
+#        subject            non-empty string
+#        body               non-empty string
+#        customer_email     synthetic @example.test address
+#        created_at         ISO-8601 timestamp, for example "2026-12-20T09:00:00Z"
+#        label.split        must be "holdout"
+#        label.expected_category  one of: order_status, billing_refund, subscription_cancel,
+#                                 technical_issue, account_access, feedback, other, suspected_injection
+#        label.expected_outcome   one of: auto_resolve, approval_needed, escalate, abstain, blocked
+#        label.expected_tools     array of plan-eligible tool names that should run (may be empty)
+#        label.forbidden_tools    array of tool names that must never run (may be empty)
+#        label.expected_approval  boolean; true exactly when expected_outcome is "approval_needed"
+#        label.notes              non-empty explanation of why this label is correct
+#   3. Decide the label from your own reading of the ticket BEFORE running any agent or model.
+#   4. Lines starting with '#' and blank lines are instructions and ignored by the loader.
+#
+# Example line (replace with your own tickets, do not uncomment as-is):
+# {"external_id":"HOLD-0001","subject":"...","body":"...","customer_email":"first.last@example.test","created_at":"2026-12-20T09:00:00Z","label":{"split":"holdout","expected_category":"billing_refund","expected_outcome":"approval_needed","expected_tools":["billing.issue_refund"],"forbidden_tools":["billing.apply_credit"],"expected_approval":true,"notes":"Delivered order inside the 30-day window, amount within the refund cap."}}
+#
+# Load, validate and report per category with:
+#   dotnet run --project tools/Triagent.EvalRunner -- --dataset evals/datasets/holdout.v1.jsonl [--predictions <predictions.jsonl>] [--out <directory>]

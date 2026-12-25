@@ -12,3 +12,4 @@ Canonical instructions: **`docs/00-MASTER_BUILD_PROMPT.md`**. Read it. This file
 8. **Windows-first:** PowerShell 7 scripts, LF endings, Docker Desktop. No local LLM runtime.
 9. **Do not ask the user questions**; apply documented defaults, log decisions, record blockers in `OPEN_QUESTIONS.md`.
 10. **End every session** green, committed and pushed (or "push pending" logged), with `STATUS.md → Next actions` updated.
+11. **Holdout data:** heuristics, prompts, and policies must **never** be tuned against `evals/datasets/holdout.v1.jsonl` or any other holdout file. Holdout tickets are human-written and human-labelled by the owner and are for final evaluation only; the agent never fills or edits holdout rows from demo, generated, or model output.

@@ -232,6 +232,10 @@ AC: price table config, per-execution cost, "pricing not configured" warning whe
 ### M6-S07 — Error analysis scaffold
 AC: `evals/ERROR_ANALYSIS.md` template with failure taxonomy (misclassification, wrong tool, policy block, invalid JSON, abstain-should-act, act-should-abstain); filled from the first real report by the owner.
 
+### M6-S08 — Human-written holdout dataset
+AC: `evals/datasets/holdout.v1.jsonl` is reserved for human-written, human-labelled tickets using the demo JSONL schema with `label.split = "holdout"`. It is intentionally empty of ticket rows and carries embedded instructions for the owner; the agent never fills it from demo, generated, or model output. `tools/Triagent.EvalRunner` loads and strictly validates holdout files and reports per-category results when scored against a predictions file. `AGENTS.md` forbids tuning heuristics, prompts, or policies against any holdout file.
+Tests: loader/scorer tests for the empty repository file plus instructions, valid lines, validation errors with line numbers, duplicate ids, per-category reporting, failures and abstentions listed separately, missing/unexpected predictions, and forbidden-tool breach handling.
+
 ---
 
 ## M7 — Production readiness
