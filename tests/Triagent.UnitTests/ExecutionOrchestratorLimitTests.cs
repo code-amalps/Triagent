@@ -252,6 +252,8 @@ public sealed class ExecutionOrchestratorLimitTests
     public async Task Execution_pauses_until_all_required_approvals_are_decided_and_rejection_executes_no_write()
     {
         await using var harness = new OrchestratorHarness();
+        harness.Tools.OrdersJson =
+            """[{"id":"ord-1","customerId":"cust-1","productId":"sku-1","status":"Delivered","deliveryDate":"2026-12-01","total":149.99,"refunded":0},{"id":"ord-2","customerId":"cust-1","productId":"sku-2","status":"Delivered","deliveryDate":"2026-12-10","total":50,"refunded":0}]""";
         var actions = string.Join(",", new[]
         {
             OrchestratorHarness.RefundActionJson("""{"order_id":"ord-1","amount":149.99,"currency":"USD","reason_code":"damaged"}""", "Refund first order."),

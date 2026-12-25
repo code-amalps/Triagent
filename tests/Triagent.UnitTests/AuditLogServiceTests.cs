@@ -44,6 +44,26 @@ public sealed class AuditLogServiceTests
             AuditActorType.System, "system", "ticket.created", "ticket", "ticket-1", "")));
     }
 
+    [Fact]
+    public void Write_sets_occurred_at_from_the_time_provider()
+    {
+        var now = new DateTimeOffset(2026, 12, 23, 9, 0, 0, TimeSpan.Zero);
+        var options = new DbContextOptionsBuilder<TriagentDbContext>()
+            .UseNpgsql("Host=localhost;Database=triagent;Username=triagent;Password=not-used")
+            .Options;
+        using var db = new TriagentDbContext(options, new StubTenantContext(Guid.NewGuid()));
+        var auditLog = new AuditLogService(db, new FixedTimeProvider(now));
+
+        auditLog.Write(new AuditWriteRequest(AuditActorType.System, "system", "tool.executed", "tool", "billing.issue_refund", "correlation-1"));
+
+        db.AuditEvents.Local.ShouldHaveSingleItem().OccurredAt.ShouldBe(now);
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
     private sealed class StubTenantContext(Guid tenantId) : ITenantContext
     {
         public Guid? TenantId => tenantId;

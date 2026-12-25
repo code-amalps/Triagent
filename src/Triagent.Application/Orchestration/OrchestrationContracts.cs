@@ -59,9 +59,8 @@ public static class PolicyDecisions
 }
 
 /// <summary>
-/// Rule identifiers emitted by the pre-M4 minimal policy evaluation in the orchestrator.
-/// M4-S01 owns the full POL-001..POL-052 policy engine; these identifiers match docs/06 section 5
-/// where the rules exist and use POL-OVERRIDE for the tenant approval-tightening flag until then.
+/// Rule identifiers emitted by the policy engine (docs/06-AGENT-DESIGN.md section 5).
+/// POL-OVERRIDE is not a table rule: it identifies tenant tool-policy approval tightening for non-WriteHigh/WriteMedium tools.
 /// </summary>
 public static class PolicyRuleIds
 {
@@ -69,9 +68,27 @@ public static class PolicyRuleIds
     public const string ToolDisabled = "POL-002";
     public const string ToolNotAllowed = "POL-003";
     public const string InvalidArguments = "POL-004";
+    public const string RefundOwnership = "POL-010";
+    public const string RefundCap = "POL-011";
+    public const string RefundOrderTotal = "POL-012";
+    public const string RefundWindow = "POL-013";
+    public const string RefundOrderStatus = "POL-014";
+    public const string CreditCap = "POL-020";
+    public const string SubscriptionOwnership = "POL-030";
+    public const string RefundVelocity = "POL-040";
+    public const string ToolRateLimit = "POL-041";
     public const string WriteHighApproval = "POL-050";
     public const string ReplyApproval = "POL-051";
+    public const string AutoSend = "POL-052";
     public const string TenantApprovalOverride = "POL-OVERRIDE";
+
+    /// <summary>Every rule ID in the docs/06 section 5 table, in rule order.</summary>
+    public static readonly IReadOnlyList<string> Documented =
+    [
+        UnknownTool, ToolDisabled, ToolNotAllowed, InvalidArguments, RefundOwnership, RefundCap,
+        RefundOrderTotal, RefundWindow, RefundOrderStatus, CreditCap, SubscriptionOwnership,
+        RefundVelocity, ToolRateLimit, WriteHighApproval, ReplyApproval, AutoSend
+    ];
 }
 
 public static class ExecutionErrorCodes

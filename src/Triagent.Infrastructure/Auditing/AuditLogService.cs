@@ -5,8 +5,10 @@ using Triagent.Infrastructure.Persistence;
 
 namespace Triagent.Infrastructure.Auditing;
 
-public sealed class AuditLogService(TriagentDbContext db) : IAuditLog
+public sealed class AuditLogService(TriagentDbContext db, TimeProvider? timeProvider = null) : IAuditLog
 {
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+
     public void Write(AuditWriteRequest entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -19,6 +21,7 @@ public sealed class AuditLogService(TriagentDbContext db) : IAuditLog
         db.AuditEvents.Add(new AuditEvent
         {
             Id = Guid.CreateVersion7(),
+            OccurredAt = _timeProvider.GetUtcNow(),
             ActorType = entry.ActorType.ToString(),
             ActorId = entry.ActorId,
             Action = entry.Action,

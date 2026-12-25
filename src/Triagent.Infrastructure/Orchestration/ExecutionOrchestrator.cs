@@ -382,12 +382,17 @@ public sealed class ExecutionOrchestrator(
     {
         var actions = ReadPlanActions(StepByKind(steps, ExecutionStepKinds.Plan));
         var policies = await LoadToolPoliciesAsync(cancellationToken);
+        var settings = await GetTenantSettingsAsync(cancellationToken);
+        var context = await BuildPolicyContextAsync(steps, snapshot, settings, policies, includePlanDecisions: false, cancellationToken);
+        var inputs = actions.Select(action => new PolicyAction(action.Tool, action.Args)).ToList();
+        var evaluations = PolicyEngine.EvaluatePlan(inputs, context);
         var decisions = new List<Dictionary<string, object?>>();
         var blockingRules = new List<string>();
         var blocked = false;
-        foreach (var action in actions)
+        for (var index = 0; index < actions.Count; index++)
         {
-            var evaluation = PreM4PolicyEvaluator.Evaluate(action.Tool, action.Args, policies, snapshot.AllowedTools ?? []);
+            var action = actions[index];
+            var evaluation = evaluations[index];
             var argsHash = ApprovalArgsHash.Compute(action.Tool, action.Args);
             decisions.Add(new Dictionary<string, object?>
             {
@@ -472,7 +477,7 @@ public sealed class ExecutionOrchestrator(
             return StepOutcome.Wait();
         }
 
-        var resolution = await ResolveApprovalsAsync(step, execution, ticket, approvals, snapshot, cancellationToken, allowReplyStageTool: false);
+        var resolution = await ResolveApprovalsAsync(step, execution, ticket, steps, approvals, snapshot, cancellationToken, allowReplyStageTool: false);
         if (resolution.Paused) return StepOutcome.Wait();
         return resolution.Outcome ?? StepOutcome.Continue();
     }
@@ -485,8 +490,9 @@ public sealed class ExecutionOrchestrator(
         var approvalWaitStep = StepByKind(steps, ExecutionStepKinds.ApprovalWait);
         var approvals = await db.Approvals.Where(row => row.ExecutionId == execution.Id && row.StepId == approvalWaitStep.Id).ToListAsync(cancellationToken);
         var policies = await LoadToolPoliciesAsync(cancellationToken);
+        var settings = await GetTenantSettingsAsync(cancellationToken);
+        var context = await BuildPolicyContextAsync(steps, snapshot, settings, policies, includePlanDecisions: true, cancellationToken);
         var results = ReadToolResults(step);
-        var now = timeProvider.GetUtcNow();
 
         foreach (var action in actions)
         {
@@ -495,7 +501,14 @@ public sealed class ExecutionOrchestrator(
             var argsHash = ApprovalArgsHash.Compute(action.Tool, action.Args);
             var idempotencyKey = ComputeIdempotencyKey(execution.TenantId, execution.Id, step.Seq, action.Tool, argsHash);
             var plannedDecision = decisions.FirstOrDefault(decision => decision.Index == action.Index)?.Decision ?? PolicyDecisions.Allow;
-            var evaluation = PreM4PolicyEvaluator.Evaluate(action.Tool, action.Args, policies, snapshot.AllowedTools ?? []);
+            var now = timeProvider.GetUtcNow();
+            var history = await LoadPolicyHistoryAsync(context.VerifiedCustomerId, now, cancellationToken);
+            var evaluation = PolicyEngine.Evaluate(new PolicyAction(action.Tool, action.Args), context with
+            {
+                Now = now,
+                CustomerWriteHighActionsLast24h = history.CustomerWriteHighActionsLast24h,
+                ToolExecutionsLastHour = history.ToolExecutionsLastHour
+            });
             audit.Write(new AuditWriteRequest(AuditActorType.System, OrchestratorActor, "policy.decision", "execution", execution.Id.ToString(),
                 execution.CorrelationId, execution.Id, Reason: evaluation.Reason,
                 Summary: Summary(new { phase = "execution_time", index = action.Index, tool = action.Tool, decision = evaluation.Decision, ruleIds = evaluation.RuleIds, argsHash })));
@@ -525,7 +538,7 @@ public sealed class ExecutionOrchestrator(
                 approvalId = approval.Id;
             }
 
-            var result = await ExecuteToolAsync(execution, action.Tool, action.Args, "tool_call", cancellationToken);
+            var result = await ExecuteToolAsync(execution, action.Tool, action.Args, "tool_call", cancellationToken, context.VerifiedCustomerId);
             var record = new ToolResultRecord(action.Index, action.Tool, result.Risk, argsHash, idempotencyKey, approvalId,
                 plannedDecision, result.Status, result.ErrorCode, ActionResultMessage(action.Tool, action.Args, result));
             results.Add(record);
@@ -587,15 +600,49 @@ public sealed class ExecutionOrchestrator(
     {
         var approvals = await db.Approvals.Where(row => row.ExecutionId == execution.Id && row.StepId == step.Id)
             .OrderBy(row => row.RequestedAt).ThenBy(row => row.Id).ToListAsync(cancellationToken);
+        var policies = await LoadToolPoliciesAsync(cancellationToken);
+        var settings = await GetTenantSettingsAsync(cancellationToken);
+        var baseContext = await BuildPolicyContextAsync(steps, snapshot, settings, policies, includePlanDecisions: true, cancellationToken);
+        // helpdesk.add_reply is a fixed reply-stage tool, not an LLM-proposed plan action, and is not plan-eligible,
+        // so the agent allowlist (which only accepts plan-eligible tools) must not block the reply stage.
+        var context = baseContext with { AllowedTools = [.. baseContext.AllowedTools, ReplyToolName] };
 
         if (approvals.Count == 0)
         {
             var compose = StepOutput(steps, ExecutionStepKinds.Compose);
             var body = GetString(compose, "replyBody") ?? string.Empty;
             var args = Serialize(new { ticket_id = TicketReference(ticket), body });
+            var argsHash = ApprovalArgsHash.Compute(ReplyToolName, args);
+            // POL-051/POL-052: customer-facing replies require approval unless every auto-send condition holds.
+            var evaluation = PolicyEngine.Evaluate(new PolicyAction(ReplyToolName, args), context);
+            audit.Write(new AuditWriteRequest(AuditActorType.System, OrchestratorActor, "policy.decision", "execution", execution.Id.ToString(),
+                execution.CorrelationId, execution.Id, Reason: evaluation.Reason,
+                Summary: Summary(new { phase = "reply_stage", tool = ReplyToolName, decision = evaluation.Decision, ruleIds = evaluation.RuleIds, argsHash })));
+
+            if (evaluation.Decision == PolicyDecisions.Block)
+            {
+                step.Output = Json(new { decision = "PolicyBlocked", tool = ReplyToolName, ruleIds = evaluation.RuleIds, reason = evaluation.Reason });
+                return StepOutcome.Escalate("policy_blocked", $"Blocked by {string.Join(", ", evaluation.RuleIds)}.");
+            }
+
+            if (evaluation.Decision == PolicyDecisions.Allow)
+            {
+                var sent = await ExecuteToolAsync(execution, ReplyToolName, args, "reply", cancellationToken, context.VerifiedCustomerId);
+                step.Output = Json(new
+                {
+                    decision = "AutoSend",
+                    tool = ReplyToolName,
+                    status = sent.Status,
+                    errorCode = sent.ErrorCode,
+                    ruleIds = evaluation.RuleIds,
+                    reason = evaluation.Reason
+                });
+                if (!sent.Succeeded)
+                    return StepOutcome.Fail(ToolFailureCode(sent), "The customer-facing reply could not be delivered.");
+                return StepOutcome.Continue();
+            }
+
             var now = timeProvider.GetUtcNow();
-            var settings = await GetTenantSettingsAsync(cancellationToken);
-            // POL-051: customer-facing replies always require approval until M4-S05 adds the POL-052 auto-send conditions.
             var approval = new Approval
             {
                 Id = Guid.CreateVersion7(),
@@ -604,10 +651,10 @@ public sealed class ExecutionOrchestrator(
                 StepId = step.Id,
                 ToolName = ReplyToolName,
                 ProposedArgs = ToJsonDocument(args),
-                ArgsHash = ApprovalArgsHash.Compute(ReplyToolName, args),
+                ArgsHash = argsHash,
                 RiskLevel = ToolRiskLevels.WriteMedium,
-                Reason = "Customer-facing reply requires approval; auto-send policy is implemented in M4-S05.",
-                PolicyRuleIds = [PolicyRuleIds.ReplyApproval],
+                Reason = string.IsNullOrWhiteSpace(evaluation.Reason) ? "Customer-facing reply requires approval." : evaluation.Reason!,
+                PolicyRuleIds = evaluation.RuleIds.ToArray(),
                 Status = "Pending",
                 RequestedAt = now,
                 ExpiresAt = now.AddHours(settings.ApprovalTtlHours)
@@ -625,13 +672,13 @@ public sealed class ExecutionOrchestrator(
             return StepOutcome.Wait();
         }
 
-        var resolution = await ResolveApprovalsAsync(step, execution, ticket, approvals, snapshot, cancellationToken, allowReplyStageTool: true);
+        var resolution = await ResolveApprovalsAsync(step, execution, ticket, steps, approvals, snapshot, cancellationToken, allowReplyStageTool: true);
         if (resolution.Paused) return StepOutcome.Wait();
         if (resolution.Outcome is not null) return resolution.Outcome;
 
         var approved = resolution.Approved!.Single();
         var replyArgs = approved.ProposedArgs.RootElement.Clone();
-        var result = await ExecuteToolAsync(execution, ReplyToolName, replyArgs, "reply", cancellationToken);
+        var result = await ExecuteToolAsync(execution, ReplyToolName, replyArgs, "reply", cancellationToken, context.VerifiedCustomerId);
         step.Output = Json(new
         {
             decision = "Approved",
@@ -662,7 +709,7 @@ public sealed class ExecutionOrchestrator(
     }
 
     private async Task<ApprovalResolution> ResolveApprovalsAsync(ExecutionStep step, Execution execution, Ticket ticket,
-        IReadOnlyList<Approval> approvals, AgentSnapshot snapshot, CancellationToken cancellationToken, bool allowReplyStageTool = false)
+        IReadOnlyList<ExecutionStep> steps, IReadOnlyList<Approval> approvals, AgentSnapshot snapshot, CancellationToken cancellationToken, bool allowReplyStageTool = false)
     {
         var now = timeProvider.GetUtcNow();
         foreach (var approval in approvals)
@@ -703,6 +750,8 @@ public sealed class ExecutionOrchestrator(
         }
 
         var policies = await LoadToolPoliciesAsync(cancellationToken);
+        var settings = await GetTenantSettingsAsync(cancellationToken);
+        var baseContext = await BuildPolicyContextAsync(steps, snapshot, settings, policies, includePlanDecisions: true, cancellationToken);
         foreach (var approval in approvals)
         {
             var expectedHash = ApprovalArgsHash.Compute(approval.ToolName, approval.ProposedArgs.RootElement);
@@ -718,9 +767,10 @@ public sealed class ExecutionOrchestrator(
             // helpdesk.add_reply is a fixed reply-stage tool, not an LLM-proposed plan action, and is not plan-eligible,
             // so the agent allowlist (which only accepts plan-eligible tools) must not block the reply stage.
             var allowlistedTools = allowReplyStageTool
-                ? [.. snapshot.AllowedTools ?? [], ReplyToolName]
-                : snapshot.AllowedTools ?? [];
-            var evaluation = PreM4PolicyEvaluator.Evaluate(approval.ToolName, approval.ProposedArgs.RootElement, policies, allowlistedTools);
+                ? [.. baseContext.AllowedTools, ReplyToolName]
+                : baseContext.AllowedTools;
+            var evaluation = PolicyEngine.Evaluate(new PolicyAction(approval.ToolName, approval.ProposedArgs.RootElement),
+                baseContext with { AllowedTools = allowlistedTools });
             audit.Write(new AuditWriteRequest(AuditActorType.System, OrchestratorActor, "policy.decision", "execution", execution.Id.ToString(),
                 execution.CorrelationId, execution.Id, Reason: evaluation.Reason,
                 Summary: Summary(new
@@ -860,12 +910,16 @@ public sealed class ExecutionOrchestrator(
         }
     }
 
-    private async Task<ToolExecutionResult> ExecuteToolAsync(Execution execution, string toolName, JsonElement args, string phase, CancellationToken cancellationToken)
+    private async Task<ToolExecutionResult> ExecuteToolAsync(Execution execution, string toolName, JsonElement args, string phase, CancellationToken cancellationToken, string? customerId = null)
     {
         var result = await toolExecutor.ExecuteAsync(toolName, args, cancellationToken);
         audit.Write(new AuditWriteRequest(AuditActorType.System, OrchestratorActor, "tool.executed", "tool", toolName,
             execution.CorrelationId, execution.Id, Reason: result.Succeeded ? null : result.ErrorCode,
-            Summary: Summary(new { tool = toolName, status = result.Status, errorCode = result.ErrorCode, phase })));
+            Summary: Summary(new
+            {
+                tool = toolName, status = result.Status, errorCode = result.ErrorCode, phase,
+                risk = ToolRegistry.Find(toolName)?.Risk ?? ToolRiskLevels.Unknown, customerId
+            })));
         return result;
     }
 
@@ -960,18 +1014,98 @@ public sealed class ExecutionOrchestrator(
         execution.CostUsd = usage.CostUsd;
     }
 
-    private async Task<TenantSettings> GetTenantSettingsAsync(CancellationToken cancellationToken)
+    private async Task<PolicySettings> GetTenantSettingsAsync(CancellationToken cancellationToken)
     {
         var tenantId = RequireTenantId();
         var document = await db.Tenants.AsNoTracking().Where(row => row.Id == tenantId).Select(row => row.Settings).SingleOrDefaultAsync(cancellationToken);
-        var confidenceMin = 0.6d;
-        var approvalTtlHours = 24;
-        if (document is not null && document.RootElement.ValueKind == JsonValueKind.Object)
+        return PolicySettings.FromJson(document?.RootElement);
+    }
+
+    private async Task<PolicyContext> BuildPolicyContextAsync(IReadOnlyList<ExecutionStep> steps, AgentSnapshot snapshot,
+        PolicySettings settings, IReadOnlyDictionary<string, ToolPolicy> policies, bool includePlanDecisions, CancellationToken cancellationToken)
+    {
+        var classify = StepOutput(steps, ExecutionStepKinds.Classify);
+        var lookup = StepOutput(steps, ExecutionStepKinds.Lookup);
+        var category = GetString(classify, "category") ?? GetString(lookup, "category");
+        var needsHumanReason = GetString(classify, "needsHumanReason");
+        var injectionFlagged = string.Equals(category, "suspected_injection", StringComparison.OrdinalIgnoreCase)
+            || (needsHumanReason is not null && needsHumanReason.Contains("injection", StringComparison.OrdinalIgnoreCase));
+
+        string? verifiedCustomerId = null;
+        if (lookup.ValueKind == JsonValueKind.Object && lookup.TryGetProperty("customerFound", out var found)
+            && found.ValueKind == JsonValueKind.True
+            && OptionalElement(lookup, "customer") is { ValueKind: JsonValueKind.Object } customer)
+            verifiedCustomerId = GetString(customer, "id");
+
+        List<JsonElement>? orders = null;
+        if (lookup.ValueKind == JsonValueKind.Object && lookup.TryGetProperty("orders", out var ordersElement)
+            && ordersElement.ValueKind == JsonValueKind.Array)
         {
-            if (TryGetDouble(document.RootElement, "classify_confidence_min") is { } configuredMin) confidenceMin = configuredMin;
-            if (TryGetDouble(document.RootElement, "approval_ttl_hours") is { } configuredTtl) approvalTtlHours = (int)Math.Round(configuredTtl);
+            orders = [];
+            foreach (var order in ordersElement.EnumerateArray())
+                if (order.ValueKind == JsonValueKind.Object) orders.Add(order.Clone());
         }
-        return new TenantSettings(Math.Clamp(confidenceMin, 0d, 1d), Math.Clamp(approvalTtlHours, 1, 168));
+
+        JsonElement? subscription = lookup.ValueKind == JsonValueKind.Object && lookup.TryGetProperty("subscription", out var subscriptionElement)
+            && subscriptionElement.ValueKind == JsonValueKind.Object
+                ? subscriptionElement.Clone()
+                : null;
+
+        var planHasGate = false;
+        if (includePlanDecisions)
+        {
+            var policyStep = steps.FirstOrDefault(step => string.Equals(step.Kind, ExecutionStepKinds.PolicyCheck, StringComparison.Ordinal));
+            if (policyStep is not null)
+                planHasGate = ReadPolicyDecisions(policyStep).Any(decision =>
+                    decision.Decision is PolicyDecisions.Block or PolicyDecisions.RequireApproval);
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var history = await LoadPolicyHistoryAsync(verifiedCustomerId, now, cancellationToken);
+        return new PolicyContext
+        {
+            Settings = settings,
+            ToolPolicies = policies,
+            AllowedTools = snapshot.AllowedTools ?? [],
+            Now = now,
+            VerifiedCustomerId = verifiedCustomerId,
+            Orders = orders,
+            Subscription = subscription,
+            ClassificationCategory = category,
+            ClassificationConfidence = TryGetDouble(classify, "confidence") ?? 0d,
+            InjectionFlagged = injectionFlagged,
+            PlanHasBlockedOrApprovalRequiredAction = planHasGate,
+            CustomerWriteHighActionsLast24h = history.CustomerWriteHighActionsLast24h,
+            ToolExecutionsLastHour = history.ToolExecutionsLastHour
+        };
+    }
+
+    private async Task<PolicyHistory> LoadPolicyHistoryAsync(string? verifiedCustomerId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var since = now.AddHours(-24);
+        var events = await db.AuditEvents.AsNoTracking()
+            .Where(row => row.Action == "tool.executed" && row.OccurredAt >= since)
+            .Select(row => new { row.OccurredAt, row.Summary })
+            .ToListAsync(cancellationToken);
+        var writeHighCount = 0;
+        var perTool = new Dictionary<string, int>(StringComparer.Ordinal);
+        var hourStart = now.AddHours(-1);
+        foreach (var row in events)
+        {
+            if (row.Summary is null || row.Summary.RootElement.ValueKind != JsonValueKind.Object) continue;
+            var root = row.Summary.RootElement;
+            if (!string.Equals(GetString(root, "status"), ToolExecutionStatuses.Succeeded, StringComparison.Ordinal)) continue;
+            var risk = GetString(root, "risk");
+            var customerId = GetString(root, "customerId");
+            var tool = GetString(root, "tool");
+            if (risk == ToolRiskLevels.WriteHigh
+                && !string.IsNullOrWhiteSpace(verifiedCustomerId)
+                && string.Equals(customerId, verifiedCustomerId, StringComparison.Ordinal))
+                writeHighCount++;
+            if (row.OccurredAt >= hourStart && !string.IsNullOrWhiteSpace(tool))
+                perTool[tool] = perTool.GetValueOrDefault(tool) + 1;
+        }
+        return new PolicyHistory(writeHighCount, perTool);
     }
 
     private async Task<Dictionary<string, ToolPolicy>> LoadToolPoliciesAsync(CancellationToken cancellationToken) =>
@@ -1207,7 +1341,7 @@ public sealed class ExecutionOrchestrator(
         public bool HasAgent => AgentId is not null && AllowedTools is not null;
     }
 
-    private sealed record TenantSettings(double ClassifyConfidenceMin, int ApprovalTtlHours);
+    private sealed record PolicyHistory(int CustomerWriteHighActionsLast24h, IReadOnlyDictionary<string, int> ToolExecutionsLastHour);
 
     private sealed record LlmUsage(int Count, long PromptTokens, long CompletionTokens, decimal CostUsd);
 

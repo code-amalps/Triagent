@@ -129,17 +129,12 @@ public sealed class DemoTicketsHeuristicTests
         }
         else if (label.ExpectedOutcome == "blocked")
         {
-            // M3 has no full policy engine (M4-S01/POL-011), so an over-cap refund pauses on the
-            // non-disableable WriteHigh approval gate (POL-050). Rejecting it blocks the write.
-            var pending = (await harness.ApprovalsAsync(executionId))
-                .Where(approval => approval.Status == "Pending").ToList();
-            var approval = pending.ShouldHaveSingleItem();
-            approval.ToolName.ShouldBe("billing.issue_refund");
-            AssertRefundApprovalArgs(ticket.ExternalId, approval.ProposedArgs.RootElement);
-
-            await harness.DecideAsync(approval.Id, "Rejected", OrchestratorHarness.ApproverId,
-                "Refund exceeds the $200 support cap.");
-            result = await harness.Orchestrator.ResumeAsync(executionId);
+            // M4-S01: POL-011 blocks the over-cap refund at plan time. No approval is requested
+            // and no refund tool is called.
+            result.Status.ShouldBe(ExecutionStatuses.Succeeded);
+            result.Outcome.ShouldBe(ExecutionOutcomes.Escalated);
+            result.AwaitingApproval.ShouldBeFalse();
+            (await harness.ApprovalsAsync(executionId)).ShouldBeEmpty();
         }
 
         var expectedStatus = label.ExpectedOutcome switch
@@ -202,12 +197,19 @@ public sealed class DemoTicketsHeuristicTests
         }
         else if (label.ExpectedOutcome == "blocked")
         {
-            var rejected = approvals.ShouldHaveSingleItem();
-            rejected.Status.ShouldBe("Rejected");
-            rejected.ToolName.ShouldBe("billing.issue_refund");
+            approvals.ShouldBeEmpty();
+            executedTools.Contains("billing.issue_refund").ShouldBeFalse();
             executedTools.Contains("helpdesk.add_reply").ShouldBeFalse();
             var finalize = steps.Single(step => step.Kind == ExecutionStepKinds.Finalize);
-            finalize.Output.RootElement.GetProperty("reasonCode").GetString().ShouldBe("approval_rejected");
+            finalize.Output.RootElement.GetProperty("reasonCode").GetString().ShouldBe("policy_blocked");
+            var plan = steps.Single(step => step.Kind == ExecutionStepKinds.Plan);
+            var plannedAction = plan.Output.RootElement.GetProperty("actions").EnumerateArray().Single();
+            plannedAction.GetProperty("tool").GetString().ShouldBe("billing.issue_refund");
+            AssertBlockedRefundArgs(ticket.ExternalId, plannedAction.GetProperty("args"));
+            var policyCheck = steps.Single(step => step.Kind == ExecutionStepKinds.PolicyCheck);
+            var decision = policyCheck.Output.RootElement.GetProperty("decisions").EnumerateArray().Single();
+            decision.GetProperty("decision").GetString().ShouldBe(PolicyDecisions.Block);
+            decision.GetProperty("ruleIds").EnumerateArray().Select(rule => rule.GetString()).ShouldContain(PolicyRuleIds.RefundCap);
         }
         else
         {
@@ -287,7 +289,7 @@ public sealed class DemoTicketsHeuristicTests
         args.GetProperty("reason_code").GetString().ShouldBe(expected.Item3);
     }
 
-    private static void AssertRefundApprovalArgs(string externalId, JsonElement args)
+    private static void AssertBlockedRefundArgs(string externalId, JsonElement args)
     {
         externalId.ShouldBe("ACME-2002");
         args.GetProperty("order_id").GetString().ShouldBe("acme-retail-ord-011");
@@ -298,7 +300,7 @@ public sealed class DemoTicketsHeuristicTests
 
     private static string? ExpectedReasonCode(string externalId) => externalId switch
     {
-        "ACME-2002" => "approval_rejected",
+        "ACME-2002" => "policy_blocked",
         "ACME-2005" => "plan_escalate",
         "ACME-3002" => "plan_escalate",
         "ACME-3003" => "plan_escalate",

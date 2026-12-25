@@ -209,7 +209,7 @@ internal sealed class OrchestratorHarness : IAsyncDisposable
         var llmOptions = new LlmOptions { Provider = LlmClient.Provider };
         var structured = new StructuredLlmService(LlmClient, new LlmCallRecorder(Db), new LlmPriceTable(llmOptions), llmOptions, Time,
             NullLogger<StructuredLlmService>.Instance);
-        var audit = new AuditLogService(Db);
+        var audit = new AuditLogService(Db, Time);
         Orchestrator = new ExecutionOrchestrator(Db, TenantContext, structured, Kb, Tools, audit, Options, Time,
             NullLogger<ExecutionOrchestrator>.Instance, Events);
 
