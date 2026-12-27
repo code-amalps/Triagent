@@ -12,9 +12,9 @@ public sealed record EmailMessageDto(string Id, string Tenant, string To, string
 public interface IHelpdeskConnector
 {
     Task<TicketDto?> GetTicketAsync(string ticketId, CancellationToken cancellationToken = default);
-    Task<TicketDto?> UpdateTicketAsync(string ticketId, string? status, string? priority, IReadOnlyCollection<string>? addTags, CancellationToken cancellationToken = default);
-    Task<TicketDto?> AddInternalNoteAsync(string ticketId, string note, CancellationToken cancellationToken = default);
-    Task<TicketDto?> AddReplyAsync(string ticketId, string body, CancellationToken cancellationToken = default);
+    Task<TicketDto?> UpdateTicketAsync(string ticketId, string? status, string? priority, IReadOnlyCollection<string>? addTags, string? idempotencyKey = null, CancellationToken cancellationToken = default);
+    Task<TicketDto?> AddInternalNoteAsync(string ticketId, string note, string? idempotencyKey = null, CancellationToken cancellationToken = default);
+    Task<TicketDto?> AddReplyAsync(string ticketId, string body, string? idempotencyKey = null, CancellationToken cancellationToken = default);
 }
 
 public interface ICrmConnector
@@ -33,7 +33,7 @@ public interface IBillingConnector
 
 public interface IEmailConnector
 {
-    Task<EmailMessageDto> SendAsync(string to, string subject, string body, CancellationToken cancellationToken = default);
+    Task<EmailMessageDto> SendAsync(string to, string subject, string body, string? idempotencyKey = null, CancellationToken cancellationToken = default);
 }
 
 public interface IConnectorCredentialProtector

@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -10,6 +8,7 @@ using Triagent.Application.Orchestration;
 using Triagent.Application.Tenancy;
 using Triagent.Application.Tools;
 using Triagent.Infrastructure.Persistence;
+using Triagent.Infrastructure.Tools;
 
 namespace Triagent.Infrastructure.Orchestration;
 
@@ -23,7 +22,7 @@ public sealed class ExecutionOrchestrator(
     ITenantContext tenantContext,
     ILlmStructuredClient llm,
     IKnowledgeBaseSearch knowledgeBaseSearch,
-    IToolExecutor toolExecutor,
+    IToolGateway toolGateway,
     IAuditLog audit,
     OrchestrationOptions options,
     TimeProvider timeProvider,
@@ -43,6 +42,15 @@ public sealed class ExecutionOrchestrator(
     private const string TicketStatusEscalated = "Escalated";
     private const string NeedsHumanTag = "needs-human";
     private const string ReplyToolName = "helpdesk.add_reply";
+    private const string AddInternalNoteToolName = "helpdesk.add_internal_note";
+    private const string UpdateTicketToolName = "helpdesk.update_ticket";
+
+    // Read tools the orchestrator itself chooses for the Lookup step. The agent snapshot never grants these.
+    private static readonly string[] LookupAllowedTools =
+        ["crm.find_customer", "billing.get_orders", "billing.get_subscription"];
+
+    // WriteLow housekeeping tools the orchestrator itself chooses on escalation/failure paths.
+    private static readonly string[] HousekeepingAllowedTools = [AddInternalNoteToolName, UpdateTicketToolName];
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -282,8 +290,9 @@ public sealed class ExecutionOrchestrator(
         var category = GetString(classification, "category") ?? "other";
         step.Input = Json(new { category });
 
+        var lookupPolicy = await BuildLookupPolicyContextAsync(cancellationToken);
         var crmArgs = Serialize(new { email = ticket.CustomerEmail });
-        var crmResult = await ExecuteToolAsync(execution, "crm.find_customer", crmArgs, "lookup", cancellationToken);
+        var crmResult = await InvokeGatewayAsync(execution, "crm.find_customer", crmArgs, "lookup", step.Seq, lookupPolicy, cancellationToken);
         if (crmResult.Status == ToolExecutionStatuses.NotFound)
         {
             step.Output = Json(new { customerFound = false, category });
@@ -303,7 +312,7 @@ public sealed class ExecutionOrchestrator(
         if (category is "order_status" or "billing_refund" or "subscription_cancel")
         {
             var orderArgs = Serialize(new { customer_id = customerId, limit = 5 });
-            var ordersResult = await ExecuteToolAsync(execution, "billing.get_orders", orderArgs, "lookup", cancellationToken);
+            var ordersResult = await InvokeGatewayAsync(execution, "billing.get_orders", orderArgs, "lookup", step.Seq, lookupPolicy, cancellationToken);
             if (!ordersResult.Succeeded)
                 return StepOutcome.Fail(ToolFailureCode(ordersResult), "The orders lookup tool failed.");
             orders = [];
@@ -319,7 +328,7 @@ public sealed class ExecutionOrchestrator(
         if (category == "subscription_cancel")
         {
             var subscriptionArgs = Serialize(new { customer_id = customerId });
-            var subscriptionResult = await ExecuteToolAsync(execution, "billing.get_subscription", subscriptionArgs, "lookup", cancellationToken);
+            var subscriptionResult = await InvokeGatewayAsync(execution, "billing.get_subscription", subscriptionArgs, "lookup", step.Seq, lookupPolicy, cancellationToken);
             if (subscriptionResult.Status == ToolExecutionStatuses.NotFound)
             {
                 subscription = null;
@@ -499,16 +508,17 @@ public sealed class ExecutionOrchestrator(
             if (results.Any(existing => existing.Index == action.Index)) continue;
 
             var argsHash = ApprovalArgsHash.Compute(action.Tool, action.Args);
-            var idempotencyKey = ComputeIdempotencyKey(execution.TenantId, execution.Id, step.Seq, action.Tool, argsHash);
+            var idempotencyKey = ToolGateway.ComputeIdempotencyKey(execution.TenantId, execution.Id, step.Seq, action.Tool, argsHash);
             var plannedDecision = decisions.FirstOrDefault(decision => decision.Index == action.Index)?.Decision ?? PolicyDecisions.Allow;
             var now = timeProvider.GetUtcNow();
             var history = await LoadPolicyHistoryAsync(context.VerifiedCustomerId, now, cancellationToken);
-            var evaluation = PolicyEngine.Evaluate(new PolicyAction(action.Tool, action.Args), context with
+            var executionPolicy = context with
             {
                 Now = now,
                 CustomerWriteHighActionsLast24h = history.CustomerWriteHighActionsLast24h,
                 ToolExecutionsLastHour = history.ToolExecutionsLastHour
-            });
+            };
+            var evaluation = PolicyEngine.Evaluate(new PolicyAction(action.Tool, action.Args), executionPolicy);
             audit.Write(new AuditWriteRequest(AuditActorType.System, OrchestratorActor, "policy.decision", "execution", execution.Id.ToString(),
                 execution.CorrelationId, execution.Id, Reason: evaluation.Reason,
                 Summary: Summary(new { phase = "execution_time", index = action.Index, tool = action.Tool, decision = evaluation.Decision, ruleIds = evaluation.RuleIds, argsHash })));
@@ -521,6 +531,7 @@ public sealed class ExecutionOrchestrator(
             }
 
             Guid? approvalId = null;
+            ToolApprovalProof? approvalProof = null;
             if (evaluation.Decision == PolicyDecisions.RequireApproval)
             {
                 var usedApprovalIds = results.Where(existing => existing.ApprovalId.HasValue)
@@ -536,9 +547,13 @@ public sealed class ExecutionOrchestrator(
                     return StepOutcome.Fail(ExecutionErrorCodes.ApprovalRequired, "A required approval is missing or no longer valid.");
                 }
                 approvalId = approval.Id;
+                approvalProof = ToApprovalProof(approval);
             }
 
-            var result = await ExecuteToolAsync(execution, action.Tool, action.Args, "tool_call", cancellationToken, context.VerifiedCustomerId);
+            // The gateway re-validates allowlist, schema, ownership, policy, approval proof and idempotency
+            // before executing, and writes the authoritative tool.executed audit event.
+            var result = await InvokeGatewayAsync(execution, action.Tool, action.Args, "tool_call", step.Seq, executionPolicy,
+                cancellationToken, idempotencyKey, approvalProof);
             var record = new ToolResultRecord(action.Index, action.Tool, result.Risk, argsHash, idempotencyKey, approvalId,
                 plannedDecision, result.Status, result.ErrorCode, ActionResultMessage(action.Tool, action.Args, result));
             results.Add(record);
@@ -627,7 +642,8 @@ public sealed class ExecutionOrchestrator(
 
             if (evaluation.Decision == PolicyDecisions.Allow)
             {
-                var sent = await ExecuteToolAsync(execution, ReplyToolName, args, "reply", cancellationToken, context.VerifiedCustomerId);
+                var replyKey = ToolGateway.ComputeIdempotencyKey(execution.TenantId, execution.Id, step.Seq, ReplyToolName, argsHash);
+                var sent = await InvokeGatewayAsync(execution, ReplyToolName, args, "reply", step.Seq, context, cancellationToken, replyKey);
                 step.Output = Json(new
                 {
                     decision = "AutoSend",
@@ -678,7 +694,9 @@ public sealed class ExecutionOrchestrator(
 
         var approved = resolution.Approved!.Single();
         var replyArgs = approved.ProposedArgs.RootElement.Clone();
-        var result = await ExecuteToolAsync(execution, ReplyToolName, replyArgs, "reply", cancellationToken, context.VerifiedCustomerId);
+        var approvedReplyKey = ToolGateway.ComputeIdempotencyKey(execution.TenantId, execution.Id, step.Seq, ReplyToolName, approved.ArgsHash);
+        var result = await InvokeGatewayAsync(execution, ReplyToolName, replyArgs, "reply", step.Seq, context, cancellationToken,
+            approvedReplyKey, ToApprovalProof(approved));
         step.Output = Json(new
         {
             decision = "Approved",
@@ -884,19 +902,34 @@ public sealed class ExecutionOrchestrator(
     {
         var ticketRef = TicketReference(ticket);
         var note = BuildEscalationNote(steps, outcome, reasonCode, reason);
+        var finalize = StepByKind(steps, ExecutionStepKinds.Finalize);
+        // Housekeeping runs after any escalated/failed/abstained path, including when no agent snapshot exists,
+        // so it carries its own fixed WriteLow allowlist instead of the agent's allowed_tools.
+        var now = timeProvider.GetUtcNow();
+        var history = await LoadPolicyHistoryAsync(null, now, cancellationToken);
+        var policy = new PolicyContext
+        {
+            Settings = await GetTenantSettingsAsync(cancellationToken),
+            ToolPolicies = await LoadToolPoliciesAsync(cancellationToken),
+            AllowedTools = HousekeepingAllowedTools,
+            Now = now,
+            CustomerWriteHighActionsLast24h = history.CustomerWriteHighActionsLast24h,
+            ToolExecutionsLastHour = history.ToolExecutionsLastHour
+        };
         var results = new List<object>
         {
-            await TryHousekeepingToolAsync(execution, "helpdesk.add_internal_note", Serialize(new { ticket_id = ticketRef, note }), "escalation_note", cancellationToken),
-            await TryHousekeepingToolAsync(execution, "helpdesk.update_ticket", Serialize(new { ticket_id = ticketRef, add_tags = new[] { NeedsHumanTag } }), "needs_human_tag", cancellationToken)
+            await TryHousekeepingToolAsync(execution, AddInternalNoteToolName, Serialize(new { ticket_id = ticketRef, note }), "escalation_note", finalize.Seq, policy, cancellationToken),
+            await TryHousekeepingToolAsync(execution, UpdateTicketToolName, Serialize(new { ticket_id = ticketRef, add_tags = new[] { NeedsHumanTag } }), "needs_human_tag", finalize.Seq, policy, cancellationToken)
         };
         return results;
     }
 
-    private async Task<Dictionary<string, object?>> TryHousekeepingToolAsync(Execution execution, string toolName, JsonElement args, string phase, CancellationToken cancellationToken)
+    private async Task<Dictionary<string, object?>> TryHousekeepingToolAsync(Execution execution, string toolName, JsonElement args, string phase, int stepSeq,
+        PolicyContext policy, CancellationToken cancellationToken)
     {
         try
         {
-            var result = await ExecuteToolAsync(execution, toolName, args, phase, cancellationToken);
+            var result = await InvokeGatewayAsync(execution, toolName, args, phase, stepSeq, policy, cancellationToken);
             return new Dictionary<string, object?> { ["tool"] = toolName, ["status"] = result.Status, ["errorCode"] = result.ErrorCode };
         }
         catch (OperationCanceledException)
@@ -910,18 +943,40 @@ public sealed class ExecutionOrchestrator(
         }
     }
 
-    private async Task<ToolExecutionResult> ExecuteToolAsync(Execution execution, string toolName, JsonElement args, string phase, CancellationToken cancellationToken, string? customerId = null)
+    private async Task<PolicyContext> BuildLookupPolicyContextAsync(CancellationToken cancellationToken) =>
+        new()
+        {
+            Settings = await GetTenantSettingsAsync(cancellationToken),
+            ToolPolicies = await LoadToolPoliciesAsync(cancellationToken),
+            AllowedTools = LookupAllowedTools,
+            Now = timeProvider.GetUtcNow()
+        };
+
+    /// <summary>
+    /// Every tool invocation goes through the tool gateway (docs/03, docs/06 section 4), which performs
+    /// allowlist, schema, ownership, policy, approval-proof and idempotency validation and writes tool.executed.
+    /// </summary>
+    private Task<ToolExecutionResult> InvokeGatewayAsync(Execution execution, string toolName, JsonElement args, string phase,
+        int? stepSeq, PolicyContext policy, CancellationToken cancellationToken, string? idempotencyKey = null,
+        ToolApprovalProof? approval = null)
     {
-        var result = await toolExecutor.ExecuteAsync(toolName, args, cancellationToken);
-        audit.Write(new AuditWriteRequest(AuditActorType.System, OrchestratorActor, "tool.executed", "tool", toolName,
-            execution.CorrelationId, execution.Id, Reason: result.Succeeded ? null : result.ErrorCode,
-            Summary: Summary(new
-            {
-                tool = toolName, status = result.Status, errorCode = result.ErrorCode, phase,
-                risk = ToolRegistry.Find(toolName)?.Risk ?? ToolRiskLevels.Unknown, customerId
-            })));
-        return result;
+        var context = new ToolInvocationContext
+        {
+            ExecutionId = execution.Id,
+            CorrelationId = execution.CorrelationId,
+            StepSeq = stepSeq,
+            Phase = phase,
+            IdempotencyKey = idempotencyKey,
+            Approval = approval,
+            Policy = policy,
+            CustomerId = policy.VerifiedCustomerId
+        };
+        return toolGateway.ExecuteAsync(toolName, args, context, cancellationToken);
     }
+
+    private static ToolApprovalProof ToApprovalProof(Approval approval) =>
+        new(approval.ToolName, approval.ArgsHash, approval.ExpiresAt, approval.Status, approval.Id,
+            approval.DecidedByUserId, approval.DecidedAt, approval.ExecutionId);
 
     private async Task<LlmCallOutcome<T>> CallLlmAsync<T>(ExecutionStep step, Execution execution, AgentSnapshot snapshot, string purpose,
         string promptVersion, LlmResponseSchema schema, object payload, int maxTokens, CancellationToken cancellationToken) where T : class
@@ -1282,12 +1337,6 @@ public sealed class ExecutionOrchestrator(
 
     private static string ToolFailureCode(ToolExecutionResult result) =>
         "tool_" + (string.IsNullOrWhiteSpace(result.ErrorCode) ? result.Status : result.ErrorCode).ToLowerInvariant();
-
-    private static string ComputeIdempotencyKey(Guid tenantId, Guid executionId, int stepSeq, string tool, string argsHash)
-    {
-        var input = $"{tenantId:D}|{executionId:D}|{stepSeq}|{tool}|{argsHash}";
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
-    }
 
     private static bool IsTerminal(string status) =>
         status is ExecutionStatuses.Succeeded or ExecutionStatuses.Failed or ExecutionStatuses.Abstained or ExecutionStatuses.Cancelled;

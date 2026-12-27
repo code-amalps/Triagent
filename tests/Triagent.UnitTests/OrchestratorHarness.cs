@@ -10,6 +10,7 @@ using Triagent.Infrastructure.Auditing;
 using Triagent.Infrastructure.Llm;
 using Triagent.Infrastructure.Orchestration;
 using Triagent.Infrastructure.Persistence;
+using Triagent.Infrastructure.Tools;
 
 namespace Triagent.UnitTests;
 
@@ -70,9 +71,14 @@ internal sealed class FakeKnowledgeBaseSearch : IKnowledgeBaseSearch
     }
 }
 
-internal sealed record FakeToolCall(string Tool, JsonElement Args);
+internal sealed record FakeToolCall(string Tool, JsonElement Args, ToolInvocationContext Context);
 
-internal sealed class FakeToolExecutor : IToolExecutor
+/// <summary>
+/// In-memory tool gateway double for orchestrator tests. It captures the full invocation context
+/// (phase, allowlist, approval proof, idempotency key, policy) and fails closed on the allowlist
+/// exactly like the real gateway, so tests prove the orchestrator supplies a valid context per phase.
+/// </summary>
+internal sealed class FakeToolGateway : IToolGateway
 {
     public List<FakeToolCall> Calls { get; } = [];
     public Func<string, JsonElement, int, Task<ToolExecutionResult>?>? Interceptor { get; set; }
@@ -84,14 +90,17 @@ internal sealed class FakeToolExecutor : IToolExecutor
     public string? SubscriptionJson { get; set; } =
         """{"id":"sub-1","customerId":"cust-1","status":"active","monthlyAmount":29,"renewalDate":"2027-01-01"}""";
 
-    public async Task<ToolExecutionResult> ExecuteAsync(string toolName, JsonElement args, CancellationToken cancellationToken = default)
+    public async Task<ToolExecutionResult> ExecuteAsync(string toolName, JsonElement args, ToolInvocationContext context, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(context);
         var index = Calls.Count;
-        Calls.Add(new FakeToolCall(toolName, args.Clone()));
+        Calls.Add(new FakeToolCall(toolName, args.Clone(), context));
+        if (!ToolRegistry.TryGet(toolName, out var definition)) return ToolExecutionResult.UnknownTool(toolName);
+        if (!context.Policy.AllowedTools.Contains(toolName, StringComparer.Ordinal))
+            return ToolExecutionResult.Blocked(definition, [PolicyRuleIds.ToolNotAllowed], "The tool is not in the agent's allowed tools.");
         if (Interceptor is not null && Interceptor(toolName, args, index) is { } intercepted)
             return await intercepted;
         if (Overrides.TryGetValue(toolName, out var overridden)) return overridden;
-        if (!ToolRegistry.TryGet(toolName, out var definition)) return ToolExecutionResult.UnknownTool(toolName);
 
         return toolName switch
         {
@@ -171,7 +180,7 @@ internal sealed class OrchestratorHarness : IAsyncDisposable
     public ScriptedMockLlmClient ScriptedLlm { get; }
     public HookableLlmClient LlmClient { get; }
     public FakeKnowledgeBaseSearch Kb { get; } = new();
-    public FakeToolExecutor Tools { get; }
+    public FakeToolGateway Tools { get; }
     public OrchestratorTestTimeProvider Time { get; }
     public DbContextOptions<TriagentDbContext> DbOptions { get; }
     public OrchestrationOptions Options { get; }
@@ -204,7 +213,7 @@ internal sealed class OrchestratorHarness : IAsyncDisposable
         Options = options ?? new OrchestrationOptions();
         ScriptedLlm = new ScriptedMockLlmClient();
         LlmClient = new HookableLlmClient(llmClient ?? ScriptedLlm);
-        Tools = new FakeToolExecutor { CustomerEmail = customerEmail };
+        Tools = new FakeToolGateway { CustomerEmail = customerEmail };
 
         var llmOptions = new LlmOptions { Provider = LlmClient.Provider };
         var structured = new StructuredLlmService(LlmClient, new LlmCallRecorder(Db), new LlmPriceTable(llmOptions), llmOptions, Time,

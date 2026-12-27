@@ -27,7 +27,6 @@ internal sealed class OrchestratorTestDbContext : TriagentDbContext
         modelBuilder.Ignore<User>();
         modelBuilder.Ignore<Connector>();
         modelBuilder.Ignore<KbArticle>();
-        modelBuilder.Ignore<IdempotencyRecord>();
         modelBuilder.Ignore<JobQueueItem>();
 
         modelBuilder.Entity<Tenant>().HasKey(row => row.Id);
@@ -75,6 +74,14 @@ internal sealed class OrchestratorTestDbContext : TriagentDbContext
         modelBuilder.Entity<LlmCall>(entity =>
         {
             entity.HasKey(row => row.Id);
+            entity.HasQueryFilter(row => row.TenantId == CurrentTestTenantId);
+        });
+        modelBuilder.Entity<IdempotencyRecord>(entity =>
+        {
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Response).HasConversion(
+                doc => doc == null ? null : doc.RootElement.GetRawText(),
+                json => json == null ? null : JsonDocument.Parse(json));
             entity.HasQueryFilter(row => row.TenantId == CurrentTestTenantId);
         });
     }

@@ -141,6 +141,45 @@ public static class PolicyEngine
         return evaluations;
     }
 
+    /// <summary>
+    /// Semantic validation stage: binds write targets to the verified customer and the facts loaded during Lookup.
+    /// Reuses the same ownership predicates as <see cref="Evaluate"/> so the gateway cannot allow an action the
+    /// policy engine would reject for ownership reasons. Missing facts fail closed.
+    /// </summary>
+    public static PolicyEvaluation ValidateOwnership(PolicyAction action, PolicyContext context)
+    {
+        if (!TryGetDefinition(action.Tool, out var definition))
+            return new PolicyEvaluation(PolicyDecisions.Block, [PolicyRuleIds.UnknownTool],
+                "The tool is not in the code-defined registry.");
+
+        var rules = new List<string>();
+        var blocks = new List<(string RuleId, string Reason)>();
+        switch (action.Tool)
+        {
+            case "billing.issue_refund":
+                rules.Add(PolicyRuleIds.RefundOwnership);
+                EvaluateRefundOwnership(action.Args, context, blocks);
+                break;
+            case "billing.apply_credit":
+                rules.Add(PolicyRuleIds.RefundOwnership);
+                EvaluateCreditOwnership(action.Args, context, blocks);
+                break;
+            case "billing.cancel_subscription":
+                rules.Add(PolicyRuleIds.SubscriptionOwnership);
+                EvaluateSubscriptionOwnership(action.Args, context, blocks);
+                break;
+        }
+
+        if (blocks.Count > 0)
+        {
+            var ruleIds = blocks.Select(block => block.RuleId).Distinct(StringComparer.Ordinal).ToArray();
+            return new PolicyEvaluation(PolicyDecisions.Block, ruleIds,
+                string.Join(" ", blocks.Select(block => block.Reason)));
+        }
+
+        return new PolicyEvaluation(PolicyDecisions.Allow, rules.Distinct(StringComparer.Ordinal).ToArray());
+    }
+
     public static PolicyEvaluation Evaluate(PolicyAction action, PolicyContext context)
     {
         if (!TryGetDefinition(action.Tool, out var definition))
@@ -221,6 +260,17 @@ public static class PolicyEngine
         return new PolicyEvaluation(PolicyDecisions.Allow, evaluatedRules.Distinct(StringComparer.Ordinal).ToArray());
     }
 
+    private static void EvaluateRefundOwnership(JsonElement args, PolicyContext context, List<(string RuleId, string Reason)> blocks)
+    {
+        var order = FindOrder(context.Orders, GetString(args, "order_id"));
+        var verifiedCustomerId = context.VerifiedCustomerId;
+        var owned = order is { } candidate
+            && !string.IsNullOrWhiteSpace(verifiedCustomerId)
+            && string.Equals(GetString(candidate, "customerId"), verifiedCustomerId, StringComparison.Ordinal);
+        if (!owned)
+            blocks.Add((PolicyRuleIds.RefundOwnership, "The refund order does not belong to the verified customer."));
+    }
+
     private static void EvaluateRefund(JsonElement args, PolicyContext context, List<string> evaluatedRules,
         List<(string RuleId, string Reason)> blocks)
     {
@@ -281,28 +331,30 @@ public static class PolicyEngine
             blocks.Add((PolicyRuleIds.RefundOrderStatus, $"The order status '{status ?? "unknown"}' is not Delivered."));
     }
 
+    private static void EvaluateCreditOwnership(JsonElement args, PolicyContext context, List<(string RuleId, string Reason)> blocks)
+    {
+        // Ownership binding for credits: the credit must target the verified customer found by ticket email in Lookup.
+        var customerId = GetString(args, "customer_id");
+        if (string.IsNullOrWhiteSpace(context.VerifiedCustomerId)
+            || !string.Equals(customerId, context.VerifiedCustomerId, StringComparison.Ordinal))
+            blocks.Add((PolicyRuleIds.RefundOwnership, "The credit customer is not the verified customer."));
+    }
+
     private static void EvaluateCredit(JsonElement args, PolicyContext context, List<string> evaluatedRules,
         List<(string RuleId, string Reason)> blocks)
     {
         evaluatedRules.Add(PolicyRuleIds.RefundOwnership);
         evaluatedRules.Add(PolicyRuleIds.CreditCap);
 
-        // Ownership binding for credits: the credit must target the verified customer found by ticket email in Lookup.
-        var customerId = GetString(args, "customer_id");
-        if (string.IsNullOrWhiteSpace(context.VerifiedCustomerId)
-            || !string.Equals(customerId, context.VerifiedCustomerId, StringComparison.Ordinal))
-            blocks.Add((PolicyRuleIds.RefundOwnership, "The credit customer is not the verified customer."));
+        EvaluateCreditOwnership(args, context, blocks);
 
         if (GetDecimal(args, "amount") is { } amount && amount > context.Settings.CreditMaxAmount)
             blocks.Add((PolicyRuleIds.CreditCap,
                 $"Credit amount {Format(amount)} exceeds the tenant cap {Format(context.Settings.CreditMaxAmount)}."));
     }
 
-    private static void EvaluateCancelSubscription(JsonElement args, PolicyContext context, List<string> evaluatedRules,
-        List<(string RuleId, string Reason)> blocks)
+    private static void EvaluateSubscriptionOwnership(JsonElement args, PolicyContext context, List<(string RuleId, string Reason)> blocks)
     {
-        evaluatedRules.Add(PolicyRuleIds.SubscriptionOwnership);
-
         var subscriptionId = GetString(args, "subscription_id");
         if (context.Subscription is not { ValueKind: JsonValueKind.Object } subscription)
         {
@@ -320,6 +372,13 @@ public static class PolicyEngine
             blocks.Add((PolicyRuleIds.SubscriptionOwnership, "The subscription does not belong to the verified customer."));
         else if (!string.Equals(status, "active", StringComparison.OrdinalIgnoreCase))
             blocks.Add((PolicyRuleIds.SubscriptionOwnership, $"The subscription status '{status ?? "unknown"}' is not active."));
+    }
+
+    private static void EvaluateCancelSubscription(JsonElement args, PolicyContext context, List<string> evaluatedRules,
+        List<(string RuleId, string Reason)> blocks)
+    {
+        evaluatedRules.Add(PolicyRuleIds.SubscriptionOwnership);
+        EvaluateSubscriptionOwnership(args, context, blocks);
     }
 
     private static bool TryAutoSend(PolicyContext context, out string failure)

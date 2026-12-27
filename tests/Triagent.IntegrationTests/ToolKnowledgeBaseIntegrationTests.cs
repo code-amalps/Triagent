@@ -7,6 +7,8 @@ using Testcontainers.PostgreSql;
 using Triagent.Application.Connectors;
 using Triagent.Application.Tenancy;
 using Triagent.Application.Tools;
+using Triagent.Infrastructure.Auditing;
+using Triagent.Infrastructure.Orchestration;
 using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Tools;
 using Xunit;
@@ -70,16 +72,17 @@ public sealed class ToolKnowledgeBaseIntegrationTests
         });
         await db.SaveChangesAsync();
 
-        var executor = new ToolExecutor(
+        var gateway = new ToolGateway(
             db,
             new UnusedConnectorFactory(),
             new PostgresKnowledgeBaseSearch(db),
             new ConfigurationBuilder().Build(),
             tenantContext,
-            NullLogger<ToolExecutor>.Instance);
+            new AuditLogService(db),
+            NullLogger<ToolGateway>.Instance);
 
         tenantContext.TenantId = tenantA;
-        var limited = await executor.ExecuteAsync("kb.search", Args("""{"query":"refund","top_k":2}"""));
+        var limited = await gateway.ExecuteAsync("kb.search", Args("""{"query":"refund","top_k":2}"""), Context());
         limited.Succeeded.ShouldBeTrue();
         var limitedHits = limited.Output!.Value.EnumerateArray().ToArray();
         limitedHits.Length.ShouldBe(2);
@@ -90,13 +93,13 @@ public sealed class ToolKnowledgeBaseIntegrationTests
         limitedHits[0].GetProperty("title").GetString().ShouldBe("Refund policy");
         limitedHits[0].GetProperty("tags").EnumerateArray().Select(tag => tag.GetString()).ShouldBe(["billing"]);
 
-        var defaultTopK = await executor.ExecuteAsync("kb.search", Args("""{"query":"refund"}"""));
+        var defaultTopK = await gateway.ExecuteAsync("kb.search", Args("""{"query":"refund"}"""), Context());
         defaultTopK.Succeeded.ShouldBeTrue();
         defaultTopK.Output!.Value.EnumerateArray().Select(hit => hit.GetProperty("id").GetGuid())
             .ShouldBe([titleMatchId, bodyMatchId]);
 
         tenantContext.TenantId = tenantB;
-        var otherTenant = await executor.ExecuteAsync("kb.search", Args("""{"query":"refund","top_k":5}"""));
+        var otherTenant = await gateway.ExecuteAsync("kb.search", Args("""{"query":"refund","top_k":5}"""), Context());
         otherTenant.Succeeded.ShouldBeTrue();
         var otherHits = otherTenant.Output!.Value.EnumerateArray().ToArray();
         otherHits.ShouldHaveSingleItem().GetProperty("id").GetGuid().ShouldBe(tenantBArticleId);
@@ -107,6 +110,13 @@ public sealed class ToolKnowledgeBaseIntegrationTests
         using var document = JsonDocument.Parse(json);
         return document.RootElement.Clone();
     }
+
+    private static ToolInvocationContext Context() => new()
+    {
+        CorrelationId = "corr-kb-integration",
+        Phase = "test",
+        Policy = new PolicyContext { AllowedTools = ["kb.search"] }
+    };
 
     private sealed class MutableTenantContext(Guid? tenantId = null) : ITenantContext
     {

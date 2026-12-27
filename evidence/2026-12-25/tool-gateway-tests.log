@@ -1,0 +1,32 @@
+# M4-S02 - Tool gateway: local test verification
+# UTC timestamp: 2026-12-27 09:27:02Z
+# Commands: dotnet build Triagent.sln -c Release -m:1 --warnaserror; dotnet test tests/Triagent.UnitTests -c Release --no-build --no-restore -m:1; dotnet test tests/Triagent.IntegrationTests -c Release --no-build --no-restore -m:1
+# Result: Release solution build passed (0 warnings, 0 errors); 426 unit tests passed; 15 integration tests passed
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== build (exit 0, tail) ===
+  Triagent.Application -> <repo>\src\Triagent.Application\bin\Release\net10.0\Triagent.Application.dll
+  Triagent.Infrastructure -> <repo>\src\Triagent.Infrastructure\bin\Release\net10.0\Triagent.Infrastructure.dll
+  Triagent.Api -> <repo>\src\Triagent.Api\bin\Release\net10.0\Triagent.Api.dll
+  Triagent.Worker -> <repo>\src\Triagent.Worker\bin\Release\net10.0\Triagent.Worker.dll
+  Triagent.MockSystems -> <repo>\src\Triagent.MockSystems\bin\Release\net10.0\Triagent.MockSystems.dll
+  Triagent.DataGen -> <repo>\tools\Triagent.DataGen\bin\Release\net10.0\Triagent.DataGen.dll
+  Triagent.EvalRunner -> <repo>\tools\Triagent.EvalRunner\bin\Release\net10.0\Triagent.EvalRunner.dll
+  Triagent.LiveSmoke -> <repo>\tools\Triagent.LiveSmoke\bin\Release\net10.0\Triagent.LiveSmoke.dll
+  Triagent.UnitTests -> <repo>\tests\Triagent.UnitTests\bin\Release\net10.0\Triagent.UnitTests.dll
+  Triagent.IntegrationTests -> <repo>\tests\Triagent.IntegrationTests\bin\Release\net10.0\Triagent.IntegrationTests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:25.36
+=== unit tests (exit 0, tail) ===
+Test run for <repo>\tests\Triagent.UnitTests\bin\Release\net10.0\Triagent.UnitTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   426, Skipped:     0, Total:   426, Duration: 15 s - Triagent.UnitTests.dll (net10.0)
+=== integration tests (exit 0, tail) ===
+Test run for <repo>\tests\Triagent.IntegrationTests\bin\Release\net10.0\Triagent.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    15, Skipped:     0, Total:    15, Duration: 52 s - Triagent.IntegrationTests.dll (net10.0)

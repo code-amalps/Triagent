@@ -8,6 +8,8 @@ using Testcontainers.PostgreSql;
 using Triagent.Application.Connectors;
 using Triagent.Application.Tenancy;
 using Triagent.Application.Tools;
+using Triagent.Infrastructure.Auditing;
+using Triagent.Infrastructure.Orchestration;
 using Triagent.Infrastructure.Persistence;
 using Triagent.Infrastructure.Seeding;
 using Triagent.Infrastructure.Tools;
@@ -50,13 +52,14 @@ public sealed class KnowledgeBaseRetrievalIntegrationTests
         globexIds.Count.ShouldBe(20);
 
         var search = new PostgresKnowledgeBaseSearch(db);
-        var executor = new ToolExecutor(
+        var gateway = new ToolGateway(
             db,
             new UnusedConnectorFactory(),
             search,
             new ConfigurationBuilder().Build(),
             tenantContext,
-            NullLogger<ToolExecutor>.Instance);
+            new AuditLogService(db),
+            NullLogger<ToolGateway>.Instance);
 
         var relevanceCases = new (string Query, string ExpectedTitle)[]
         {
@@ -104,7 +107,12 @@ public sealed class KnowledgeBaseRetrievalIntegrationTests
             await Should.ThrowAsync<ArgumentOutOfRangeException>(() => search.SearchAsync("refund", KnowledgeBaseSearchLimits.MaxTopK + 1));
             await Should.ThrowAsync<ArgumentOutOfRangeException>(() => search.SearchAsync(new string('a', KnowledgeBaseSearchLimits.MaxQueryLength + 1), 3));
 
-            var viaTool = await executor.ExecuteAsync("kb.search", Args("""{"query":"password reset","top_k":2}"""));
+            var viaTool = await gateway.ExecuteAsync("kb.search", Args("""{"query":"password reset","top_k":2}"""), new ToolInvocationContext
+            {
+                CorrelationId = "corr-kb-retrieval",
+                Phase = "test",
+                Policy = new PolicyContext { AllowedTools = ["kb.search"] }
+            });
             viaTool.Succeeded.ShouldBeTrue();
             var toolHits = viaTool.Output!.Value.EnumerateArray().ToArray();
             toolHits.Length.ShouldBe(2);

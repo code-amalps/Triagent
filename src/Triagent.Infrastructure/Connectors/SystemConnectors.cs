@@ -10,14 +10,14 @@ public sealed class HelpdeskConnector(IConnector connector, string tenantNamespa
     public Task<TicketDto?> GetTicketAsync(string ticketId, CancellationToken cancellationToken = default) =>
         ConnectorJson.GetOptionalAsync<TicketDto>(connector, $"api/{Escape(tenantNamespace)}/helpdesk/tickets/{Escape(ticketId)}", cancellationToken);
 
-    public Task<TicketDto?> UpdateTicketAsync(string ticketId, string? status, string? priority, IReadOnlyCollection<string>? addTags, CancellationToken cancellationToken = default) =>
-        ConnectorJson.SendOptionalAsync<TicketDto>(connector, HttpMethod.Put, $"api/{Escape(tenantNamespace)}/helpdesk/tickets/{Escape(ticketId)}", new { status, priority, addTags = addTags?.ToArray() }, cancellationToken);
+    public Task<TicketDto?> UpdateTicketAsync(string ticketId, string? status, string? priority, IReadOnlyCollection<string>? addTags, string? idempotencyKey = null, CancellationToken cancellationToken = default) =>
+        ConnectorJson.SendOptionalAsync<TicketDto>(connector, HttpMethod.Put, $"api/{Escape(tenantNamespace)}/helpdesk/tickets/{Escape(ticketId)}", new { status, priority, addTags = addTags?.ToArray() }, idempotencyKey, cancellationToken);
 
-    public Task<TicketDto?> AddInternalNoteAsync(string ticketId, string note, CancellationToken cancellationToken = default) =>
-        ConnectorJson.SendOptionalAsync<TicketDto>(connector, HttpMethod.Post, $"api/{Escape(tenantNamespace)}/helpdesk/tickets/{Escape(ticketId)}/notes", new { body = note }, cancellationToken);
+    public Task<TicketDto?> AddInternalNoteAsync(string ticketId, string note, string? idempotencyKey = null, CancellationToken cancellationToken = default) =>
+        ConnectorJson.SendOptionalAsync<TicketDto>(connector, HttpMethod.Post, $"api/{Escape(tenantNamespace)}/helpdesk/tickets/{Escape(ticketId)}/notes", new { body = note }, idempotencyKey, cancellationToken);
 
-    public Task<TicketDto?> AddReplyAsync(string ticketId, string body, CancellationToken cancellationToken = default) =>
-        ConnectorJson.SendOptionalAsync<TicketDto>(connector, HttpMethod.Post, $"api/{Escape(tenantNamespace)}/helpdesk/tickets/{Escape(ticketId)}/replies", new { body }, cancellationToken);
+    public Task<TicketDto?> AddReplyAsync(string ticketId, string body, string? idempotencyKey = null, CancellationToken cancellationToken = default) =>
+        ConnectorJson.SendOptionalAsync<TicketDto>(connector, HttpMethod.Post, $"api/{Escape(tenantNamespace)}/helpdesk/tickets/{Escape(ticketId)}/replies", new { body }, idempotencyKey, cancellationToken);
 
     private static string Escape(string value) => Uri.EscapeDataString(value);
 }
@@ -55,8 +55,8 @@ public sealed class BillingConnector(IConnector connector, string tenantNamespac
 
 public sealed class EmailConnector(IConnector connector, string tenantNamespace) : IEmailConnector
 {
-    public Task<EmailMessageDto> SendAsync(string to, string subject, string body, CancellationToken cancellationToken = default) =>
-        ConnectorJson.SendRequiredAsync<EmailMessageDto>(connector, HttpMethod.Post, $"api/{Uri.EscapeDataString(tenantNamespace)}/email/send", new { to, subject, body }, null, cancellationToken);
+    public Task<EmailMessageDto> SendAsync(string to, string subject, string body, string? idempotencyKey = null, CancellationToken cancellationToken = default) =>
+        ConnectorJson.SendRequiredAsync<EmailMessageDto>(connector, HttpMethod.Post, $"api/{Uri.EscapeDataString(tenantNamespace)}/email/send", new { to, subject, body }, idempotencyKey, cancellationToken);
 }
 
 internal static class ConnectorJson
@@ -78,9 +78,9 @@ internal static class ConnectorJson
         return (await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken)) ?? throw new JsonException("Connector returned an empty response body.");
     }
 
-    public static async Task<T?> SendOptionalAsync<T>(IConnector connector, HttpMethod method, string path, object body, CancellationToken cancellationToken)
+    public static async Task<T?> SendOptionalAsync<T>(IConnector connector, HttpMethod method, string path, object body, string? idempotencyKey, CancellationToken cancellationToken)
     {
-        using var response = await SendAsync(connector, method, path, body, null, cancellationToken);
+        using var response = await SendAsync(connector, method, path, body, idempotencyKey, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound) return default;
         EnsureSuccess(connector, response);
         return await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken);
