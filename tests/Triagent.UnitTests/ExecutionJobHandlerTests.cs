@@ -130,27 +130,43 @@ public sealed class ExecutionJobHandlerTests
     }
 
     [Fact]
-    public async Task Job_processor_dispatches_both_orchestration_job_types_and_rejects_unknown_types()
+    public async Task Job_processor_dispatches_orchestration_and_expiry_job_types_and_rejects_unknown_types()
     {
         var orchestrator = new RecordingOrchestrator();
+        var expiry = new RecordingExpiryHandler();
         IJobHandler[] handlers =
         [
             new RunExecutionJobHandler(orchestrator, NullLogger<RunExecutionJobHandler>.Instance),
-            new ResumeExecutionJobHandler(orchestrator, NullLogger<ResumeExecutionJobHandler>.Instance)
+            new ResumeExecutionJobHandler(orchestrator, NullLogger<ResumeExecutionJobHandler>.Instance),
+            expiry
         ];
         var processor = new JobProcessor(handlers);
 
         await processor.ProcessAsync(Job("RunExecution", $$"""{"ticketId":"{{TicketId}}"}""", "corr-a"), CancellationToken.None);
         await processor.ProcessAsync(Job("RunExecution", $$"""{"executionId":"{{ExecutionId}}"}""", "corr-b"), CancellationToken.None);
         await processor.ProcessAsync(Job("ResumeExecution", $$"""{"executionId":"{{ExecutionId}}"}""", "corr-c"), CancellationToken.None);
+        await processor.ProcessAsync(Job("ExpireApprovals", "{}", "corr-d"), CancellationToken.None);
 
         orchestrator.Starts.ShouldHaveSingleItem().CorrelationId.ShouldBe("corr-a");
         orchestrator.Runs.ShouldHaveSingleItem().ExecutionId.ShouldBe(ExecutionId);
         orchestrator.Resumes.ShouldHaveSingleItem().ExecutionId.ShouldBe(ExecutionId);
+        expiry.Handled.ShouldHaveSingleItem().Type.ShouldBe("ExpireApprovals");
 
         var unknown = await Should.ThrowAsync<JobHandlerUnavailableException>(
-            () => processor.ProcessAsync(Job("ExpireApprovals", "{}", "corr-d"), CancellationToken.None));
-        unknown.JobType.ShouldBe("ExpireApprovals");
+            () => processor.ProcessAsync(Job("Other", "{}", "corr-e"), CancellationToken.None));
+        unknown.JobType.ShouldBe("Other");
+    }
+
+    private sealed class RecordingExpiryHandler : IJobHandler
+    {
+        public string JobType => ExpireApprovalsJobHandler.Type;
+        public List<JobLease> Handled { get; } = [];
+
+        public Task HandleAsync(JobLease job, CancellationToken cancellationToken)
+        {
+            Handled.Add(job);
+            return Task.CompletedTask;
+        }
     }
 
     private static JobLease Job(string type, string payloadJson, string correlationId) =>

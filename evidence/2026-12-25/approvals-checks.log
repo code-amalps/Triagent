@@ -1,0 +1,11 @@
+# M4-S03 - Approvals: local check verification
+# UTC timestamp: 2026-12-28 03:26:59Z
+# Commands: ./scripts/check-tracker.ps1; ./scripts/check-openapi.ps1 -NoBuild; ./scripts/check-mock-systems-openapi.ps1 -NoBuild
+# Result: tracker check passed (66 stories match; checked stories logged; verified gates link to evidence); API OpenAPI drift check passed; MockSystems OpenAPI drift check passed
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== check-tracker (exit 0) ===
+Tracker check passed: 66 stories match; checked stories are logged; verified gates link to evidence.
+=== check-openapi -NoBuild (exit 0) ===
+OpenAPI drift check passed.
+=== check-mock-systems-openapi -NoBuild (exit 0) ===
+MockSystems OpenAPI drift check passed.

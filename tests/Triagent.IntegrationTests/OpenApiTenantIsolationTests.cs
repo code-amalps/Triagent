@@ -33,7 +33,7 @@ namespace Triagent.IntegrationTests;
 
 public sealed class OpenApiTenantIsolationTests
 {
-    private static readonly string[] IdPrefixes = ["/users/", "/agents/", "/kb/articles/", "/tickets/", "/executions/"];
+    private static readonly string[] IdPrefixes = ["/users/", "/agents/", "/kb/articles/", "/tickets/", "/executions/", "/approvals/"];
 
     [Fact]
     public async Task OpenApi_get_endpoints_do_not_expose_tenant_a_rows_to_tenant_b()
@@ -68,6 +68,8 @@ public sealed class OpenApiTenantIsolationTests
         var tenantATicketId = tenantAIds["/tickets/{id}"];
         var tenantAExecutionId = Guid.CreateVersion7();
         tenantAIds["/executions/{id}"] = tenantAExecutionId;
+        var tenantAApprovalId = Guid.CreateVersion7();
+        tenantAIds["/approvals/{id}"] = tenantAApprovalId;
         using (tenantScope.Begin(tenantA.Id))
         {
             setup.Tickets.Add(new Ticket
@@ -77,9 +79,17 @@ public sealed class OpenApiTenantIsolationTests
             });
             setup.Executions.Add(new Execution
             {
-                Id = tenantAExecutionId, TenantId = tenantA.Id, TicketId = tenantATicketId, Status = "Queued", Outcome = "None",
+                Id = tenantAExecutionId, TenantId = tenantA.Id, TicketId = tenantATicketId, Status = "AwaitingApproval", Outcome = "None",
                 CorrelationId = "tenant-a-execution", AgentConfigSnapshot = JsonDocument.Parse("{}"),
                 CreatedAt = TimeProvider.System.GetUtcNow()
+            });
+            setup.Approvals.Add(new Approval
+            {
+                Id = tenantAApprovalId, TenantId = tenantA.Id, ExecutionId = tenantAExecutionId, ToolName = "billing.issue_refund",
+                ProposedArgs = JsonDocument.Parse("""{"order_id":"ord-tenant-a","amount":10,"currency":"USD","reason_code":"other"}"""),
+                ArgsHash = "tenant-a-approval-hash", RiskLevel = "WriteHigh", Reason = "Synthetic approval fixture.",
+                PolicyRuleIds = ["POL-050"], Status = "Pending", RequestedAt = TimeProvider.System.GetUtcNow(),
+                ExpiresAt = TimeProvider.System.GetUtcNow().AddHours(24)
             });
             setup.AuditEvents.Add(new AuditEvent
             {
@@ -117,8 +127,7 @@ public sealed class OpenApiTenantIsolationTests
             Triagent.Application.Orchestration.NoOpExecutionEventPublisher.Instance);
         builder.Services.AddScoped<Triagent.Application.Orchestration.IExecutionPreparer,
             Triagent.Infrastructure.Orchestration.ExecutionPreparer>();
-        builder.Services.AddScoped<Triagent.Application.Jobs.IJobQueue>(_ =>
-            throw new NotSupportedException("This isolation probe does not enqueue jobs."));
+        builder.Services.AddSingleton<Triagent.Application.Jobs.IJobQueue, NoOpJobQueue>();
         var passwordHasher = new PasswordHasher<User>();
         builder.Services.AddSingleton<IPasswordHasher<User>>(passwordHasher);
         builder.Services.AddSingleton(passwordHasher.HashPassword(new User(), "synthetic-openapi-test-dummy-password"));
@@ -158,6 +167,22 @@ public sealed class OpenApiTenantIsolationTests
                 using var response = await client.SendAsync(request);
                 response.StatusCode.ShouldBe(HttpStatusCode.NotFound, $"Tenant B could access or mutate tenant A's resource via {method.ToUpperInvariant()} {endpoint.Name}. Response: {await response.Content.ReadAsStringAsync()}");
             }
+        }
+
+        foreach (var action in new[] { "approve", "reject" })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"/approvals/{tenantAApprovalId}/{action}")
+            {
+                Content = JsonContent.Create(new { note = "tenant-b-attempt" })
+            };
+            using var response = await client.SendAsync(request);
+            response.StatusCode.ShouldBe(HttpStatusCode.NotFound, $"Tenant B could decide tenant A's approval via POST /approvals/{{id}}/{action}.");
+        }
+        using (tenantScope.Begin(tenantA.Id))
+        {
+            var tenantAApproval = await setup.Approvals.AsNoTracking().SingleAsync(row => row.Id == tenantAApprovalId);
+            tenantAApproval.Status.ShouldBe("Pending");
+            tenantAApproval.DecidedByUserId.ShouldBeNull();
         }
 
         foreach (var endpoint in getEndpoints)
@@ -233,5 +258,23 @@ public sealed class OpenApiTenantIsolationTests
     private sealed class JobTenantContext(IJobTenantScope scope) : ITenantContext
     {
         public Guid? TenantId => scope.TenantId;
+    }
+
+    private sealed class NoOpJobQueue : Triagent.Application.Jobs.IJobQueue
+    {
+        public Task<Guid> EnqueueAsync(Guid tenantId, string type, string payloadJson, string correlationId,
+            int maxAttempts = 5, CancellationToken cancellationToken = default) => Task.FromResult(Guid.NewGuid());
+
+        public Task<Triagent.Application.Jobs.JobLease?> ClaimNextAsync(string workerId, TimeSpan leaseDuration,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException("This isolation probe does not claim jobs.");
+
+        public Task<bool> HeartbeatAsync(Guid jobId, string workerId, TimeSpan leaseDuration,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException("This isolation probe does not lease jobs.");
+
+        public Task<bool> CompleteAsync(Guid jobId, string workerId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException("This isolation probe does not complete jobs.");
+
+        public Task<Triagent.Application.Jobs.JobFailureResult?> FailAsync(Guid jobId, string workerId, string safeErrorCode,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException("This isolation probe does not fail jobs.");
     }
 }

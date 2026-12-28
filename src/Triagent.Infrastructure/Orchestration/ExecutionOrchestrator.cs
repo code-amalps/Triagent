@@ -772,6 +772,17 @@ public sealed class ExecutionOrchestrator(
         var baseContext = await BuildPolicyContextAsync(steps, snapshot, settings, policies, includePlanDecisions: true, cancellationToken);
         foreach (var approval in approvals)
         {
+            if (settings.FourEyesRequired && execution.InitiatedByUserId is { } initiator
+                && approval.DecidedByUserId == initiator)
+            {
+                audit.Write(new AuditWriteRequest(AuditActorType.System, OrchestratorActor, "approval.four_eyes_violation", "approval", approval.Id.ToString(),
+                    execution.CorrelationId, execution.Id, Reason: "The approval was decided by the user who initiated the execution.",
+                    Summary: Summary(new { approvalId = approval.Id, tool = approval.ToolName, phase = "approval_resume" })));
+                step.Output = Json(new { decision = "FourEyesViolation", approvals = approvalSummaries(approvals) });
+                return ApprovalResolution.Escalate(StepOutcome.Escalate("approval_four_eyes_violation",
+                    "A required approval was decided by the user who initiated the execution."));
+            }
+
             var expectedHash = ApprovalArgsHash.Compute(approval.ToolName, approval.ProposedArgs.RootElement);
             if (!string.Equals(expectedHash, approval.ArgsHash, StringComparison.Ordinal))
             {

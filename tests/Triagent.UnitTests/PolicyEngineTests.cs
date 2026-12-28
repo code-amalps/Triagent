@@ -505,9 +505,11 @@ public sealed class PolicyEngineTests
         var malformed = PolicySettings.FromJson(Json("""{"refund_max_amount":"abc","refund_velocity_max_24h":null,"auto_send_categories":"order_status"}"""));
 
         missing.ShouldBe(PolicySettings.Defaults);
+        missing.FourEyesRequired.ShouldBeTrue();
         malformed.RefundMaxAmount.ShouldBe(200m);
         malformed.RefundVelocityMax24h.ShouldBe(3);
         malformed.AutoSendCategories.ShouldBeEmpty();
+        malformed.FourEyesRequired.ShouldBeTrue();
     }
 
     [Fact]
@@ -516,7 +518,8 @@ public sealed class PolicyEngineTests
         var parsed = PolicySettings.FromJson(Json("""
             {"classify_confidence_min":1.4,"approval_ttl_hours":999,"refund_max_amount":75.5,
              "credit_max_amount":-5,"refund_velocity_max_24h":5,"auto_send_replies":true,
-             "auto_send_categories":["order_status"," billing_refund "],"auto_send_confidence_min":0.9}
+             "auto_send_categories":["order_status"," billing_refund "],"auto_send_confidence_min":0.9,
+             "four_eyes_required":false}
             """));
 
         parsed.ClassifyConfidenceMin.ShouldBe(1d);
@@ -527,6 +530,7 @@ public sealed class PolicyEngineTests
         parsed.AutoSendReplies.ShouldBeTrue();
         parsed.AutoSendCategories.ShouldBe(["order_status", "billing_refund"]);
         parsed.AutoSendConfidenceMin.ShouldBe(0.9d);
+        parsed.FourEyesRequired.ShouldBeFalse();
 
         var lowTtl = PolicySettings.FromJson(Json("""{"approval_ttl_hours":0,"auto_send_confidence_min":-2}"""));
         lowTtl.ApprovalTtlHours.ShouldBe(1);

@@ -36,7 +36,9 @@ builder.Services.AddScoped<Triagent.Application.Orchestration.IExecutionEventPub
 builder.Services.AddTriagentOrchestration(builder.Configuration);
 builder.Services.AddScoped<IJobHandler, RunExecutionJobHandler>();
 builder.Services.AddScoped<IJobHandler, ResumeExecutionJobHandler>();
+builder.Services.AddScoped<IJobHandler, ExpireApprovalsJobHandler>();
 builder.Services.AddHostedService<Worker>();
+builder.Services.AddHostedService<ApprovalExpiryScheduler>();
 
 var host = builder.Build();
 host.Run();

@@ -25,6 +25,7 @@ public sealed record PolicySettings
     public bool AutoSendReplies { get; init; }
     public IReadOnlyList<string> AutoSendCategories { get; init; } = [];
     public double AutoSendConfidenceMin { get; init; } = 0.85d;
+    public bool FourEyesRequired { get; init; } = true;
 
     public static PolicySettings FromJson(JsonElement? settings)
     {
@@ -39,6 +40,7 @@ public sealed record PolicySettings
         var velocityMax = Math.Max(0, (int)Math.Round(ReadDouble(root, "refund_velocity_max_24h") ?? defaults.RefundVelocityMax24h));
         var autoSendReplies = ReadBool(root, "auto_send_replies") ?? defaults.AutoSendReplies;
         var autoSendCategories = ReadStringArray(root, "auto_send_categories") ?? defaults.AutoSendCategories;
+        var fourEyesRequired = ReadBool(root, "four_eyes_required") ?? defaults.FourEyesRequired;
 
         return new PolicySettings
         {
@@ -49,7 +51,8 @@ public sealed record PolicySettings
             RefundVelocityMax24h = velocityMax,
             AutoSendReplies = autoSendReplies,
             AutoSendCategories = autoSendCategories,
-            AutoSendConfidenceMin = autoSendConfidenceMin
+            AutoSendConfidenceMin = autoSendConfidenceMin,
+            FourEyesRequired = fourEyesRequired
         };
     }
 

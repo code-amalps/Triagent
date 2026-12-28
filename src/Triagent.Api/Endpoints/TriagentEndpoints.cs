@@ -15,6 +15,7 @@ public static class TriagentEndpoints
         app.MapAuditEndpoints();
         app.MapResourceEndpoints();
         app.MapExecutionEndpoints();
+        app.MapApprovalEndpoints();
         app.MapConnectorEndpoints();
         app.MapWebhookEndpoints();
         app.MapRealtimeEndpoints();
