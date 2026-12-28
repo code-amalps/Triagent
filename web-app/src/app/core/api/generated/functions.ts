@@ -65,6 +65,14 @@ export type { ExecutionsIdRetryPost$Params as ExecutionsIdRetryPost$Params } fro
 export { executionsIdRetryPost as executionsIdRetryPost } from './fn/triagent-api/executions-id-retry-post';
 export type { TicketsIdRunPost$Params as TicketsIdRunPost$Params } from './fn/triagent-api/tickets-id-run-post';
 export { ticketsIdRunPost as ticketsIdRunPost } from './fn/triagent-api/tickets-id-run-post';
+export type { ApprovalsGet$Params as ApprovalsGet$Params } from './fn/triagent-api/approvals-get';
+export { approvalsGet as approvalsGet } from './fn/triagent-api/approvals-get';
+export type { ApprovalsIdGet$Params as ApprovalsIdGet$Params } from './fn/triagent-api/approvals-id-get';
+export { approvalsIdGet as approvalsIdGet } from './fn/triagent-api/approvals-id-get';
+export type { ApprovalsIdApprovePost$Params as ApprovalsIdApprovePost$Params } from './fn/triagent-api/approvals-id-approve-post';
+export { approvalsIdApprovePost as approvalsIdApprovePost } from './fn/triagent-api/approvals-id-approve-post';
+export type { ApprovalsIdRejectPost$Params as ApprovalsIdRejectPost$Params } from './fn/triagent-api/approvals-id-reject-post';
+export { approvalsIdRejectPost as approvalsIdRejectPost } from './fn/triagent-api/approvals-id-reject-post';
 export type { ConnectorsGet$Params as ConnectorsGet$Params } from './fn/triagent-api/connectors-get';
 export { connectorsGet as connectorsGet } from './fn/triagent-api/connectors-get';
 export type { ConnectorsPost$Params as ConnectorsPost$Params } from './fn/triagent-api/connectors-post';

@@ -1,0 +1,28 @@
+# M4-S04 - Approval Center UI: local web-app test verification
+# UTC timestamp: 2026-12-28 04:12:37Z
+# Commands: (web-app) npm run api:gen; npm test; npm run build; npm audit --audit-level=high
+# Result: typed client regenerated from docs/openapi/triagent.v1.json (47 models, 1 service); ng test passed 48 tests across 11 files (15 new approval-center tests); ng build succeeded with initial bundle 366.79 kB and lazy approval-center-page chunk 23.97 kB raw / 6.42 kB transfer; npm audit reported 0 vulnerabilities.
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== npm run api:gen (exit 0, tail) ===
+Wrote src\app\core\api\generated\models\json-element.ts
+Wrote src\app\core\api\generated\models\update-connector-request.ts
+Generation from ../docs/openapi/triagent.v1.json finished with 47 models and 1 services.
+
+=== npm test (exit 0, summary) ===
+Application bundle generation complete. [6.179 seconds] - 2026-12-28T04:07:55.831Z
+ RUN  v5.0.4 <repo-root>/web-app
+ Test Files  11 passed (11)
+      Tests  48 passed (48)
+   Duration  10.08s (environment 54%, tests 19%, setup 19%, import 5%, transform 2%, worker 1%)
+
+=== npm run build (exit 0, summary) ===
+Initial chunk files | Names                   |  Raw size | Estimated transfer size
+main-3SYO6NJ3.js    | main                    | 347.23 kB |                90.06 kB
+styles-CIVTM4PC.css | styles                  |  19.55 kB |                 3.32 kB
+                    | Initial total           | 366.79 kB |                93.38 kB
+chunk-CJq775B2.js   | approval-center-page    |  23.97 kB |                 6.42 kB
+Application bundle generation complete. [8.985 seconds] - 2026-12-28T04:08:20.441Z
+Output location: <repo-root>\web-app\dist\triagent-web
+
+=== npm audit --audit-level=high (exit 0) ===
+found 0 vulnerabilities

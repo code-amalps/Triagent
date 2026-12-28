@@ -9,6 +9,9 @@ export { Api } from './api';
 
 export type { AgentRequest } from './models/agent-request';
 export type { AgentResponse } from './models/agent-response';
+export type { ApprovalDetailResponse } from './models/approval-detail-response';
+export type { ApprovalResponse } from './models/approval-response';
+export type { ApproveApprovalRequest } from './models/approve-approval-request';
 export type { AuditEventPage } from './models/audit-event-page';
 export type { AuditEventRecord } from './models/audit-event-record';
 export type { ConnectorResponse } from './models/connector-response';
@@ -29,11 +32,13 @@ export type { LlmCallSummaryResponse } from './models/llm-call-summary-response'
 export type { LoginRequest } from './models/login-request';
 export type { LoginResponse } from './models/login-response';
 export type { PageResultOfAgentResponse } from './models/page-result-of-agent-response';
+export type { PageResultOfApprovalResponse } from './models/page-result-of-approval-response';
 export type { PageResultOfExecutionResponse } from './models/page-result-of-execution-response';
 export type { PageResultOfKnowledgeArticleResponse } from './models/page-result-of-knowledge-article-response';
 export type { PageResultOfTicketResponse } from './models/page-result-of-ticket-response';
 export type { PageResultOfUserResponse } from './models/page-result-of-user-response';
 export type { ProblemDetails } from './models/problem-details';
+export type { RejectApprovalRequest } from './models/reject-approval-request';
 export type { RunExecutionResponse } from './models/run-execution-response';
 export type { RunTicketRequest } from './models/run-ticket-request';
 export type { TenantSettings } from './models/tenant-settings';
@@ -114,6 +119,14 @@ export type { ExecutionsIdRetryPost$Params as ExecutionsIdRetryPost$Params } fro
 export { executionsIdRetryPost as executionsIdRetryPost } from './fn/triagent-api/executions-id-retry-post';
 export type { TicketsIdRunPost$Params as TicketsIdRunPost$Params } from './fn/triagent-api/tickets-id-run-post';
 export { ticketsIdRunPost as ticketsIdRunPost } from './fn/triagent-api/tickets-id-run-post';
+export type { ApprovalsGet$Params as ApprovalsGet$Params } from './fn/triagent-api/approvals-get';
+export { approvalsGet as approvalsGet } from './fn/triagent-api/approvals-get';
+export type { ApprovalsIdGet$Params as ApprovalsIdGet$Params } from './fn/triagent-api/approvals-id-get';
+export { approvalsIdGet as approvalsIdGet } from './fn/triagent-api/approvals-id-get';
+export type { ApprovalsIdApprovePost$Params as ApprovalsIdApprovePost$Params } from './fn/triagent-api/approvals-id-approve-post';
+export { approvalsIdApprovePost as approvalsIdApprovePost } from './fn/triagent-api/approvals-id-approve-post';
+export type { ApprovalsIdRejectPost$Params as ApprovalsIdRejectPost$Params } from './fn/triagent-api/approvals-id-reject-post';
+export { approvalsIdRejectPost as approvalsIdRejectPost } from './fn/triagent-api/approvals-id-reject-post';
 export type { ConnectorsGet$Params as ConnectorsGet$Params } from './fn/triagent-api/connectors-get';
 export { connectorsGet as connectorsGet } from './fn/triagent-api/connectors-get';
 export type { ConnectorsPost$Params as ConnectorsPost$Params } from './fn/triagent-api/connectors-post';

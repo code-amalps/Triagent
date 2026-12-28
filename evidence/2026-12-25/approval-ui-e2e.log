@@ -1,0 +1,14 @@
+# M4-S04 - Approval Center UI: Playwright approval-flow smoke
+# UTC timestamp: 2026-12-28 04:12:37Z
+# Commands: docker compose --file deploy/docker-compose.yml up --build --detach --wait --wait-timeout 180; ./scripts/smoke.ps1; (tests/e2e) npx playwright test
+# Result: compose stack rebuilt and started (postgres, api, worker, mock-systems, web all healthy); compose smoke passed; Playwright passed 2 tests: specs/approval-center.spec.ts (Operator runs a refund ticket via the UI and cannot see or open Approvals, Approver opens the queue drawer, confirms redacted proposed args and customer context without the raw email, approves billing.issue_refund with a note, observes the refund on the mock order, approves the follow-up helpdesk.add_reply, and follows the execution to Succeeded/Resolved with audit correlation IDs) and the existing order-status execution-UI smoke. Mock state and faults were reset before and after the approval flow.
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== (tests/e2e) npx playwright test (exit 0) ===
+Running 2 tests using 1 worker
+
+(node:6864) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 specs\approval-center.spec.ts:15:3 › approval center UI smoke @smoke › approves a refund and reply from the queue and follows the execution to completion (6.7s)
+  ok 2 specs\run-order-status-ticket.spec.ts:16:3 › execution UI smoke @smoke › runs an order-status ticket from ticket detail and shows the live timeline (4.1s)
+
+  2 passed (12.6s)

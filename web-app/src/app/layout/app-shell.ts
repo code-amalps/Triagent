@@ -81,6 +81,7 @@ export class AppShell implements OnDestroy {
     { label: 'Dashboard', path: '/dashboard', icon: '▦', role: 'Viewer' },
     { label: 'Tickets', path: '/tickets', icon: '▤', role: 'Viewer' },
     { label: 'Executions', path: '/executions', icon: '▷', role: 'Viewer' },
+    { label: 'Approvals', path: '/approvals', icon: '✓', role: 'Approver' },
     { label: 'Knowledge base', path: '/knowledge-base', icon: '◫', role: 'Operator' },
     { label: 'Agents', path: '/agents', icon: '◎', role: 'Operator' },
     { label: 'Connectors', path: '/connectors', icon: '↗', role: 'Operator' },

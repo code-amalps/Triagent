@@ -3,6 +3,9 @@
 
 export type { AgentRequest } from './models/agent-request';
 export type { AgentResponse } from './models/agent-response';
+export type { ApprovalDetailResponse } from './models/approval-detail-response';
+export type { ApprovalResponse } from './models/approval-response';
+export type { ApproveApprovalRequest } from './models/approve-approval-request';
 export type { AuditEventPage } from './models/audit-event-page';
 export type { AuditEventRecord } from './models/audit-event-record';
 export type { ConnectorResponse } from './models/connector-response';
@@ -23,11 +26,13 @@ export type { LlmCallSummaryResponse } from './models/llm-call-summary-response'
 export type { LoginRequest } from './models/login-request';
 export type { LoginResponse } from './models/login-response';
 export type { PageResultOfAgentResponse } from './models/page-result-of-agent-response';
+export type { PageResultOfApprovalResponse } from './models/page-result-of-approval-response';
 export type { PageResultOfExecutionResponse } from './models/page-result-of-execution-response';
 export type { PageResultOfKnowledgeArticleResponse } from './models/page-result-of-knowledge-article-response';
 export type { PageResultOfTicketResponse } from './models/page-result-of-ticket-response';
 export type { PageResultOfUserResponse } from './models/page-result-of-user-response';
 export type { ProblemDetails } from './models/problem-details';
+export type { RejectApprovalRequest } from './models/reject-approval-request';
 export type { RunExecutionResponse } from './models/run-execution-response';
 export type { RunTicketRequest } from './models/run-ticket-request';
 export type { TenantSettings } from './models/tenant-settings';

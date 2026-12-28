@@ -12,6 +12,7 @@ export const routes: Routes = [
       { path: 'tickets/:id', loadComponent: () => import('./features/tickets/ticket-detail-page').then(module => module.TicketDetailPage), data: { minRole: 'Viewer' }, canActivate: [roleGuard] },
       { path: 'executions', loadComponent: () => import('./features/executions/executions-list-page').then(module => module.ExecutionsListPage), data: { minRole: 'Viewer' }, canActivate: [roleGuard] },
       { path: 'executions/:id', loadComponent: () => import('./features/executions/execution-timeline-page').then(module => module.ExecutionTimelinePage), data: { minRole: 'Viewer' }, canActivate: [roleGuard] },
+      { path: 'approvals', loadComponent: () => import('./features/approvals/approval-center-page').then(module => module.ApprovalCenterPage), data: { minRole: 'Approver' }, canActivate: [roleGuard] },
       { path: 'knowledge-base', loadComponent: () => import('./features/resources/resource-list-page').then(module => module.ResourceListPage), data: { kind: 'knowledge', minRole: 'Operator' }, canActivate: [roleGuard] },
       { path: 'agents', loadComponent: () => import('./features/resources/resource-list-page').then(module => module.ResourceListPage), data: { kind: 'agents', minRole: 'Operator' }, canActivate: [roleGuard] },
       { path: 'connectors', loadComponent: () => import('./features/connectors/connectors-page').then(module => module.ConnectorsPage), data: { minRole: 'Operator' }, canActivate: [roleGuard] },
