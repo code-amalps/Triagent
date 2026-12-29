@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentValidation.TestHelper;
 using Shouldly;
 using Triagent.Api.Resources;
@@ -32,6 +33,50 @@ public sealed class ResourceContractTests
         result.ShouldHaveValidationErrorFor(request => request.Settings!.ApprovalTtlHours);
         result.ShouldHaveValidationErrorFor(request => request.Settings!.RefundMaxAmount);
         result.ShouldHaveValidationErrorFor(request => request.Settings!.AutoSendConfidenceMin);
+
+        validator.TestValidate(new UpdateTenantRequest("Tenant", new TenantSettings(
+                AutoRunOnIntake: true, AutoSendReplies: true, AutoSendCategories: ["order_status"],
+                ClassifyConfidenceMin: 0.7m, AutoSendConfidenceMin: 0.9m, FourEyesRequired: false,
+                ApprovalTtlHours: 168, RefundMaxAmount: 10000m, CreditMaxAmount: 0.01m, RefundVelocityMax24H: 100)))
+            .ShouldNotHaveAnyValidationErrors();
+        validator.TestValidate(new UpdateTenantRequest("", new TenantSettings(AutoSendCategories: [new string('x', 81)])))
+            .ShouldHaveValidationErrorFor(request => request.Name);
+        validator.TestValidate(new UpdateTenantRequest("Tenant", new TenantSettings(AutoSendCategories: null)))
+            .ShouldHaveValidationErrorFor(request => request.Settings!.AutoSendCategories);
+    }
+
+    [Fact]
+    public void Stored_tenant_settings_are_read_with_safe_defaults_and_clamped_ranges()
+    {
+        var defaults = TenantSettings.FromStoredJson(JsonDocument.Parse("{}").RootElement);
+        defaults.AutoRunOnIntake.ShouldBeFalse();
+        defaults.AutoSendReplies.ShouldBeFalse();
+        defaults.AutoSendCategories.ShouldBe([]);
+        defaults.ClassifyConfidenceMin.ShouldBe(0.6m);
+        defaults.AutoSendConfidenceMin.ShouldBe(0.85m);
+        defaults.FourEyesRequired.ShouldBeTrue();
+        defaults.ApprovalTtlHours.ShouldBe(24);
+        defaults.RefundMaxAmount.ShouldBe(200m);
+        defaults.CreditMaxAmount.ShouldBe(50m);
+        defaults.RefundVelocityMax24H.ShouldBe(3);
+
+        var settings = TenantSettings.FromStoredJson(JsonDocument.Parse("""
+            {"auto_run_on_intake":true,"auto_send_replies":true,"auto_send_categories":[" order_status ","",null],
+             "classify_confidence_min":1.4,"auto_send_confidence_min":-2,"four_eyes_required":false,
+             "approval_ttl_hours":999,"refund_max_amount":20000,"credit_max_amount":-5,"refund_velocity_max_24h":0}
+            """).RootElement);
+        settings.AutoRunOnIntake.ShouldBeTrue();
+        settings.AutoSendReplies.ShouldBeTrue();
+        settings.AutoSendCategories.ShouldBe(["order_status"]);
+        settings.ClassifyConfidenceMin.ShouldBe(1m);
+        settings.AutoSendConfidenceMin.ShouldBe(0m);
+        settings.FourEyesRequired.ShouldBeFalse();
+        settings.ApprovalTtlHours.ShouldBe(168);
+        settings.RefundMaxAmount.ShouldBe(10000m);
+        settings.CreditMaxAmount.ShouldBe(0m);
+        settings.RefundVelocityMax24H.ShouldBe(0);
+
+        TenantSettings.FromStoredJson(JsonDocument.Parse("null").RootElement).AutoSendCategories.ShouldBe([]);
     }
 
     [Fact]

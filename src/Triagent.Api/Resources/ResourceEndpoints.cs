@@ -43,7 +43,8 @@ public static class ResourceEndpoints
             var tenantId = RequireTenant(tenantContext);
             var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(row => row.Id == tenantId, ct);
             return tenant is null ? ApiProblemDetails.NotFound() : Results.Ok(ToTenant(tenant));
-        }).RequireAuthorization(AuthorizationPolicies.Viewer);
+        }).RequireAuthorization(AuthorizationPolicies.Viewer)
+          .Produces<TenantResponse>();
 
         app.MapPut("/tenants/current", async (UpdateTenantRequest request, HttpContext context, ITenantContext tenantContext,
             TriagentDbContext db, IAuditLog audit, CancellationToken ct) =>
@@ -57,6 +58,7 @@ public static class ResourceEndpoints
             await db.SaveChangesAsync(ct);
             return Results.Ok(ToTenant(tenant));
         }).RequireAuthorization(AuthorizationPolicies.Admin)
+          .Produces<TenantResponse>()
           .AddEndpointFilter<ValidationEndpointFilter<UpdateTenantRequest>>();
     }
 
@@ -376,7 +378,8 @@ public static class ResourceEndpoints
 
     private static bool IsUniqueViolation(DbUpdateException exception) => exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
     private static IResult Conflict(string detail) => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Conflict", detail: detail);
-    private static object ToTenant(Tenant tenant) => new { tenant.Id, tenant.Name, tenant.Slug, settings = tenant.Settings.RootElement.Clone(), tenant.CreatedAt };
+    private static TenantResponse ToTenant(Tenant tenant) => new(tenant.Id, tenant.Name, tenant.Slug,
+        TenantSettings.FromStoredJson(tenant.Settings.RootElement), tenant.CreatedAt);
     private static UserResponse ToUser(User user) => new(user.Id, user.Email, user.DisplayName, user.Role, user.IsActive, user.CreatedAt);
     private static AgentResponse ToAgent(Agent agent) => new(agent.Id, agent.Name, agent.Description, agent.SystemPrompt,
         agent.Model, agent.Temperature, agent.AllowedTools, agent.IsDefault, agent.IsEnabled, agent.Version, agent.UpdatedAt);
@@ -405,6 +408,7 @@ public static class ResourceEndpoints
     private sealed record ToolPolicyResponse(Guid Id, string ToolName, bool Enabled, bool? RequiresApprovalOverride, int? MaxPerHour, DateTimeOffset UpdatedAt);
 }
 
+public sealed record TenantResponse(Guid Id, string Name, string Slug, TenantSettings Settings, DateTimeOffset CreatedAt);
 public sealed record UserResponse(Guid Id, string Email, string DisplayName, string Role, bool IsActive, DateTimeOffset CreatedAt);
 public sealed record AgentResponse(Guid Id, string Name, string? Description, string SystemPrompt, string Model,
     decimal Temperature, string[] AllowedTools, bool IsDefault, bool IsEnabled, int Version, DateTimeOffset UpdatedAt);

@@ -1,0 +1,17 @@
+# M4-S05 - Reply policy and settings UI: Playwright smoke
+# UTC timestamp: 2026-12-29 07:31:25Z
+# Commands: docker compose --file deploy/docker-compose.yml build api web; docker compose --file deploy/docker-compose.yml up -d; ./scripts/smoke.ps1; (tests/e2e) npm run test:smoke
+# Result: Compose API/web images rebuilt and stack restarted healthy; compose smoke passed; Playwright passed 2 tests: specs/approval-center.spec.ts (Operator still runs a refund ticket via the UI, cannot see or open Approvals or Settings, Approver approves billing.issue_refund and the follow-up helpdesk.add_reply to Succeeded/Resolved, and the Admin UI session edits approvalTtlHours, saves, navigates away and back to confirm persistence from the API, and restores the original value with API cleanup in finally; the Admin UI login replaces the prior Admin API login so the run stays within the 5-login/minute limiter) and the existing order-status execution-UI smoke. Mock state and faults were reset before and after the approval flow.
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== (tests/e2e) npm run test:smoke (exit 0) ===
+> triagent-e2e@0.1.0 test:smoke
+> playwright test --grep @smoke
+
+Running 2 tests using 1 worker
+
+(node:23032) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 specs\approval-center.spec.ts:20:3 › approval center UI smoke @smoke › updates tenant settings, then approves a refund and reply from the queue and follows the execution to completion (14.9s)
+  ok 2 specs\run-order-status-ticket.spec.ts:16:3 › execution UI smoke @smoke › runs an order-status ticket from ticket detail and shows the live timeline (4.9s)
+
+  2 passed (23.9s)

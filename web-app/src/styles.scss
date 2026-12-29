@@ -205,6 +205,31 @@ app-approval-center-page .error-banner { margin: 0; padding: .6rem .75rem; borde
 app-approval-center-page .state-box.compact { min-height: 7rem; }
 @media (max-width: 640px) { app-approval-center-page .detail-grid, app-approval-center-page .confirm-summary { grid-template-columns: 1fr; } app-approval-center-page .approval-drawer { width: 100vw; } }
 
+app-settings-page { display: block; }
+app-settings-page .settings-form { display: grid; gap: 1rem; max-width: 62rem; }
+app-settings-page .settings-section { overflow: hidden; }
+app-settings-page .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1rem; }
+app-settings-page .wide { grid-column: 1 / -1; }
+app-settings-page .field input { width: 100%; }
+app-settings-page .field-hint { color: var(--text-muted); font-size: .72rem; line-height: 1.45; font-weight: 400; letter-spacing: 0; }
+app-settings-page .field-error { color: var(--danger); font-size: .72rem; font-weight: 500; letter-spacing: 0; }
+app-settings-page input[aria-invalid="true"] { border-color: var(--danger); }
+app-settings-page .toggle-field { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .65rem; align-items: start; padding: .8rem .85rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--surface-raised); cursor: pointer; }
+app-settings-page .toggle-field input { width: 1rem; height: 1rem; margin: .15rem 0 0; accent-color: var(--accent); }
+app-settings-page .toggle-field span { display: grid; gap: .25rem; }
+app-settings-page .toggle-field strong { font-size: .8rem; font-weight: 600; color: var(--text-primary); }
+app-settings-page .toggle-field small { color: var(--text-muted); font-size: .72rem; line-height: 1.45; }
+app-settings-page .form-footer { display: grid; gap: .55rem; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--surface); }
+app-settings-page .footer-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+app-settings-page .form-error, app-settings-page .form-success { margin: 0; font-size: .78rem; }
+app-settings-page .form-error { color: var(--danger); }
+app-settings-page .form-success { color: var(--good); }
+app-settings-page .settings-skeleton { display: grid; gap: .75rem; padding: 1.25rem; }
+app-settings-page .settings-skeleton .skeleton-line { width: 100%; height: .9rem; }
+app-settings-page .settings-skeleton .short { width: 35%; }
+app-settings-page .settings-skeleton .wide { width: 65%; }
+@media (max-width: 700px) { app-settings-page .form-grid { grid-template-columns: 1fr; } app-settings-page .wide { grid-column: auto; } }
+
 @media (max-width: 560px) { .view-heading { align-items: flex-start; flex-direction: column; } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }

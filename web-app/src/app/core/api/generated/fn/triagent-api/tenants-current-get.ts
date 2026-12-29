@@ -7,21 +7,22 @@ import { filter, map } from 'rxjs/operators';
 import { StrictHttpResponse } from '../../strict-http-response';
 import { RequestBuilder } from '../../request-builder';
 
+import { TenantResponse } from '../../models/tenant-response';
 
 export interface TenantsCurrentGet$Params {
 }
 
-export function tenantsCurrentGet(http: HttpClient, rootUrl: string, params?: TenantsCurrentGet$Params, context?: HttpContext): Observable<StrictHttpResponse<void>> {
+export function tenantsCurrentGet(http: HttpClient, rootUrl: string, params?: TenantsCurrentGet$Params, context?: HttpContext): Observable<StrictHttpResponse<TenantResponse>> {
   const rb = new RequestBuilder(rootUrl, tenantsCurrentGet.PATH, 'get');
   if (params) {
   }
 
   return http.request(
-    rb.build({ responseType: 'text', accept: '*/*', context })
+    rb.build({ responseType: 'json', accept: 'application/json', context })
   ).pipe(
     filter((r: any): r is HttpResponse<any> => r instanceof HttpResponse),
     map((r: HttpResponse<any>) => {
-      return (r as HttpResponse<any>).clone({ body: undefined }) as StrictHttpResponse<void>;
+      return r as StrictHttpResponse<TenantResponse>;
     })
   );
 }

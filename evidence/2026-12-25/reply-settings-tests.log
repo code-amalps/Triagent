@@ -1,0 +1,43 @@
+# M4-S05 - Reply policy and settings UI: local backend and web-app test verification
+# UTC timestamp: 2026-12-29 07:31:25Z
+# Commands: dotnet build Triagent.sln --configuration Release --no-restore --warnaserror -m:1; dotnet test Triagent.sln --configuration Release --no-build --no-restore -m:1; (web-app) npm run api:gen; npm test; npm run build; npm audit --audit-level=high
+# Result: Release solution build passed with 0 warnings and 0 errors; dotnet test passed 442 unit tests and 30 integration tests (including 5 new InMemory TenantSettingsEndpointTests and new ResourceContractTests stored-settings parsing/validator coverage; existing PolicyEngine/Orchestrator tests cover POL-051/POL-052); typed client regenerated from docs/openapi/triagent.v1.json (48 models, 1 service); ng test passed 57 tests across 12 files (9 new SettingsPage tests); ng build succeeded with initial bundle 369.00 kB and lazy settings-page chunk 18.98 kB raw / 4.80 kB transfer; npm audit reported 0 vulnerabilities.
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== dotnet build (exit 0, summary) ===
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Time Elapsed 00:00:13.10
+
+=== dotnet test (exit 0) ===
+Test run for <repo-root>\tests\Triagent.UnitTests\bin\Release\net10.0\Triagent.UnitTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   442, Skipped:     0, Total:   442, Duration: 18 s - Triagent.UnitTests.dll (net10.0)
+Test run for <repo-root>\tests\Triagent.IntegrationTests\bin\Release\net10.0\Triagent.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    30, Skipped:     0, Total:    30, Duration: 59 s - Triagent.IntegrationTests.dll (net10.0)
+
+=== npm run api:gen (exit 0, tail) ===
+Wrote src\app\core\api\generated\models.ts
+Generation from ../docs/openapi/triagent.v1.json finished with 48 models and 1 services.
+
+=== npm test (exit 0, summary) ===
+Application bundle generation complete. [14.793 seconds] - 2026-12-29T07:17:39.988Z
+ RUN  v5.0.4 <repo-root>/web-app
+ Test Files  12 passed (12)
+      Tests  57 passed (57)
+   Duration  16.13s (environment 65%, setup 16%, tests 11%, import 5%, transform 3%)
+
+=== npm run build (exit 0, summary) ===
+Initial chunk files | Names                   |  Raw size | Estimated transfer size
+main-OXBPZ7PK.js    | main                    | 347.42 kB |                90.17 kB
+styles-7BD4E3LC.css | styles                  |  21.58 kB |                 3.58 kB
+                    | Initial total           | 369.00 kB |                93.75 kB
+chunk-DyzrpqFx.js   | settings-page           |  18.98 kB |                 4.80 kB
+Application bundle generation complete. [18.727 seconds] - 2026-12-29T07:23:41.503Z
+Output location: <repo-root>\web-app\dist\triagent-web
+
+=== npm audit --audit-level=high (exit 0) ===
+found 0 vulnerabilities

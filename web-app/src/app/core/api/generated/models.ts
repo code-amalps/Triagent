@@ -35,6 +35,7 @@ export type { ProblemDetails } from './models/problem-details';
 export type { RejectApprovalRequest } from './models/reject-approval-request';
 export type { RunExecutionResponse } from './models/run-execution-response';
 export type { RunTicketRequest } from './models/run-ticket-request';
+export type { TenantResponse } from './models/tenant-response';
 export type { TenantSettings } from './models/tenant-settings';
 export type { TicketDetailResponse } from './models/ticket-detail-response';
 export type { TicketExecutionSummary } from './models/ticket-execution-summary';

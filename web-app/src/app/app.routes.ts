@@ -17,6 +17,7 @@ export const routes: Routes = [
       { path: 'agents', loadComponent: () => import('./features/resources/resource-list-page').then(module => module.ResourceListPage), data: { kind: 'agents', minRole: 'Operator' }, canActivate: [roleGuard] },
       { path: 'connectors', loadComponent: () => import('./features/connectors/connectors-page').then(module => module.ConnectorsPage), data: { minRole: 'Operator' }, canActivate: [roleGuard] },
       { path: 'users', loadComponent: () => import('./features/resources/resource-list-page').then(module => module.ResourceListPage), data: { kind: 'users', minRole: 'Admin' }, canActivate: [roleGuard] },
+      { path: 'settings', loadComponent: () => import('./features/settings/settings-page').then(module => module.SettingsPage), data: { minRole: 'Admin' }, canActivate: [roleGuard] },
     ]
   },
   { path: '**', redirectTo: 'dashboard' }

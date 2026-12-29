@@ -11,15 +11,31 @@ interface TicketSetup {
   readonly subject: string;
 }
 
+interface TenantSnapshot {
+  readonly name: string;
+  readonly settings: Record<string, unknown>;
+}
+
 test.describe('approval center UI smoke @smoke', () => {
-  test('approves a refund and reply from the queue and follows the execution to completion', async ({ page, request }) => {
+  test('updates tenant settings, then approves a refund and reply from the queue and follows the execution to completion', async ({ page, context, request }) => {
     // Reset the synthetic mock-systems data first so a previous run's refunded order cannot change
-    // this scenario, and keep the rate-limited UI login count low within one test.
+    // this scenario, and keep the rate-limited UI login count low within one test: the Admin UI
+    // login below replaces a separate Admin API login and its session also covers /settings.
     await resetMockState(request);
-    const setup = await prepareRefundTicket(request);
     await resetMockFaults(request);
+    const adminPage = await context.newPage();
+    let adminToken: string | null = null;
+    let originalTenant: TenantSnapshot | null = null;
 
     try {
+      const loginResponse = adminPage.waitForResponse(response =>
+        response.url().endsWith('/auth/login') && response.request().method() === 'POST');
+      await signIn(adminPage, `admin@${tenant}.test`);
+      adminToken = ((await (await loginResponse).json()) as { accessToken?: string }).accessToken ?? null;
+      expect(adminToken, 'admin access token').toBeTruthy();
+      originalTenant = await readTenant(request, adminToken!);
+      const setup = await prepareRefundTicket(request, adminToken!);
+
       await signIn(page, `operator@${tenant}.test`);
       await page.getByRole('link', { name: 'Tickets', exact: true }).click();
       await page.waitForURL('**/tickets');
@@ -37,9 +53,12 @@ test.describe('approval center UI smoke @smoke', () => {
       const correlationId = (await page.locator('[data-testid="correlation-id"]').innerText()).trim();
       expect(correlationId.length).toBeGreaterThanOrEqual(16);
 
-      // Operators do not see the role-aware Approvals link and cannot open the route.
+      // Operators do not see the role-aware Approvals or Settings links and cannot open either route.
       await expect(page.getByRole('link', { name: 'Approvals', exact: true })).toHaveCount(0);
       await navigateInApp(page, '/approvals');
+      await page.waitForURL('**/dashboard');
+      await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
+      await navigateInApp(page, '/settings');
       await page.waitForURL('**/dashboard');
 
       await page.getByRole('button', { name: 'Sign out' }).click();
@@ -137,7 +156,42 @@ test.describe('approval center UI smoke @smoke', () => {
       for (let index = 0; index < auditCount; index++) {
         await expect(auditRows.nth(index)).toContainText(correlationId);
       }
+
+      // Admins see the Settings link, can edit approval TTL, and the saved value survives a reload
+      // of the settings view from the API. Restore the original value before the test ends.
+      await adminPage.getByRole('link', { name: 'Settings', exact: true }).click();
+      await adminPage.waitForURL('**/settings');
+      await expect(adminPage.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+      await expect(adminPage.locator('.subheading')).toContainText('Safe defaults keep automation off until you opt in.');
+      const ttlInput = adminPage.locator('input[name="approvalTtlHours"]');
+      const originalTtl = await ttlInput.inputValue();
+      const editedTtl = originalTtl === '25' ? '26' : '25';
+      await expect(adminPage.locator('input[name="fourEyesRequired"]')).toBeChecked();
+      await ttlInput.fill(editedTtl);
+      await adminPage.locator('[data-testid="save-settings"]').click();
+      await expect(adminPage.locator('[data-testid="save-success"]')).toHaveText('Settings saved.');
+
+      await adminPage.getByRole('link', { name: 'Dashboard', exact: true }).click();
+      await adminPage.waitForURL('**/dashboard');
+      await adminPage.getByRole('link', { name: 'Settings', exact: true }).click();
+      await adminPage.waitForURL('**/settings');
+      await expect(ttlInput).toHaveValue(editedTtl);
+      await expect.poll(async () => (await readTenant(request, adminToken!)).settings['approvalTtlHours'])
+        .toBe(Number(editedTtl));
+
+      await ttlInput.fill(originalTtl);
+      await adminPage.locator('[data-testid="save-settings"]').click();
+      await expect(adminPage.locator('[data-testid="save-success"]')).toHaveText('Settings saved.');
+      await expect.poll(async () => (await readTenant(request, adminToken!)).settings['approvalTtlHours'])
+        .toBe(Number(originalTtl));
     } finally {
+      if (adminToken && originalTenant) {
+        await request.put(`${apiUrl}/tenants/current`, {
+          headers: { Authorization: `Bearer ${adminToken}` },
+          data: { name: originalTenant.name, settings: originalTenant.settings },
+        });
+      }
+      await adminPage.close();
       await resetMockState(request);
       await resetMockFaults(request);
     }
@@ -162,14 +216,15 @@ async function navigateInApp(page: Page, path: string): Promise<void> {
   }, path);
 }
 
-async function login(request: APIRequestContext, email: string): Promise<string> {
-  const response = await request.post(`${apiUrl}/auth/login`, {
-    data: { tenantSlug: tenant, email, password: demoPassword },
+async function readTenant(request: APIRequestContext, token: string): Promise<TenantSnapshot> {
+  const response = await request.get(`${apiUrl}/tenants/current`, {
+    headers: { Authorization: `Bearer ${token}` },
   });
-  expect(response.status(), `login ${email}`).toBe(200);
-  const body = await response.json() as { accessToken?: string };
-  expect(body.accessToken).toBeTruthy();
-  return body.accessToken!;
+  expect(response.status(), 'read tenant settings').toBe(200);
+  const body = await response.json() as { name?: string; settings?: Record<string, unknown> };
+  expect(body.name).toBeTruthy();
+  expect(body.settings).toBeTruthy();
+  return { name: body.name!, settings: body.settings! };
 }
 
 async function ensureConnectors(request: APIRequestContext, token: string): Promise<void> {
@@ -196,8 +251,7 @@ async function ensureConnectors(request: APIRequestContext, token: string): Prom
   }
 }
 
-async function prepareRefundTicket(request: APIRequestContext): Promise<TicketSetup> {
-  const adminToken = await login(request, `admin@${tenant}.test`);
+async function prepareRefundTicket(request: APIRequestContext, adminToken: string): Promise<TicketSetup> {
   await ensureConnectors(request, adminToken);
 
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;

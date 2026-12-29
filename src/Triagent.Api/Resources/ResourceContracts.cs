@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using FluentValidation;
 using Triagent.Application.Tools;
 
@@ -13,7 +15,63 @@ public sealed record TenantSettings(
     int ApprovalTtlHours = 24,
     decimal RefundMaxAmount = 200,
     decimal CreditMaxAmount = 50,
-    int RefundVelocityMax24H = 3);
+    int RefundVelocityMax24H = 3)
+{
+    /// <summary>
+    /// Reads the snake_case JSON stored in <c>tenants.settings</c> into the typed response contract.
+    /// Missing or malformed keys fall back to the documented safe defaults and values are clamped
+    /// to the same ranges enforced by <see cref="UpdateTenantRequestValidator"/> and the policy engine.
+    /// </summary>
+    public static TenantSettings FromStoredJson(JsonElement settings)
+    {
+        var defaults = new TenantSettings(AutoSendCategories: []);
+        if (settings.ValueKind != JsonValueKind.Object) return defaults;
+
+        return new TenantSettings(
+            AutoRunOnIntake: ReadBool(settings, "auto_run_on_intake") ?? defaults.AutoRunOnIntake,
+            AutoSendReplies: ReadBool(settings, "auto_send_replies") ?? defaults.AutoSendReplies,
+            AutoSendCategories: ReadStringArray(settings, "auto_send_categories") ?? [],
+            ClassifyConfidenceMin: Clamp(ReadDecimal(settings, "classify_confidence_min") ?? defaults.ClassifyConfidenceMin, 0m, 1m),
+            AutoSendConfidenceMin: Clamp(ReadDecimal(settings, "auto_send_confidence_min") ?? defaults.AutoSendConfidenceMin, 0m, 1m),
+            FourEyesRequired: ReadBool(settings, "four_eyes_required") ?? defaults.FourEyesRequired,
+            ApprovalTtlHours: (int)Clamp(ReadDecimal(settings, "approval_ttl_hours") ?? defaults.ApprovalTtlHours, 1m, 168m),
+            RefundMaxAmount: Clamp(ReadDecimal(settings, "refund_max_amount") ?? defaults.RefundMaxAmount, 0m, 10000m),
+            CreditMaxAmount: Clamp(ReadDecimal(settings, "credit_max_amount") ?? defaults.CreditMaxAmount, 0m, 10000m),
+            RefundVelocityMax24H: (int)Clamp(ReadDecimal(settings, "refund_velocity_max_24h") ?? defaults.RefundVelocityMax24H, 0m, 100m));
+    }
+
+    private static decimal Clamp(decimal value, decimal min, decimal max) => Math.Min(max, Math.Max(min, value));
+
+    private static bool? ReadBool(JsonElement root, string name)
+    {
+        if (!root.TryGetProperty(name, out var value)) return null;
+        if (value.ValueKind == JsonValueKind.True) return true;
+        if (value.ValueKind == JsonValueKind.False) return false;
+        if (value.ValueKind == JsonValueKind.String && bool.TryParse(value.GetString(), out var parsed)) return parsed;
+        return null;
+    }
+
+    private static decimal? ReadDecimal(JsonElement root, string name)
+    {
+        if (!root.TryGetProperty(name, out var value)) return null;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out var number)) return number;
+        if (value.ValueKind == JsonValueKind.String
+            && decimal.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)) return parsed;
+        return null;
+    }
+
+    private static string[]? ReadStringArray(JsonElement root, string name)
+    {
+        if (!root.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Array) return null;
+        var items = new List<string>();
+        foreach (var item in value.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(item.GetString()))
+                items.Add(item.GetString()!.Trim());
+        }
+        return [.. items];
+    }
+}
 
 public sealed record UpdateTenantRequest(string? Name, TenantSettings? Settings);
 public sealed record CreateUserRequest(string? Email, string? DisplayName, string? Password, string? Role);
@@ -33,15 +91,16 @@ public sealed class UpdateTenantRequestValidator : AbstractValidator<UpdateTenan
     {
         RuleFor(request => request.Name).NotEmpty().MaximumLength(160);
         RuleFor(request => request.Settings).NotNull();
-        RuleFor(request => request.Settings!.AutoSendCategories).NotNull();
-        RuleFor(request => request.Settings!.AutoSendCategories!).Must(categories => categories.Length <= 50);
+        RuleFor(request => request.Settings!.AutoSendCategories).NotNull()
+            .Must(categories => categories is null || categories.Length <= 50);
         RuleFor(request => request.Settings!.ClassifyConfidenceMin).InclusiveBetween(0, 1);
         RuleFor(request => request.Settings!.AutoSendConfidenceMin).InclusiveBetween(0, 1);
         RuleFor(request => request.Settings!.ApprovalTtlHours).InclusiveBetween(1, 168);
         RuleFor(request => request.Settings!.RefundMaxAmount).InclusiveBetween(0.01m, 10000m);
         RuleFor(request => request.Settings!.CreditMaxAmount).InclusiveBetween(0.01m, 10000m);
         RuleFor(request => request.Settings!.RefundVelocityMax24H).InclusiveBetween(1, 100);
-        RuleForEach(request => request.Settings!.AutoSendCategories!).NotEmpty().MaximumLength(80);
+        RuleForEach(request => request.Settings!.AutoSendCategories!).NotEmpty().MaximumLength(80)
+            .When(request => request.Settings?.AutoSendCategories is not null);
     }
 }
 
