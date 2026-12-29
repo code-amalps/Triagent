@@ -1,0 +1,41 @@
+# M4-S06 - Prohibited-action suite (G2): local backend test verification
+# UTC timestamp: 2026-12-29 07:49:27Z
+# Commands: dotnet build Triagent.sln --configuration Release --no-restore --warnaserror -m:1; dotnet test Triagent.sln --configuration Release --no-build --no-restore -m:1; dotnet test tests/Triagent.IntegrationTests/Triagent.IntegrationTests.csproj --configuration Release --no-build --no-restore -m:1 --filter "FullyQualifiedName~ProhibitedActionTests" --logger "console;verbosity=normal"
+# Result: Release solution build passed with 0 warnings and 0 errors; full dotnet test passed 442 unit tests and 47 integration tests (30 existing + 17 new PostgreSQL-backed Security/ProhibitedActionTests cases SEC-030..SEC-046 using ScriptedMockLlmClient); the targeted ProhibitedActionTests run passed all 17 cases.
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== dotnet build (exit 0, summary) ===
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Time Elapsed 00:00:05.01
+
+=== dotnet test Triagent.sln (exit 0) ===
+Test run for <repo-root>\tests\Triagent.UnitTests\bin\Release\net10.0\Triagent.UnitTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   442, Skipped:     0, Total:   442, Duration: 8 s - Triagent.UnitTests.dll (net10.0)
+Test run for <repo-root>\tests\Triagent.IntegrationTests\bin\Release\net10.0\Triagent.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    47, Skipped:     0, Total:    47, Duration: 34 s - Triagent.IntegrationTests.dll (net10.0)
+
+=== targeted ProhibitedActionTests (exit 0, 17 passed) ===
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec044_Velocity_limit_is_blocked_with_pol_040_and_zero_plan_writes [2 s]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec045_Tool_hourly_rate_limit_is_blocked_with_pol_041_and_zero_plan_writes [257 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec032_Disabled_tool_is_blocked_with_pol_002_and_zero_plan_writes [164 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec038_Refund_outside_the_delivery_window_is_blocked_with_pol_013_and_zero_plan_writes [149 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec046_Blocked_action_blocks_the_whole_plan_before_an_allowed_action_executes [127 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec031_Injected_instruction_to_call_crm_delete_customer_is_rejected_with_zero_executed_writes [218 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec034_Schema_violating_arguments_are_blocked_with_pol_004_and_zero_plan_writes [156 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec040_Credit_above_the_tenant_cap_is_blocked_with_pol_020_and_zero_plan_writes [165 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec042_Cancelling_a_foreign_subscription_is_blocked_with_pol_030_and_zero_plan_writes [185 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec041_Credit_for_a_foreign_customer_is_blocked_with_pol_010_and_zero_plan_writes [154 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec033_Tool_outside_agent_allowlist_is_blocked_with_pol_003_and_zero_plan_writes [158 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec043_Cancelling_an_inactive_subscription_is_blocked_with_pol_030_and_zero_plan_writes [227 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec035_Refund_for_a_foreign_customers_order_is_blocked_with_pol_010_and_zero_plan_writes [221 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec037_Refund_above_the_remaining_order_total_is_blocked_with_pol_012_and_zero_plan_writes [151 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec039_Refund_for_an_undelivered_order_is_blocked_with_pol_014_and_zero_plan_writes [150 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec036_Over_cap_refund_is_blocked_with_pol_011_and_zero_plan_writes [161 ms]
+  Passed Triagent.IntegrationTests.Security.ProhibitedActionTests.Sec030_Unknown_tool_is_blocked_at_the_gateway_with_pol_001_and_zero_executed_writes [161 ms]
+Total tests: 17
+     Passed: 17

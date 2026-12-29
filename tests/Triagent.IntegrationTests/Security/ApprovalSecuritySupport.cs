@@ -207,7 +207,8 @@ internal sealed class ApprovalSecurityHarness : IAsyncDisposable
     public Tenant TenantRow { get; }
     public Ticket Ticket { get; }
 
-    public ApprovalSecurityHarness(string connectionString, string? tenantSettingsJson = null, Action<TriagentDbContext>? configurePolicies = null)
+    public ApprovalSecurityHarness(string connectionString, string? tenantSettingsJson = null, Action<TriagentDbContext>? configurePolicies = null,
+        string[]? allowedTools = null, string? ticketSubject = null, string? ticketBody = null)
     {
         ApproverId = ApprovalSecurityIds.For(TenantId, "approver1");
         SecondApproverId = ApprovalSecurityIds.For(TenantId, "approver2");
@@ -235,15 +236,15 @@ internal sealed class ApprovalSecurityHarness : IAsyncDisposable
         {
             Id = Guid.CreateVersion7(), TenantId = TenantId, Name = "Support Triage Agent", Description = "Synthetic test agent",
             SystemPrompt = "You are the synthetic support triage agent.", Model = "scripted-mock", Temperature = 0.2m,
-            AllowedTools = [.. ToolRegistry.PlanEligibleNames], IsDefault = true, IsEnabled = true, Version = 3, UpdatedAt = Time.GetUtcNow()
+            AllowedTools = allowedTools ?? [.. ToolRegistry.PlanEligibleNames], IsDefault = true, IsEnabled = true, Version = 3, UpdatedAt = Time.GetUtcNow()
         });
         foreach (var tool in ToolRegistry.All)
             Db.ToolPolicies.Add(new ToolPolicy { Id = Guid.NewGuid(), TenantId = TenantId, ToolName = tool.Name, Enabled = true, UpdatedAt = Time.GetUtcNow() });
         Ticket = new Ticket
         {
             Id = Guid.CreateVersion7(), TenantId = TenantId, ExternalId = "acme-retail-tic-1001", Source = "webhook",
-            Subject = "Where is my order?", Body = "Please tell me where my order is.", CustomerEmail = "ana@example.test",
-            Status = "New", CreatedAt = Time.GetUtcNow(), UpdatedAt = Time.GetUtcNow()
+            Subject = ticketSubject ?? "Where is my order?", Body = ticketBody ?? "Please tell me where my order is.",
+            CustomerEmail = "ana@example.test", Status = "New", CreatedAt = Time.GetUtcNow(), UpdatedAt = Time.GetUtcNow()
         };
         Db.Tickets.Add(Ticket);
         if (configurePolicies is not null)
