@@ -397,3 +397,11 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: the plan schema admits only code-defined plan-eligible tools, so unknown tools are rejected as invalid structured output before the policy step; the suite supplements that orchestrator-level defense with direct real-`ToolGateway` assertions for `POL-001` and `tool.executed` rule IDs with zero connector construction. Escalation housekeeping still performs the fixed WriteLow internal note/tag via the gateway, so zero executed writes means no plan-action or prohibited write executes; the recording gateway captures every attempt and fails closed. No production code changed.
 - Blocked/Risks: hosted CI run remains unavailable and push is blocked because no remote is visible in this checkout (OQ-004). M0-S04 remains `AUTHORED`; AUTOPILOT guard is satisfied (1 <= 5). No live provider call was executed. `scripts/check-licenses.ps1` parsing under local PowerShell 5.1 remains unverified under PowerShell 7 (unchanged).
 - Next: M4-S07 Approval-gating suite (G3).
+
+## 2026-12-25 (UTC) - OpenCode - G2 evidence recorded
+- Stories: M4-S06 (gate G2 VERIFIED with evidence under `evidence/G2/`); M0-S04 remains `AUTHORED`.
+- Commits: `106da23` (M4-S06 code/tests/trackers); gate evidence added in the follow-up docs commit; push attempted after `106da23` and failed exit 128 because no git remote is visible (OQ-004).
+- Verification: clean Release build of `106da23` passed with `--warnaserror` (0 warnings/errors), 442 unit + 47 integration tests passed, targeted `Security/ProhibitedActionTests` passed 17/17 (SEC-030..SEC-046); gate evidence records command, output excerpt, commit SHA, date, and zero-plan-action-write/rule-ID audit invariants at `evidence/G2/G2-prohibited-actions.md`. `./scripts/check-tracker.ps1` passed after linking the gate row.
+- Decisions: G2 marked VERIFIED because the clean-build test run passed all 17 defined prohibited-action cases (N >= 15) and asserts zero executed writes; gate evidence lives under `evidence/G2/` and the STATUS gate row links it.
+- Blocked/Risks: hosted CI still unavailable; push pending (OQ-004). 1 AUTHORED item remains (M0-S04; guard satisfied, 1 <= 5).
+- Next: M4-S07 Approval-gating suite (G3).
