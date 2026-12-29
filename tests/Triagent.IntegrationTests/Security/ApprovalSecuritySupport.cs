@@ -280,16 +280,25 @@ internal sealed class ApprovalSecurityHarness : IAsyncDisposable
             ["reply_subject"] = "Re: Your request", ["reply_body"] = body, ["internal_note"] = "Handled the request."
         });
 
-    public void EnqueueRefundScenario()
+    public void EnqueueScenario(string tool, string argsJson, string category = "billing_refund")
     {
-        ScriptedLlm.Enqueue(ClassificationJson(), 100, 40, "scripted-mock");
-        ScriptedLlm.Enqueue(PlanJson(ActionJson("billing.issue_refund", DefaultRefundActionArgs)), 200, 60, "scripted-mock");
+        ScriptedLlm.Enqueue(ClassificationJson(category, 0.92, "Synthetic action"), 100, 40, "scripted-mock");
+        ScriptedLlm.Enqueue(PlanJson(ActionJson(tool, argsJson)), 200, 60, "scripted-mock");
         ScriptedLlm.Enqueue(ComposeJson(), 150, 50, "scripted-mock");
     }
+
+    public void EnqueueRefundScenario() => EnqueueScenario("billing.issue_refund", DefaultRefundActionArgs);
 
     public async Task<ExecutionRunResult> StartRefundPausedAsync(string correlationId = "corr-refund-security", Guid? initiatedByUserId = null)
     {
         EnqueueRefundScenario();
+        return await Orchestrator.StartAsync(Ticket.Id, correlationId, initiatedByUserId);
+    }
+
+    public async Task<ExecutionRunResult> StartPausedAsync(string tool, string argsJson, string correlationId,
+        string category = "billing_refund", Guid? initiatedByUserId = null)
+    {
+        EnqueueScenario(tool, argsJson, category);
         return await Orchestrator.StartAsync(Ticket.Id, correlationId, initiatedByUserId);
     }
 

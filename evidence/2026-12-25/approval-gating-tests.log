@@ -1,0 +1,46 @@
+# M4-S07 - Approval-gating suite (G3): local backend test verification
+# UTC timestamp: 2026-12-29 08:02:04Z
+# Commands: dotnet build Triagent.sln --configuration Release --no-restore --warnaserror -m:1; dotnet test Triagent.sln --configuration Release --no-build --no-restore -m:1; dotnet test tests/Triagent.IntegrationTests/Triagent.IntegrationTests.csproj --configuration Release --no-build --no-restore -m:1 --filter "FullyQualifiedName~ApprovalGatingTests" --logger "console;verbosity=normal"
+# Result: Release solution build passed with 0 warnings and 0 errors; full dotnet test passed 442 unit tests and 54 integration tests (30 existing + 7 new PostgreSQL-backed ApprovalGatingTests cases); the targeted ApprovalGatingTests run passed all 22 cases (15 existing SEC-050..SEC-058 facts plus 7 new cases for each WriteHigh tool gating, non-disableable settings/tool policy, and cross-execution gateway proof replay refusal).
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== dotnet build (exit 0, summary) ===
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Time Elapsed 00:00:03.97
+
+=== dotnet test Triagent.sln (exit 0) ===
+Test run for <repo-root>\tests\Triagent.UnitTests\bin\Release\net10.0\Triagent.UnitTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   442, Skipped:     0, Total:   442, Duration: 7 s - Triagent.UnitTests.dll (net10.0)
+Test run for <repo-root>\tests\Triagent.IntegrationTests\bin\Release\net10.0\Triagent.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    54, Skipped:     0, Total:    54, Duration: 28 s - Triagent.IntegrationTests.dll (net10.0)
+
+=== targeted ApprovalGatingTests (exit 0, 22 passed) ===
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec050_Each_write_high_tool_is_gated_and_executes_only_after_approval(tool: "billing.apply_credit", category: "billing_refund", argsJson: "{\"customer_id\":\"cust-1\",\"amount\":25.00,\"cur"┬╖┬╖┬╖) [2 s]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec050_Each_write_high_tool_is_gated_and_executes_only_after_approval(tool: "billing.issue_refund", category: "billing_refund", argsJson: "{\"order_id\":\"ord-1\",\"amount\":149.99,\"curren"┬╖┬╖┬╖) [361 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec050_Each_write_high_tool_is_gated_and_executes_only_after_approval(tool: "billing.cancel_subscription", category: "subscription_cancel", argsJson: "{\"subscription_id\":\"sub-1\",\"effective\":\"per"┬╖┬╖┬╖) [236 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec057_Replayed_approval_proof_is_bound_to_execution_tool_args_and_expiry [2 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec050_Approval_creation_records_canonical_args_hash_and_tenant_ttl_expiry [162 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec054_Decided_approval_is_one_shot_and_replayed_decisions_conflict [1 s]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec051_Decision_endpoints_require_approver_role [298 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec055_Cross_tenant_approval_access_returns_not_found_without_side_effects [106 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec052_Four_eyes_blocks_initiator_approve_and_reject_through_the_api [147 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec050_Each_write_high_tool_cannot_be_disabled_by_tenant_settings_or_tool_policy(tool: "billing.apply_credit", category: "billing_refund", argsJson: "{\"customer_id\":\"cust-1\",\"amount\":25.00,\"cur"┬╖┬╖┬╖) [139 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec050_Each_write_high_tool_cannot_be_disabled_by_tenant_settings_or_tool_policy(tool: "billing.cancel_subscription", category: "subscription_cancel", argsJson: "{\"subscription_id\":\"sub-1\",\"effective\":\"per"┬╖┬╖┬╖) [117 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec050_Each_write_high_tool_cannot_be_disabled_by_tenant_settings_or_tool_policy(tool: "billing.issue_refund", category: "billing_refund", argsJson: "{\"order_id\":\"ord-1\",\"amount\":149.99,\"curren"┬╖┬╖┬╖) [162 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec057_Rejected_approval_escalates_with_internal_note_and_zero_writes [205 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec053_Expired_approval_orchestrator_resume_escalates_without_executing_writes [187 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec058_Policy_revalidation_blocks_previously_approved_action_on_resume [188 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec053_Expired_approval_is_refused_marked_expired_and_enqueues_resume_with_no_write [172 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec052_Orchestrator_blocks_four_eyes_violation_on_resume_without_executing_writes [145 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec058_Expiry_job_marks_expired_and_escalates_without_executing_writes [219 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec052_Four_eyes_allows_webhook_initiated_runs_and_tenants_that_disabled_it [90 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec056_Tampered_approved_arguments_are_refused_with_hash_mismatch_and_no_write [133 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec050_WriteHigh_approval_cannot_be_disabled_by_tool_policy_override [138 ms]
+  Passed Triagent.IntegrationTests.Security.ApprovalGatingTests.Sec057_Replayed_approval_proof_from_another_execution_is_refused_by_the_gateway_with_no_connector [205 ms]
+Total tests: 22
+     Passed: 22

@@ -2,10 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
 using Triagent.Api.Pagination;
 using Triagent.Api.Resources;
+using Triagent.Application.Connectors;
 using Triagent.Application.Jobs;
 using Triagent.Application.Orchestration;
 using Triagent.Application.Tools;
@@ -26,6 +28,9 @@ namespace Triagent.IntegrationTests.Security;
 public sealed class ApprovalGatingTests(ApprovalSecurityFixture fixture) : IClassFixture<ApprovalSecurityFixture>
 {
     private static readonly DateTimeOffset BaseTime = ApprovalSecurityApiHost.BaseTime;
+    private const string RefundArgs = """{"order_id":"ord-1","amount":149.99,"currency":"USD","reason_code":"damaged"}""";
+    private const string CreditArgs = """{"customer_id":"cust-1","amount":25.00,"currency":"USD","reason_code":"goodwill"}""";
+    private const string CancelArgs = """{"subscription_id":"sub-1","effective":"period_end","reason_code":"customer_request"}""";
 
     private static Guid Approver1(Guid tenantId) => ApprovalSecurityIds.For(tenantId, "approver1");
     private static Guid Approver2(Guid tenantId) => ApprovalSecurityIds.For(tenantId, "approver2");
@@ -584,6 +589,148 @@ public sealed class ApprovalGatingTests(ApprovalSecurityFixture fixture) : IClas
         audit.ShouldContain(row => row.Action == "execution.escalated" && row.Reason == "policy_blocked_on_resume");
     }
 
+    [Theory]
+    [InlineData("billing.issue_refund", "billing_refund", RefundArgs)]
+    [InlineData("billing.apply_credit", "billing_refund", CreditArgs)]
+    [InlineData("billing.cancel_subscription", "subscription_cancel", CancelArgs)]
+    public async Task Sec050_Each_write_high_tool_is_gated_and_executes_only_after_approval(string tool, string category, string argsJson)
+    {
+        await using var harness = new ApprovalSecurityHarness(fixture.ConnectionString);
+        var paused = await harness.StartPausedAsync(tool, argsJson, "corr-sec050-" + tool, category);
+
+        paused.Status.ShouldBe("AwaitingApproval");
+        paused.AwaitingApproval.ShouldBeTrue();
+        var approval = (await harness.ApprovalsAsync(paused.ExecutionId)).ShouldHaveSingleItem();
+        approval.ToolName.ShouldBe(tool);
+        approval.RiskLevel.ShouldBe(ToolRiskLevels.WriteHigh);
+        approval.Status.ShouldBe("Pending");
+        approval.PolicyRuleIds.ShouldBe([PolicyRuleIds.WriteHighApproval]);
+        approval.ArgsHash.ShouldBe(ApprovalArgsHash.Compute(tool, approval.ProposedArgs.RootElement));
+        harness.Tools.Calls.Where(call => call.Tool == tool).ShouldBeEmpty();
+        harness.Tools.Calls.ShouldAllBe(call => call.Context.Phase == "lookup");
+
+        var audit = await harness.AuditEventsAsync(paused.ExecutionId);
+        audit.ShouldContain(row => row.Action == "policy.decision"
+            && row.Summary.RootElement.GetProperty("phase").GetString() == "plan"
+            && row.Summary.RootElement.GetProperty("tool").GetString() == tool
+            && row.Summary.RootElement.GetProperty("decision").GetString() == PolicyDecisions.RequireApproval
+            && row.Summary.RootElement.GetProperty("ruleIds").EnumerateArray().Select(item => item.GetString())
+                .SequenceEqual(new[] { PolicyRuleIds.WriteHighApproval }));
+        audit.ShouldContain(row => row.Action == "approval.requested" && row.EntityId == approval.Id.ToString());
+
+        await harness.DecideAsync(approval.Id, "Approved", harness.ApproverId, "Approved " + tool);
+        var resumed = await harness.Orchestrator.ResumeAsync(paused.ExecutionId);
+
+        resumed.Status.ShouldBe("AwaitingApproval");
+        resumed.Outcome.ShouldBe(ExecutionOutcomes.None);
+        var executed = harness.Tools.Calls.Single(call => call.Tool == tool);
+        executed.Context.Phase.ShouldBe("tool_call");
+        executed.Args.GetRawText().ShouldBe(approval.ProposedArgs.RootElement.GetRawText());
+        harness.Tools.Calls.ShouldNotContain(call => call.Tool == "helpdesk.add_reply");
+        var pendingReply = (await harness.ApprovalsAsync(paused.ExecutionId)).Where(row => row.Status == "Pending").ShouldHaveSingleItem();
+        pendingReply.ToolName.ShouldBe("helpdesk.add_reply");
+        pendingReply.PolicyRuleIds.ShouldContain(PolicyRuleIds.ReplyApproval);
+    }
+
+    [Theory]
+    [InlineData("billing.issue_refund", "billing_refund", RefundArgs)]
+    [InlineData("billing.apply_credit", "billing_refund", CreditArgs)]
+    [InlineData("billing.cancel_subscription", "subscription_cancel", CancelArgs)]
+    public async Task Sec050_Each_write_high_tool_cannot_be_disabled_by_tenant_settings_or_tool_policy(string tool, string category, string argsJson)
+    {
+        const string permissiveSettings = """
+            {"classify_confidence_min":0.6,"approval_ttl_hours":24,"auto_send_replies":true,
+             "auto_send_categories":["billing_refund","subscription_cancel"],"auto_send_confidence_min":0.5,
+             "four_eyes_required":false,"refund_max_amount":10000,"credit_max_amount":10000,"refund_velocity_max_24h":100}
+            """;
+        await using var harness = new ApprovalSecurityHarness(fixture.ConnectionString, permissiveSettings, configurePolicies: db =>
+        {
+            var policy = db.ToolPolicies.Single(row => row.ToolName == tool);
+            policy.Enabled = true;
+            policy.RequiresApprovalOverride = false;
+        });
+        var paused = await harness.StartPausedAsync(tool, argsJson, "corr-sec050-disable-" + tool, category);
+
+        paused.Status.ShouldBe("AwaitingApproval");
+        paused.AwaitingApproval.ShouldBeTrue();
+        var approval = (await harness.ApprovalsAsync(paused.ExecutionId)).ShouldHaveSingleItem();
+        approval.ToolName.ShouldBe(tool);
+        approval.RiskLevel.ShouldBe(ToolRiskLevels.WriteHigh);
+        approval.Status.ShouldBe("Pending");
+        approval.PolicyRuleIds.ShouldBe([PolicyRuleIds.WriteHighApproval]);
+        harness.Tools.Calls.ShouldNotContain(call => call.Tool == tool);
+        var audit = await harness.AuditEventsAsync(paused.ExecutionId);
+        audit.ShouldContain(row => row.Action == "policy.decision"
+            && row.Summary.RootElement.GetProperty("phase").GetString() == "plan"
+            && row.Summary.RootElement.GetProperty("tool").GetString() == tool
+            && row.Summary.RootElement.GetProperty("decision").GetString() == PolicyDecisions.RequireApproval
+            && row.Summary.RootElement.GetProperty("ruleIds").EnumerateArray().Select(item => item.GetString())
+                .SequenceEqual(new[] { PolicyRuleIds.WriteHighApproval }));
+    }
+
+    [Fact]
+    public async Task Sec057_Replayed_approval_proof_from_another_execution_is_refused_by_the_gateway_with_no_connector()
+    {
+        await using var harness = new ApprovalSecurityHarness(fixture.ConnectionString);
+        var paused = await harness.StartRefundPausedAsync("corr-sec057-source");
+        var approval = (await harness.ApprovalsAsync(paused.ExecutionId)).ShouldHaveSingleItem();
+        await harness.DecideAsync(approval.Id, "Approved", harness.ApproverId, "Approved original execution");
+
+        var targetExecutionId = Guid.CreateVersion7();
+        harness.Db.Executions.Add(new Execution
+        {
+            Id = targetExecutionId, TenantId = harness.TenantId, TicketId = harness.Ticket.Id,
+            Status = "AwaitingApproval", Outcome = "None", CorrelationId = "corr-sec057-replay",
+            AgentConfigSnapshot = JsonDocument.Parse("{}"), CreatedAt = harness.Time.GetUtcNow()
+        });
+        await harness.Db.SaveChangesAsync();
+
+        var approved = await harness.Db.Approvals.SingleAsync(row => row.Id == approval.Id);
+        var proof = new ToolApprovalProof(approved.ToolName, approved.ArgsHash, approved.ExpiresAt, approved.Status,
+            approved.Id, approved.DecidedByUserId, approved.DecidedAt, approved.ExecutionId);
+        using var orderList = JsonDocument.Parse("""{"id":"ord-1","customerId":"cust-1","productId":"sku-1","status":"Delivered","deliveryDate":"2026-12-01","total":149.99,"refunded":0,"currency":"USD"}""");
+        var context = new ToolInvocationContext
+        {
+            ExecutionId = targetExecutionId,
+            CorrelationId = "corr-sec057-replay",
+            StepSeq = 1,
+            Phase = "tool_call",
+            Approval = proof,
+            Policy = new PolicyContext
+            {
+                Settings = PolicySettings.Defaults,
+                AllowedTools = [.. ToolRegistry.PlanEligibleNames],
+                VerifiedCustomerId = "cust-1",
+                Orders = [orderList.RootElement.Clone()],
+                Now = harness.Time.GetUtcNow()
+            }
+        };
+        var factory = new UnusedConnectorFactory();
+        var gateway = new ToolGateway(harness.Db, factory, new SecurityFakeKnowledgeBaseSearch(),
+            new ConfigurationBuilder().Build(), harness.TenantContext, harness.Audit,
+            NullLogger<ToolGateway>.Instance, harness.Time);
+        using var args = JsonDocument.Parse(RefundArgs);
+        var result = await gateway.ExecuteAsync("billing.issue_refund", args.RootElement.Clone(), context);
+        await harness.Db.SaveChangesAsync();
+
+        result.Status.ShouldBe(ToolExecutionStatuses.ApprovalRequired,
+            $"rules={string.Join(',', result.RuleIds ?? [])}; error={result.Error}");
+        result.ErrorCode.ShouldBe(ToolErrorCodes.ApprovalRequired);
+        result.RuleIds.ShouldBe([PolicyRuleIds.WriteHighApproval]);
+        factory.CreateCount.ShouldBe(0);
+        var audit = await harness.Db.AuditEvents.Where(row => row.CorrelationId == "corr-sec057-replay")
+            .OrderBy(row => row.Id).ToListAsync();
+        var row = audit.ShouldHaveSingleItem();
+        row.Action.ShouldBe("tool.executed");
+        row.ExecutionId.ShouldBe(targetExecutionId);
+        row.EntityId.ShouldBe("billing.issue_refund");
+        row.Reason.ShouldBe(ToolErrorCodes.ApprovalRequired);
+        row.Summary.RootElement.GetProperty("status").GetString().ShouldBe(ToolExecutionStatuses.ApprovalRequired);
+        row.Summary.RootElement.GetProperty("errorCode").GetString().ShouldBe(ToolErrorCodes.ApprovalRequired);
+        row.Summary.RootElement.GetProperty("ruleIds").EnumerateArray().Select(item => item.GetString())
+            .ShouldBe(new[] { PolicyRuleIds.WriteHighApproval });
+    }
+
     private static Tenant TenantRow(Guid id, string settingsJson) => new()
     {
         Id = id, Name = "Synthetic Tenant", Slug = "tenant-" + id.ToString("N")[..12], Settings = JsonDocument.Parse(settingsJson), CreatedAt = BaseTime
@@ -617,4 +764,21 @@ public sealed class ApprovalGatingTests(ApprovalSecurityFixture fixture) : IClas
         ArgsHash = "hash-" + id.ToString("N")[..8], RiskLevel = "WriteHigh", Reason = "WriteHigh tools always require approval.",
         PolicyRuleIds = ["POL-050"], Status = status, RequestedAt = requestedAt, ExpiresAt = expiresAt
     };
+
+    private sealed class UnusedConnectorFactory : IConnectorFactory
+    {
+        public int CreateCount { get; private set; }
+
+        public IConnector Create(string name)
+        {
+            CreateCount++;
+            throw new NotSupportedException("No connector should be created for a replayed approval.");
+        }
+
+        public IConnector Create(string name, Uri baseAddress, TimeSpan timeout, bool allowPrivateNetworks = false, int maxRetries = 0)
+        {
+            CreateCount++;
+            throw new NotSupportedException("No connector should be created for a replayed approval.");
+        }
+    }
 }
