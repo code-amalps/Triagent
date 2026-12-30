@@ -6,6 +6,7 @@ using Triagent.Application.Llm;
 using Triagent.Application.Orchestration;
 using Triagent.Api.Resources;
 using Triagent.Application.Tools;
+using Triagent.Infrastructure.Auditing;
 using Triagent.Infrastructure.Llm;
 using Triagent.MockSystems;
 using Xunit;
@@ -237,6 +238,14 @@ public sealed class DemoTicketsHeuristicTests
         }
 
         AssertCategorySpecificEvidence(ticket.ExternalId, label.ExpectedCategory, harness, steps);
+
+        // M4-S10 / G6 invariant: every terminal execution produced by the demo pass must have
+        // a non-empty correlation id and at least one audit event carrying that correlation id.
+        execution.CorrelationId.ShouldBe(correlationId);
+        var auditViolations = await ExecutionAuditInvariant.FindViolationsAsync(harness.Db);
+        auditViolations.ShouldBeEmpty(
+            "Audit completeness invariant violated: " + string.Join(", ", auditViolations.Select(item =>
+                $"{item.ExecutionId} ({item.Status}): {item.Kind}")));
     }
 
     private static void AssertCategorySpecificEvidence(

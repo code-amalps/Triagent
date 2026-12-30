@@ -1,0 +1,14 @@
+# M4-S10 - Audit completeness invariant: local check verification
+# UTC timestamp: 2026-12-30 11:17:53Z
+# Commands: ./scripts/check-openapi.ps1 -NoBuild; ./scripts/check-mock-systems-openapi.ps1 -NoBuild; ./scripts/check-tracker.ps1
+# Result: API OpenAPI drift check passed; MockSystems OpenAPI drift check passed; tracker check passed (66 stories match; checked stories are logged; verified gates link to evidence). No public API, OpenAPI, connector, or web-app files changed in M4-S10, so the frontend npm block and Compose/Playwright smoke were not rerun.
+# Qualification: gate G6 remains IN-PROGRESS (docs/09 requires the invariant test to run over a full eval pass; the M6-S02 eval harness is not implemented yet).
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== check-openapi -NoBuild (exit 0) ===
+OpenAPI drift check passed.
+
+=== check-mock-systems-openapi -NoBuild (exit 0) ===
+MockSystems OpenAPI drift check passed.
+
+=== check-tracker (exit 0) ===
+Tracker check passed: 66 stories match; checked stories are logged; verified gates link to evidence.

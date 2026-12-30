@@ -394,6 +394,7 @@ public sealed class ExecutionEndpointTests
             audits.ShouldContain(entry => entry.Action == "step.skipped" && entry.EntityId == pendingStepId.ToString());
             audits.ShouldContain(entry => entry.Action == "approval.superseded" && entry.EntityId == pendingApprovalId.ToString());
             audits.ShouldNotContain(entry => entry.Action == "approval.superseded" && entry.EntityId == approvedApprovalId.ToString());
+            (await ExecutionAuditInvariant.FindViolationsAsync(db)).ShouldBeEmpty();
         });
         host.Events.Updated.ShouldContain(item => item.ExecutionId == executionId && item.Status == "Cancelled" && item.TenantId == TenantId);
 

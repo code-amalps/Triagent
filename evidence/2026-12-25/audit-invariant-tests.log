@@ -1,0 +1,53 @@
+# M4-S10 - Audit completeness invariant: local backend test verification
+# UTC timestamp: 2026-12-30 11:17:53Z
+# Commands: dotnet clean Triagent.sln --configuration Release -m:1; dotnet build Triagent.sln --configuration Release --no-restore --warnaserror -m:1; dotnet test Triagent.sln --configuration Release --no-build --no-restore -m:1; dotnet test tests/Triagent.UnitTests/Triagent.UnitTests.csproj --configuration Release --no-build --no-restore --filter "FullyQualifiedName~ExecutionAuditInvariantTests|FullyQualifiedName~DemoTicketsHeuristicTests" --logger "console;verbosity=normal"; dotnet test tests/Triagent.IntegrationTests/Triagent.IntegrationTests.csproj --configuration Release --no-build --no-restore --filter "FullyQualifiedName~ExecutionAuditInvariantPostgresTests" --logger "console;verbosity=normal"
+# Result: clean Release solution build passed with 0 warnings and 0 errors; full dotnet test passed 449 unit tests and 70 integration tests; targeted invariant/demo unit run passed 24/24 (3 ExecutionAuditInvariantTests + 20-ticket demo theory + dataset test) and targeted PostgreSQL invariant test passed 1/1. The invariant checks terminal executions (Succeeded, Failed, Abstained, Cancelled) for a non-empty correlation id and at least one linked audit event with the same correlation id, reports MissingCorrelationId/MissingAuditEvent/CorrelationIdMismatch, and excludes non-terminal statuses.
+# Qualification: the 20-ticket demo pass is a synthetic, template-derived regression and pipeline check; it is mock self-consistency, not accuracy evidence. It is not a full eval pass, so gate G6 remains IN-PROGRESS until the M6-S02 eval harness runs the invariant over a full eval pass.
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== dotnet clean (exit 0, summary) ===
+    0 Error(s)
+
+Time Elapsed 00:00:08.24
+
+=== dotnet build (exit 0, summary) ===
+Build succeeded.
+0 Warning(s)
+0 Error(s)
+Time Elapsed 00:01:00.48
+
+=== dotnet test Triagent.sln (exit 0) ===
+Passed!  - Failed:     0, Passed:   449, Skipped:     0, Total:   449, Duration: 28 s - Triagent.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    70, Skipped:     0, Total:    70, Duration: 1 m 32 s - Triagent.IntegrationTests.dll (net10.0)
+
+=== targeted invariant + demo unit tests (exit 0, 24 passed) ===
+  Passed Triagent.UnitTests.ExecutionAuditInvariantTests.Passes_when_every_terminal_status_has_a_matching_correlated_audit_event [4 s]
+  Passed Triagent.UnitTests.ExecutionAuditInvariantTests.Failed_and_abstained_orchestrator_paths_satisfy_the_invariant [1 s]
+  Passed Triagent.UnitTests.ExecutionAuditInvariantTests.Reports_missing_audit_missing_correlation_and_mismatch_only_for_terminal_executions [72 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-7001") [5 s]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-2003") [1 s]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-3002") [124 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-3003") [100 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-2004") [572 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-4001") [457 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-1001") [444 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-1003") [473 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-6002") [313 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-1002") [306 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-5002") [258 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-5001") [218 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-8001") [56 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-6001") [173 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-3001") [218 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-2005") [85 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-2001") [238 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-7002") [58 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-4002") [195 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_ticket_reaches_a_sensible_terminal_state_with_the_heuristic_mock(externalId: "ACME-2002") [118 ms]
+  Passed Triagent.UnitTests.DemoTicketsHeuristicTests.Demo_dataset_contains_20_unique_synthetic_tickets_with_valid_labels [158 ms]
+Total tests: 24
+     Passed: 24
+
+=== targeted PostgreSQL invariant test (exit 0, 1 passed) ===
+  Passed Triagent.IntegrationTests.ExecutionAuditInvariantPostgresTests.Postgres_invariant_flags_only_terminal_executions_missing_audit_or_correlation [18 s]
+Total tests: 1
+     Passed: 1
