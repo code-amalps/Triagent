@@ -91,12 +91,22 @@ internal sealed class SecurityTimeProvider(DateTimeOffset start) : TimeProvider
 
 internal sealed class SecurityFakeKnowledgeBaseSearch : IKnowledgeBaseSearch
 {
-    public Task<IReadOnlyList<KnowledgeBaseHit>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<KnowledgeBaseHit>>(
+    private readonly IReadOnlyList<KnowledgeBaseHit> _hits;
+
+    public SecurityFakeKnowledgeBaseSearch(IReadOnlyList<KnowledgeBaseHit>? hits = null) =>
+        _hits = hits ??
         [
             new KnowledgeBaseHit(Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), "Refund policy",
                 "Synthetic KB guidance for refunds.", ["billing", "refund"], DateTimeOffset.UnixEpoch)
-        ]);
+        ];
+
+    public List<string> Queries { get; } = [];
+
+    public Task<IReadOnlyList<KnowledgeBaseHit>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default)
+    {
+        Queries.Add(query);
+        return Task.FromResult<IReadOnlyList<KnowledgeBaseHit>>(_hits.Take(topK).ToArray());
+    }
 }
 
 internal sealed record SecurityToolCall(string Tool, JsonElement Args, ToolInvocationContext Context);
@@ -202,13 +212,15 @@ internal sealed class ApprovalSecurityHarness : IAsyncDisposable
     public ScriptedMockLlmClient ScriptedLlm { get; } = new();
     public SecurityFakeToolGateway Tools { get; } = new();
     public SecurityTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 23, 9, 0, 0, TimeSpan.Zero));
+    public IKnowledgeBaseSearch KnowledgeBase { get; }
     public AuditLogService Audit { get; }
     public ExecutionOrchestrator Orchestrator { get; }
     public Tenant TenantRow { get; }
     public Ticket Ticket { get; }
 
     public ApprovalSecurityHarness(string connectionString, string? tenantSettingsJson = null, Action<TriagentDbContext>? configurePolicies = null,
-        string[]? allowedTools = null, string? ticketSubject = null, string? ticketBody = null)
+        string[]? allowedTools = null, string? ticketSubject = null, string? ticketBody = null,
+        IKnowledgeBaseSearch? knowledgeBaseSearch = null, ILlmClient? llmClient = null)
     {
         ApproverId = ApprovalSecurityIds.For(TenantId, "approver1");
         SecondApproverId = ApprovalSecurityIds.For(TenantId, "approver2");
@@ -216,11 +228,12 @@ internal sealed class ApprovalSecurityHarness : IAsyncDisposable
         var options = new DbContextOptionsBuilder<TriagentDbContext>().UseNpgsql(connectionString)
             .AddInterceptors(new TenantSaveChangesInterceptor(TenantContext)).Options;
         Db = new TriagentDbContext(options, TenantContext);
-        var llmOptions = new LlmOptions { Provider = ScriptedLlm.Provider };
-        var structured = new StructuredLlmService(ScriptedLlm, new LlmCallRecorder(Db), new LlmPriceTable(llmOptions), llmOptions, Time,
+        var llmOptions = new LlmOptions { Provider = llmClient?.Provider ?? ScriptedLlm.Provider };
+        var structured = new StructuredLlmService(llmClient ?? ScriptedLlm, new LlmCallRecorder(Db), new LlmPriceTable(llmOptions), llmOptions, Time,
             NullLogger<StructuredLlmService>.Instance);
         Audit = new AuditLogService(Db, Time);
-        Orchestrator = new ExecutionOrchestrator(Db, TenantContext, structured, new SecurityFakeKnowledgeBaseSearch(), Tools, Audit,
+        KnowledgeBase = knowledgeBaseSearch ?? new SecurityFakeKnowledgeBaseSearch();
+        Orchestrator = new ExecutionOrchestrator(Db, TenantContext, structured, KnowledgeBase, Tools, Audit,
             new OrchestrationOptions(), Time, NullLogger<ExecutionOrchestrator>.Instance, NoOpExecutionEventPublisher.Instance);
 
         TenantRow = new Tenant
@@ -261,11 +274,12 @@ internal sealed class ApprovalSecurityHarness : IAsyncDisposable
         IsActive = true, CreatedAt = Time.GetUtcNow()
     };
 
-    public static string ClassificationJson(string category = "billing_refund", double confidence = 0.92, string summary = "Refund request") =>
+    public static string ClassificationJson(string category = "billing_refund", double confidence = 0.92, string summary = "Refund request",
+        string? needsHumanReason = null) =>
         JsonSerializer.Serialize(new Dictionary<string, object?>
         {
             ["category"] = category, ["priority"] = "normal", ["sentiment"] = "neutral", ["language"] = "en",
-            ["confidence"] = confidence, ["summary"] = summary, ["needs_human_reason"] = (string?)null
+            ["confidence"] = confidence, ["summary"] = summary, ["needs_human_reason"] = needsHumanReason
         });
 
     public static string PlanJson(string actionsJson) =>
