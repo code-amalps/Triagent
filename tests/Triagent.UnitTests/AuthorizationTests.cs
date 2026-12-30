@@ -88,12 +88,14 @@ public sealed class AuthorizationTests
         endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/auth/me");
         endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/auth/login");
         endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/audit-events");
+        endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/audit-events/export");
         endpoints.Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/tickets/import");
         AuthorizationPolicyFor(endpoints, "GET", "/tickets").ShouldBe(AuthorizationPolicies.Viewer);
         AuthorizationPolicyFor(endpoints, "POST", "/tickets").ShouldBe(AuthorizationPolicies.Operator);
         AuthorizationPolicyFor(endpoints, "POST", "/agents").ShouldBe(AuthorizationPolicies.Admin);
         AuthorizationPolicyFor(endpoints, "GET", "/agents").ShouldBe(AuthorizationPolicies.Operator);
         AuthorizationPolicyFor(endpoints, "GET", "/audit-events").ShouldBe(AuthorizationPolicies.Viewer);
+        AuthorizationPolicyFor(endpoints, "GET", "/audit-events/export").ShouldBe(AuthorizationPolicies.Viewer);
         AuthorizationPolicyFor(endpoints, "GET", "/executions").ShouldBe(AuthorizationPolicies.Viewer);
         AuthorizationPolicyFor(endpoints, "GET", "/executions/{id:guid}").ShouldBe(AuthorizationPolicies.Viewer);
         AuthorizationPolicyFor(endpoints, "POST", "/executions/{id:guid}/cancel").ShouldBe(AuthorizationPolicies.Operator);

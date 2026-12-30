@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
+using Triagent.Api.Tenancy;
 using Triagent.Infrastructure.Persistence;
 
 namespace Triagent.Api.Resources;
@@ -40,6 +41,10 @@ public static class WebhookEndpoints
             var expectedSignature = HMACSHA256.HashData(secret, signedContent);
             if (!CryptographicOperations.FixedTimeEquals(expectedSignature, suppliedSignature)) return Results.Unauthorized();
             if (!await db.Tenants.AnyAsync(tenant => tenant.Id == tenantId, cancellationToken)) return Results.Unauthorized();
+
+            // The HMAC signature above proves the caller is allowed to write for this tenant; open the
+            // request tenant scope so the DbContext query filters and save interceptor stay tenant-bound.
+            using var tenantScope = RequestTenantScope.Begin(context, tenantId);
 
             WebhookTicketRequest? payload;
             try { payload = JsonSerializer.Deserialize<WebhookTicketRequest>(body, JsonOptions); }

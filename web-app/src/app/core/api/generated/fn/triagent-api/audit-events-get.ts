@@ -13,6 +13,10 @@ export interface AuditEventsGet$Params {
   Page?: (number | string);
   PageSize?: (number | string);
   ExecutionId?: string;
+  CorrelationId?: string;
+  EntityType?: string;
+  EntityId?: string;
+  ActorType?: string;
   From?: string;
   To?: string;
 }
@@ -23,6 +27,10 @@ export function auditEventsGet(http: HttpClient, rootUrl: string, params?: Audit
     rb.query('Page', params.Page, {});
     rb.query('PageSize', params.PageSize, {});
     rb.query('ExecutionId', params.ExecutionId, {});
+    rb.query('CorrelationId', params.CorrelationId, {});
+    rb.query('EntityType', params.EntityType, {});
+    rb.query('EntityId', params.EntityId, {});
+    rb.query('ActorType', params.ActorType, {});
     rb.query('From', params.From, {});
     rb.query('To', params.To, {});
   }

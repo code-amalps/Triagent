@@ -66,6 +66,8 @@ export type { AuthLoginPost$Params as AuthLoginPost$Params } from './fn/triagent
 export { authLoginPost as authLoginPost } from './fn/triagent-api/auth-login-post';
 export type { AuditEventsGet$Params as AuditEventsGet$Params } from './fn/triagent-api/audit-events-get';
 export { auditEventsGet as auditEventsGet } from './fn/triagent-api/audit-events-get';
+export type { AuditEventsExportGet$Params as AuditEventsExportGet$Params } from './fn/triagent-api/audit-events-export-get';
+export { auditEventsExportGet as auditEventsExportGet } from './fn/triagent-api/audit-events-export-get';
 export type { TenantsCurrentGet$Params as TenantsCurrentGet$Params } from './fn/triagent-api/tenants-current-get';
 export { tenantsCurrentGet as tenantsCurrentGet } from './fn/triagent-api/tenants-current-get';
 export type { TenantsCurrentPut$Params as TenantsCurrentPut$Params } from './fn/triagent-api/tenants-current-put';

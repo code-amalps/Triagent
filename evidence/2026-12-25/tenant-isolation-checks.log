@@ -1,0 +1,26 @@
+# M4-S09 - Full tenant isolation suite: local check verification
+# UTC timestamp: 2026-12-30 10:52:52Z
+# Commands: ./scripts/check-tracker.ps1; ./scripts/check-openapi.ps1 -NoBuild; ./scripts/check-mock-systems-openapi.ps1 -NoBuild; cd web-app; npm run api:gen; npm test; npm run build; npm audit --audit-level=high
+# Result: tracker check passed (66 stories match; checked stories logged; verified gates link to evidence); API OpenAPI drift check passed after updating the committed contract for GET /audit-events/export and all /audit-events query filters; MockSystems OpenAPI drift check passed; the generated Angular client was regenerated from the committed OpenAPI document; npm test passed 57 tests across 12 files; npm run build passed with initial total 369.00 kB; npm audit --audit-level=high found 0 vulnerabilities. Compose and Playwright smoke were not rerun because no UI behavior changed.
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== check-tracker (exit 0) ===
+Tracker check passed: 66 stories match; checked stories are logged; verified gates link to evidence.
+
+=== check-openapi -NoBuild (exit 0) ===
+OpenAPI drift check passed.
+
+=== check-mock-systems-openapi -NoBuild (exit 0) ===
+MockSystems OpenAPI drift check passed.
+
+=== web-app npm test (exit 0) ===
+Test Files  12 passed (12)
+      Tests  57 passed (57)
+   Duration  26.74s (environment 69%, setup 14%, tests 8%, transform 5%, import 4%)
+
+=== web-app npm run build (exit 0) ===
+| Initial total           | 369.00 kB |                93.70 kB
+Application bundle generation complete. [32.592 seconds] - 2026-12-30T10:42:54.818Z
+Output location: <repo-root>\web-app\dist\triagent-web
+
+=== web-app npm audit --audit-level=high (exit 0) ===
+found 0 vulnerabilities

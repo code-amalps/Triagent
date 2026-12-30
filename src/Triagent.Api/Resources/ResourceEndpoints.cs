@@ -313,6 +313,7 @@ public static class ResourceEndpoints
             catch (DbUpdateException exception) when (IsUniqueViolation(exception)) { return Conflict("An imported externalId was added concurrently; retry the import."); }
             return Results.Ok(new { imported = staged.Count, skipped = inputIds.Count - staged.Count });
         }).RequireAuthorization(AuthorizationPolicies.Admin)
+          .DisableAntiforgery()
           .WithMetadata(new RequestSizeLimitAttribute(MaxImportBytes), new RequestFormLimitsAttribute { MultipartBodyLengthLimit = MaxImportBytes });
     }
 

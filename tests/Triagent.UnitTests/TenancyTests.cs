@@ -39,6 +39,26 @@ public sealed class TenancyTests
     }
 
     [Fact]
+    public void Verified_request_tenant_scope_overrides_the_anonymous_user_and_restores_on_dispose()
+    {
+        var jobScope = new JobTenantScope();
+        var httpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity()) };
+        var tenantContext = new HttpTenantContext(new HttpContextAccessor { HttpContext = httpContext }, jobScope);
+        var tenantId = Guid.NewGuid();
+
+        tenantContext.TenantId.ShouldBeNull();
+        using (RequestTenantScope.Begin(httpContext, tenantId))
+        {
+            tenantContext.TenantId.ShouldBe(tenantId);
+            using (RequestTenantScope.Begin(httpContext, Guid.NewGuid()))
+                tenantContext.TenantId.ShouldNotBe(tenantId);
+            tenantContext.TenantId.ShouldBe(tenantId);
+        }
+        tenantContext.TenantId.ShouldBeNull();
+        Should.Throw<ArgumentException>(() => RequestTenantScope.Begin(httpContext, Guid.Empty));
+    }
+
+    [Fact]
     public void Job_tenant_scope_restores_nested_values()
     {
         var scope = new JobTenantScope();
