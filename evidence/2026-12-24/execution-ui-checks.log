@@ -21,7 +21,7 @@ Compose smoke checks passed.
 Using OpenAPI specification version: 3.1.1
 node.exe : Operation '/health/live.get' didn't specify an 'operationId'. Assuming 'healthLiveGet'.
 At line:1 char:1
-+ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ & "<ProgramFiles>\nodejs/node.exe" "<ProgramFiles>\nodejs/node_mo ...
 + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (Operation '/hea...healthLiveGet'.:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError

@@ -5,7 +5,7 @@ Username: <redacted>
 RunAs User: <redacted>
 Configuration Name:
 Machine: <redacted-host> (Microsoft Windows NT 10.0.26300.0)
-Host Application: C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1208-852-0_26.1208.852.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe -NoProfile -Command try { [Console]::OutputEncoding=[System.Text.Encoding]::UTF8 } catch {}
+Host Application: <ProgramFiles>\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1208-852-0_26.1208.852.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe -NoProfile -Command try { [Console]::OutputEncoding=[System.Text.Encoding]::UTF8 } catch {}
 # PowerShell/PowerShell#27899: a denied ancestor can leave $PWD unset and the
 # filesystem drive at its root. Use the process cwd without resolving it again.
 # A successful startup or a profile that changed location has already set $PWD.

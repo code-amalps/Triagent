@@ -8,7 +8,7 @@ Running 1 test using 1 worker
 
 node.exe : (node:27524) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 At line:1 char:1
-+ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ & "<ProgramFiles>\nodejs/node.exe" "<ProgramFiles>\nodejs/node_mo ...
 + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: ((node:27524) Wa... env being set.:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
