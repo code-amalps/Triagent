@@ -477,3 +477,11 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: `development` is the active remote branch; no `main` branch created yet.
 - Blocked/Risks: hosted CI run result is pending for the pushed `development` branch.
 - Next: observe the hosted CI run for M0-S04, then M5-S02 Fault-injection harness.
+
+## 2026-12-31 05:46 (UTC) - OpenCode - Fix first hosted CI failures
+- Stories: M0-S04 remains `AUTHORED` until the rerun is green.
+- Commits: follow-up fix commit on `development`; first hosted run `52910140035` (commit `e16853b`) passed Docker build, secret scan, backend build, OpenAPI drift checks, all 451 unit + 80 integration tests, tracker check, frontend install/api:gen/build/57 tests, but failed `Check package licenses` (license script dereferenced null `USERPROFILE` on Linux) and `npm audit --audit-level=high` (`ws` 8.23.1 high-severity advisory).
+- Verification: `scripts/check-licenses.ps1` now resolves the NuGet package root from `NUGET_PACKAGES`, then `$HOME`, then `USERPROFILE`; removed the non-ASCII em dash that broke Windows PowerShell 5.1 parsing; `powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/check-licenses.ps1` passed locally (exit 0). `npm audit fix` updated only `web-app/package-lock.json` (`ws` 8.23.1 -> 8.23.4); `npm ci`, `npm run api:gen`, `npm run build`, `npm test` (57/57), and `npm audit --audit-level=high` (0 vulnerabilities) all passed locally. Tracker and OpenAPI checks passed.
+- Decisions: keep CI triggers on `[main, master, development]`; no application code changed.
+- Blocked/Risks: wait for rerun result on `development`.
+- Next: confirm hosted CI green, then record M0-S04 and continue M5-S02.

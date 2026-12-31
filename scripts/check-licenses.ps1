@@ -28,8 +28,16 @@ Get-ChildItem -Path $repoRoot -Filter '*.csproj' -Recurse | ForEach-Object {
     }
 }
 
+$nugetPackagesRoot = if ($env:NUGET_PACKAGES) {
+    $env:NUGET_PACKAGES
+} elseif ($HOME) {
+    Join-Path $HOME '.nuget/packages'
+} else {
+    Join-Path $env:USERPROFILE '.nuget/packages'
+}
+
 foreach ($package in $packages.Values | Sort-Object Id, Version) {
-    $nuspecPath = Join-Path $env:USERPROFILE ".nuget/packages/$($package.Id.ToLowerInvariant())/$($package.Version)"
+    $nuspecPath = Join-Path $nugetPackagesRoot "$($package.Id.ToLowerInvariant())/$($package.Version)"
     $nuspec = Get-ChildItem -Path $nuspecPath -Filter '*.nuspec' -ErrorAction SilentlyContinue | Select-Object -First 1
     $license = 'UNDECLARED'
     if ($nuspec) {
@@ -57,7 +65,7 @@ foreach ($package in $packages.Values | Sort-Object Id, Version) {
         }
     }
 
-    Write-Host "$($package.Id) $($package.Version) — $license"
+    Write-Host "$($package.Id) $($package.Version) - $license"
     if ($license -eq 'UNDECLARED') {
         Write-Host "FAIL Package '$($package.Id)' has no SPDX license expression." -ForegroundColor Red
         $failed = $true
