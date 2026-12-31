@@ -1,0 +1,86 @@
+# M0-S04 - CI pipeline: hosted GitHub Actions verification
+# UTC timestamp: 2026-12-31 05:53:15Z
+# Commit: 58b968cf80a644d026c8c8a176c90369ea631a4e (development)
+# Workflow: .github/workflows/ci.yml (CI)
+# Run: https://github.com/code-amalps/Triagent/actions/runs/52910972728
+# Commands: git push origin development; GitHub Actions CI workflow (Build Compose images; Secret scan; Backend build and test; Frontend build and dependency audit)
+# Result: completed success on 2026-12-31T05:47:05Z to 2026-12-31T05:48:50Z; all four jobs passed.
+# Prior run: 52910140035 at e16853b failed only Check package licenses (null USERPROFILE on Linux) and Audit dependencies (ws 8.23.1 high advisory); fixed in 58b968c.
+# Redaction: local usernames, hostnames, absolute paths and secret-like values excluded; local-path scan returned 0 matches.
+
+=== run metadata (exit 0) ===
+status: completed
+conclusion: success
+headBranch: development
+headSha: 58b968cf80a644d026c8c8a176c90369ea631a4e
+createdAt: 2026-12-31T05:47:05Z
+updatedAt: 2026-12-31T05:48:50Z
+url: https://github.com/code-amalps/Triagent/actions/runs/52910972728
+
+=== Build Compose images (success, job 163808070393) ===
+https://github.com/code-amalps/Triagent/actions/runs/52910972728/job/163808070393
+- Run actions/checkout@v4: success
+- Build images (docker compose --file deploy/docker-compose.yml build): success
+- Complete job: success
+
+=== Secret scan (success, job 163808070673) ===
+https://github.com/code-amalps/Triagent/actions/runs/52910972728/job/163808070673
+- Run actions/checkout@v4: success
+- Run gitleaks/gitleaks-action@v2: success
+- Complete job: success
+
+=== Backend build and test (success, job 163808070684) ===
+https://github.com/code-amalps/Triagent/actions/runs/52910972728/job/163808070684
+- Restore (dotnet restore Triagent.sln --ignore-failed-sources -m:1): success
+- Build (dotnet build Triagent.sln --configuration Release --no-restore --warnaserror -m:1): success
+  Build succeeded.
+      0 Warning(s)
+      0 Error(s)
+- Check OpenAPI drift (./scripts/check-openapi.ps1 -NoBuild): success
+  OpenAPI drift check passed.
+- Check MockSystems OpenAPI drift (./scripts/check-mock-systems-openapi.ps1 -NoBuild): success
+  MockSystems OpenAPI drift check passed.
+- Unit and Testcontainers integration tests (dotnet test Triagent.sln --configuration Release --no-build --no-restore -m:1): success
+  Passed!  - Failed: 0, Passed: 451, Skipped: 0, Total: 451 - Triagent.UnitTests.dll (net10.0)
+  Passed!  - Failed: 0, Passed: 80, Skipped: 0, Total: 80 - Triagent.IntegrationTests.dll (net10.0)
+- Check tracker integrity (./scripts/check-tracker.ps1): success
+  Tracker check passed: 66 stories match; checked stories are logged; verified gates link to evidence.
+- Check package licenses (./scripts/check-licenses.ps1): success
+  No unapproved NuGet package licenses found.
+  All package licenses are in the allowlist.
+- Scan vulnerable packages (dotnet package list --vulnerable --include-transitive --no-restore for each project): success
+  The given project `Triagent.Api` has no vulnerable packages given the current sources.
+  The given project `Triagent.Infrastructure` has no vulnerable packages given the current sources.
+  The given project `Triagent.MockSystems` has no vulnerable packages given the current sources.
+  The given project `Triagent.Application` has no vulnerable packages given the current sources.
+  The given project `Triagent.Worker` has no vulnerable packages given the current sources.
+  The given project `Triagent.Domain` has no vulnerable packages given the current sources.
+  The given project `Triagent.DataGen` has no vulnerable packages given the current sources.
+  The given project `Triagent.LiveSmoke` has no vulnerable packages given the current sources.
+  The given project `Triagent.EvalRunner` has no vulnerable packages given the current sources.
+- Complete job: success
+
+=== Frontend build and dependency audit (success, job 163808070885) ===
+https://github.com/code-amalps/Triagent/actions/runs/52910972728/job/163808070885
+- Install (npm ci --ignore-scripts --no-audit --no-fund): success
+- Generate typed API client (npm run api:gen): success
+  Generation from ../docs/openapi/triagent.v1.json finished with 48 models and 1 services.
+- Build (npm run build): success
+  Application bundle generation complete.
+- Test (npm test): success
+  Test Files  12 passed (12)
+       Tests  57 passed (57)
+- Audit dependencies (npm audit --audit-level=high): success
+  found 0 vulnerabilities
+- Complete job: success
+
+=== local follow-up checks for 58b968c (all exit 0) ===
+./scripts/check-licenses.ps1 (Windows PowerShell 5.1): No unapproved NuGet package licenses found. All package licenses are in the allowlist.
+npm ci --ignore-scripts --no-audit --no-fund: added 344 packages, exit 0
+npm run api:gen: Generation finished with 48 models and 1 services.
+npm run build: success
+npm test: 57 passed
+npm audit --audit-level=high: found 0 vulnerabilities
+./scripts/check-tracker.ps1: Tracker check passed: 66 stories match; checked stories are logged; verified gates link to evidence.
+./scripts/check-openapi.ps1 -NoBuild: OpenAPI drift check passed.
+./scripts/check-mock-systems-openapi.ps1 -NoBuild: MockSystems OpenAPI drift check passed.
