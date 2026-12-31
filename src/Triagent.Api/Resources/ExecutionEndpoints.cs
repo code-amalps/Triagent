@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Triagent.Api.Authorization;
 using Triagent.Api.Errors;
 using Triagent.Api.Pagination;
@@ -144,6 +145,7 @@ public static class ExecutionEndpoints
             var source = await db.Executions.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct);
             if (source is null) return ApiProblemDetails.NotFound();
             if (!IsTerminal(source.Status)) return Conflict("Only a terminal execution can be retried.");
+            await using var transaction = await BeginTicketGuardAsync(db, source.TicketId, ct);
             if (await HasActiveExecutionAsync(db, source.TicketId, ct))
                 return Conflict("The ticket already has an active execution.");
 
@@ -155,6 +157,7 @@ public static class ExecutionEndpoints
             await db.SaveChangesAsync(ct);
             await jobQueue.EnqueueAsync(tenantId, RunExecutionJobType, RunJobPayload(prepared.ExecutionId, userId), correlationId,
                 cancellationToken: ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
             return Results.Accepted($"/executions/{prepared.ExecutionId}", new RunExecutionResponse(prepared.ExecutionId));
         }).RequireAuthorization(AuthorizationPolicies.Operator)
           .Produces<RunExecutionResponse>(StatusCodes.Status202Accepted)
@@ -181,6 +184,7 @@ public static class ExecutionEndpoints
                 }
             }
 
+            await using var transaction = await BeginTicketGuardAsync(db, ticket.Id, ct);
             if (await HasActiveExecutionAsync(db, ticket.Id, ct))
                 return Conflict("The ticket already has an active execution.");
 
@@ -192,6 +196,7 @@ public static class ExecutionEndpoints
             await db.SaveChangesAsync(ct);
             await jobQueue.EnqueueAsync(tenantId, RunExecutionJobType, RunJobPayload(prepared.ExecutionId, userId), correlationId,
                 cancellationToken: ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
             return Results.Accepted($"/executions/{prepared.ExecutionId}", new RunExecutionResponse(prepared.ExecutionId));
         }).RequireAuthorization(AuthorizationPolicies.Operator)
           .Accepts<RunTicketRequest>("application/json")
@@ -207,6 +212,19 @@ public static class ExecutionEndpoints
     private static Task<bool> HasActiveExecutionAsync(TriagentDbContext db, Guid ticketId, CancellationToken ct) =>
         db.Executions.AnyAsync(row => row.TicketId == ticketId &&
             (row.Status == ExecutionStatuses.Queued || row.Status == ExecutionStatuses.Running || row.Status == ExecutionStatuses.AwaitingApproval), ct);
+
+    /// <summary>
+    /// Serializes run/retry checks and execution creation for one ticket on PostgreSQL. The transaction keeps the
+    /// active-execution check, new execution/steps, request audit and job enqueue atomic across concurrent requests.
+    /// </summary>
+    private static async Task<IDbContextTransaction?> BeginTicketGuardAsync(TriagentDbContext db, Guid ticketId, CancellationToken ct)
+    {
+        if (!db.Database.IsRelational()) return null;
+        var transaction = await db.Database.BeginTransactionAsync(ct);
+        var lockKey = BitConverter.ToInt64(ticketId.ToByteArray(), 0);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({lockKey})", ct);
+        return transaction;
+    }
 
     private static string RunJobPayload(Guid executionId, Guid? initiatedByUserId) =>
         JsonSerializer.Serialize(new { executionId, initiatedByUserId }, JsonOptions);

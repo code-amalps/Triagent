@@ -34,6 +34,13 @@ public sealed class ToolGateway(
     private const string ActorId = "tool-gateway";
     private const int MaxExplicitIdempotencyKeyLength = 200;
 
+    /// <summary>
+    /// A crashed worker can leave an InProgress record behind after the connector may already have applied the effect.
+    /// After this lease, a retry with the same key takes over the record and re-sends the same Idempotency-Key so a
+    /// provider that honours it returns the stored response instead of applying a second effect.
+    /// </summary>
+    public static TimeSpan InProgressLeaseDuration { get; } = TimeSpan.FromMinutes(2);
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -184,15 +191,20 @@ public sealed class ToolGateway(
                 case ToolIdempotencyStatuses.Succeeded:
                     return ReplayStoredResult(definition, existing);
                 case ToolIdempotencyStatuses.InProgress:
-                    return ToolExecutionResult.Failure(definition, ToolErrorCodes.IdempotencyInProgress,
-                        "A tool call with the same idempotency key is already in progress.");
+                    if (now - existing.CreatedAt < InProgressLeaseDuration)
+                        return ToolExecutionResult.Failure(definition, ToolErrorCodes.IdempotencyInProgress,
+                            "A tool call with the same idempotency key is already in progress.");
+                    if (!await TryClaimExistingAsync(existing, ToolIdempotencyStatuses.InProgress, now, cancellationToken))
+                        return ToolExecutionResult.Failure(definition, ToolErrorCodes.IdempotencyInProgress,
+                            "A tool call with the same idempotency key is already in progress.");
+                    record = existing;
+                    break;
                 case ToolIdempotencyStatuses.Failed:
                     // A previous attempt failed before a confirmed effect; retry with the same key so providers
                     // that honour Idempotency-Key still dedupe, and update this same record.
-                    existing.Status = ToolIdempotencyStatuses.InProgress;
-                    existing.CompletedAt = null;
-                    existing.Response = null;
-                    existing.CreatedAt = now;
+                    if (!await TryClaimExistingAsync(existing, ToolIdempotencyStatuses.Failed, now, cancellationToken))
+                        return ToolExecutionResult.Failure(definition, ToolErrorCodes.IdempotencyInProgress,
+                            "A tool call with the same idempotency key is already in progress.");
                     record = existing;
                     break;
                 default:
@@ -213,17 +225,16 @@ public sealed class ToolGateway(
                 CreatedAt = now
             };
             db.IdempotencyRecords.Add(record);
-        }
-
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException)
-        {
-            db.Entry(record).State = EntityState.Detached;
-            return ToolExecutionResult.Failure(definition, ToolErrorCodes.IdempotencyInProgress,
-                "A tool call with the same idempotency key is already in progress.");
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                db.Entry(record).State = EntityState.Detached;
+                return ToolExecutionResult.Failure(definition, ToolErrorCodes.IdempotencyInProgress,
+                    "A tool call with the same idempotency key is already in progress.");
+            }
         }
 
         ToolExecutionResult result;
@@ -250,6 +261,36 @@ public sealed class ToolGateway(
         }
         await db.SaveChangesAsync(cancellationToken);
         return result;
+    }
+
+    private async Task<bool> TryClaimExistingAsync(IdempotencyRecord existing, string expectedStatus, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (db.Database.IsRelational())
+        {
+            var updated = expectedStatus == ToolIdempotencyStatuses.Failed
+                ? await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    UPDATE idempotency_records
+                    SET status = 'InProgress', completed_at = NULL, response = NULL, created_at = {now}
+                    WHERE id = {existing.Id} AND status = 'Failed'
+                    """, cancellationToken)
+                : await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    UPDATE idempotency_records
+                    SET created_at = {now}
+                    WHERE id = {existing.Id} AND status = 'InProgress' AND created_at <= {now - InProgressLeaseDuration}
+                    """, cancellationToken);
+            if (updated == 0)
+            {
+                await db.Entry(existing).ReloadAsync(cancellationToken);
+                return false;
+            }
+        }
+
+        existing.Status = ToolIdempotencyStatuses.InProgress;
+        existing.CompletedAt = null;
+        existing.Response = null;
+        existing.CreatedAt = now;
+        return true;
     }
 
     private static ToolExecutionResult ReplayStoredResult(ToolDefinition definition, IdempotencyRecord record)

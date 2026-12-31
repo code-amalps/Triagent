@@ -16,6 +16,7 @@ public sealed class MockSystemsState
     private readonly object _sync = new();
     private readonly Dictionary<string, TenantData> _tenants = new(StringComparer.Ordinal);
     private readonly Dictionary<string, BillingResult> _idempotency = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, StoredWrite> _writeIdempotency = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<EmailMessage> _emails = new();
     private long _duplicateSuppressed;
     private FaultSettings _faults = new();
@@ -39,6 +40,7 @@ public sealed class MockSystemsState
             _tenants.Clear();
             foreach (var tenant in new[] { "acme-retail", "globex" }) _tenants.Add(tenant, SeedTenant(tenant));
             _idempotency.Clear();
+            _writeIdempotency.Clear();
             while (_emails.TryDequeue(out _)) { }
             _faults = new FaultSettings();
             Interlocked.Exchange(ref _duplicateSuppressed, 0);
@@ -72,23 +74,27 @@ public sealed class MockSystemsState
         }
     }
 
-    public Ticket? UpdateTicket(string tenant, string id, string? status, string? priority, string[]? addTags)
-    {
-        lock (_sync)
+    public Ticket? UpdateTicket(string tenant, string id, string? status, string? priority, string[]? addTags, string? idempotencyKey = null) =>
+        ExecuteWrite(tenant, idempotencyKey, "update_ticket", id, data =>
         {
-            var data = Get(tenant); if (data is null) return null;
             var index = data.Tickets.FindIndex(x => x.Id == id); if (index < 0) return null;
             var old = data.Tickets[index]; var updated = old with { Status = status ?? old.Status, Priority = priority ?? old.Priority, Tags = old.Tags.Concat(addTags ?? []).Distinct(StringComparer.Ordinal).ToArray() };
             data.Tickets[index] = updated; return updated;
-        }
-    }
+        });
 
-    public Ticket? AddNote(string tenant, string id, string note) => ChangeTicket(tenant, id, t => t with { Notes = [.. t.Notes, note] });
-    public Ticket? AddReply(string tenant, string id, string reply) => ChangeTicket(tenant, id, t => t with { Replies = [.. t.Replies, reply] });
-    public EmailMessage SendEmail(string tenant, string to, string subject, string body)
-    {
-        var message = new EmailMessage(Guid.NewGuid().ToString("N"), tenant, to, subject, body, DateTimeOffset.UtcNow); _emails.Enqueue(message); return message;
-    }
+    public Ticket? AddNote(string tenant, string id, string note, string? idempotencyKey = null) =>
+        ExecuteWrite(tenant, idempotencyKey, "add_note", id, data => ChangeTicket(data, id, t => t with { Notes = [.. t.Notes, note] }));
+
+    public Ticket? AddReply(string tenant, string id, string reply, string? idempotencyKey = null) =>
+        ExecuteWrite(tenant, idempotencyKey, "add_reply", id, data => ChangeTicket(data, id, t => t with { Replies = [.. t.Replies, reply] }));
+
+    public EmailMessage SendEmail(string tenant, string to, string subject, string body, string? idempotencyKey = null) =>
+        ExecuteWrite(tenant, idempotencyKey, "send_email", to, _ =>
+        {
+            var message = new EmailMessage(Guid.NewGuid().ToString("N"), tenant, to, subject, body, DateTimeOffset.UtcNow);
+            _emails.Enqueue(message);
+            return message;
+        })!;
 
     public (BillingResult Result, bool Duplicate) ApplyBilling(string tenant, string key, string operation, string resourceId, decimal amount, string? reasonCode = null, string? effective = null)
     {
@@ -126,11 +132,37 @@ public sealed class MockSystemsState
         }
     }
 
-    private Ticket? ChangeTicket(string tenant, string id, Func<Ticket, Ticket> update)
+    private T? ExecuteWrite<T>(string tenant, string? idempotencyKey, string operation, string resourceId,
+        Func<TenantData, T?> apply) where T : class
     {
-        lock (_sync) { var data = Get(tenant); if (data is null) return null; var index = data.Tickets.FindIndex(x => x.Id == id); if (index < 0) return null; return data.Tickets[index] = update(data.Tickets[index]); }
+        if (idempotencyKey is not null && (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > 200))
+            throw new ArgumentException("Idempotency-Key must be 1-200 characters when supplied.", nameof(idempotencyKey));
+        lock (_sync)
+        {
+            var scopedKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : $"{tenant}|write|{idempotencyKey}";
+            if (scopedKey is not null && _writeIdempotency.TryGetValue(scopedKey, out var existing))
+            {
+                if (!string.Equals(existing.Operation, operation, StringComparison.Ordinal) ||
+                    !string.Equals(existing.ResourceId, resourceId, StringComparison.Ordinal))
+                    throw new InvalidOperationException("The Idempotency-Key was already used for a different write.");
+                Interlocked.Increment(ref _duplicateSuppressed);
+                return (T?)existing.Response;
+            }
+            var data = Get(tenant); if (data is null) return null;
+            var result = apply(data);
+            if (result is not null && scopedKey is not null)
+                _writeIdempotency.Add(scopedKey, new StoredWrite(operation, resourceId, result));
+            return result;
+        }
+    }
+
+    private static Ticket? ChangeTicket(TenantData data, string id, Func<Ticket, Ticket> update)
+    {
+        var index = data.Tickets.FindIndex(x => x.Id == id); if (index < 0) return null;
+        return data.Tickets[index] = update(data.Tickets[index]);
     }
     private TenantData? Get(string tenant) => _tenants.GetValueOrDefault(tenant);
+    private sealed record StoredWrite(string Operation, string ResourceId, object Response);
 
     private static TenantData SeedTenant(string tenant)
     {

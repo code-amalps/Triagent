@@ -1,0 +1,46 @@
+# M5-S01 - Idempotency end-to-end (G8): local backend test verification
+# UTC timestamp: 2026-12-31 04:41:59Z
+# Commands: dotnet clean Triagent.sln --configuration Release -m:1; dotnet build Triagent.sln --configuration Release --no-restore --warnaserror -m:1; dotnet test Triagent.sln --configuration Release --no-build --no-restore -m:1; dotnet test tests/Triagent.IntegrationTests/Triagent.IntegrationTests.csproj --configuration Release --no-build --no-restore --filter "FullyQualifiedName~ReliabilityIdempotencyTests" --logger "console;verbosity=normal"; dotnet test tests/Triagent.UnitTests/Triagent.UnitTests.csproj --configuration Release --no-build --no-restore --filter "FullyQualifiedName~Stale_in_progress_record|FullyQualifiedName~Helpdesk_and_email_writes_replay|FullyQualifiedName~In_progress_conflicting_or_corrupt|FullyQualifiedName~Failed_write_marks|FullyQualifiedName~Repeated_write_with_the_same_idempotency|FullyQualifiedName~Billing_returns_original_response" --logger "console;verbosity=normal"
+# Result: clean Release solution build passed with 0 warnings and 0 errors; full dotnet test passed 451 unit tests and 80 integration tests; targeted ReliabilityIdempotencyTests passed 10/10 (REL-001..REL-010) and targeted idempotency unit tests passed 6/6 (gateway stale-lease takeover, in-progress/conflict/corrupt fail-closed, failed-write retry, stored-result replay, MockSystems helpdesk/email idempotent writes, and billing duplicate suppression).
+# Qualification: M5-S01 scenarios use PostgreSQL 17 (Testcontainers), the real ToolGateway/connector HTTP stack, and loopback MockSystems (synthetic data) to prove exactly one business effect via MockSystems effect counts and duplicateSuppressed; not accuracy evidence.
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== dotnet clean (exit 0, summary) ===
+    0 Error(s)
+
+Time Elapsed 00:00:08.66
+
+=== dotnet build (exit 0, summary) ===
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Time Elapsed 00:00:49.18
+
+=== dotnet test Triagent.sln (exit 0) ===
+Passed!  - Failed:     0, Passed:   451, Skipped:     0, Total:   451, Duration: 26 s - Triagent.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    80, Skipped:     0, Total:    80, Duration: 1 m 43 s - Triagent.IntegrationTests.dll (net10.0)
+
+=== targeted ReliabilityIdempotencyTests (exit 0, 10 passed) ===
+  Passed Triagent.IntegrationTests.Reliability.ReliabilityIdempotencyTests.Rel001_Duplicate_approval_submit_produces_one_decision_audit_and_one_resume_job [612 ms]
+  Passed Triagent.IntegrationTests.Reliability.ReliabilityIdempotencyTests.Rel002_Racing_approve_and_reject_decisions_apply_once_with_one_resume_job [5 s]
+  Passed Triagent.IntegrationTests.Reliability.ReliabilityIdempotencyTests.Rel003_Double_clicked_ticket_run_creates_one_execution_and_one_job [1 s]
+  Passed Triagent.IntegrationTests.Reliability.ReliabilityIdempotencyTests.Rel004_Double_clicked_execution_retry_creates_one_replacement_execution_and_one_job [701 ms]
+  Passed Triagent.IntegrationTests.Reliability.ReliabilityIdempotencyTests.Rel005_Concurrent_and_sequential_replayed_webhooks_create_one_ticket_and_one_job [706 ms]
+  Passed Triagent.IntegrationTests.Reliability.ReliabilityIdempotencyTests.Rel006_Retry_after_connector_failure_reuses_the_key_and_yields_one_refund_effect [494 ms]
+  Passed Triagent.IntegrationTests.Reliability.ReliabilityIdempotencyTests.Rel007_Worker_crash_after_connector_success_recovers_stale_in_progress_and_suppresses_duplicate_effect [2 s]
+  Passed Triagent.IntegrationTests.Reliability.ReliabilityIdempotencyTests.Rel008_Gateway_replay_returns_stored_results_without_second_connector_effect_for_all_writes [490 ms]
+  Passed Triagent.IntegrationTests.Reliability.ReliabilityIdempotencyTests.Rel009_Provider_idempotency_suppresses_duplicate_helpdesk_and_email_writes_with_one_effect_each [161 ms]
+  Passed Triagent.IntegrationTests.Reliability.ReliabilityIdempotencyTests.Rel010_Concurrent_billing_writes_yield_exactly_one_credit_cancellation_and_refund_effect [199 ms]
+Test Run Successful.
+Total tests: 10
+     Passed: 10
+
+=== targeted idempotency unit tests (exit 0, 6 passed) ===
+  Passed Triagent.UnitTests.MockSystemsTests.Billing_returns_original_response_and_records_duplicate_suppression [2 s]
+  Passed Triagent.UnitTests.MockSystemsTests.Helpdesk_and_email_writes_replay_by_idempotency_key_and_count_suppressed_duplicates [1 s]
+  Passed Triagent.UnitTests.ToolGatewayTests.In_progress_conflicting_or_corrupt_idempotency_records_fail_closed_without_a_connector_call [6 s]
+  Passed Triagent.UnitTests.ToolGatewayTests.Repeated_write_with_the_same_idempotency_context_replays_the_stored_result_without_a_second_effect [660 ms]
+  Passed Triagent.UnitTests.ToolGatewayTests.Stale_in_progress_record_is_taken_over_after_the_lease_and_reuses_the_same_key [256 ms]
+  Passed Triagent.UnitTests.ToolGatewayTests.Failed_write_marks_the_idempotency_record_failed_and_a_retry_with_the_same_key_executes [63 ms]
+Test Run Successful.
+Total tests: 6
+     Passed: 6

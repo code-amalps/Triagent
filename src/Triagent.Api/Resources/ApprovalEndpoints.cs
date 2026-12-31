@@ -3,6 +3,7 @@ using System.Text.Json;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Triagent.Api.Authorization;
 using Triagent.Api.Errors;
 using Triagent.Api.Pagination;
@@ -69,11 +70,12 @@ public static class ApprovalEndpoints
             ITenantContext tenantContext, TriagentDbContext db, IJobQueue jobQueue, IAuditLog audit, TimeProvider timeProvider,
             CancellationToken ct) =>
         {
+            await using var transaction = await BeginApprovalGuardAsync(db, id, ct);
             var approval = await db.Approvals.SingleOrDefaultAsync(row => row.Id == id, ct);
-            if (approval is null) return ApiProblemDetails.NotFound();
+            if (approval is null) return await CommitAndReturnAsync(transaction, ApiProblemDetails.NotFound(), ct);
 
             var check = await CheckDecisionAsync(context, tenantContext, db, audit, jobQueue, timeProvider, approval, "approved", ct);
-            if (check.Error is not null) return check.Error;
+            if (check.Error is not null) return await CommitAndReturnAsync(transaction, check.Error, ct);
 
             var now = timeProvider.GetUtcNow();
             var note = NormalizeNote(request?.Note);
@@ -86,7 +88,7 @@ public static class ApprovalEndpoints
             await db.SaveChangesAsync(ct);
             await jobQueue.EnqueueAsync(check.TenantId, ResumeExecutionJobType, ResumeJobPayload(check.ExecutionId), check.CorrelationId,
                 cancellationToken: ct);
-            return Results.Ok(ToApproval(approval, now));
+            return await CommitAndReturnAsync(transaction, Results.Ok(ToApproval(approval, now)), ct);
         }).RequireAuthorization(AuthorizationPolicies.Approver)
           .Accepts<ApproveApprovalRequest>("application/json")
           .Produces<ApprovalResponse>()
@@ -107,11 +109,12 @@ public static class ApprovalEndpoints
                 });
             }
 
+            await using var transaction = await BeginApprovalGuardAsync(db, id, ct);
             var approval = await db.Approvals.SingleOrDefaultAsync(row => row.Id == id, ct);
-            if (approval is null) return ApiProblemDetails.NotFound();
+            if (approval is null) return await CommitAndReturnAsync(transaction, ApiProblemDetails.NotFound(), ct);
 
             var check = await CheckDecisionAsync(context, tenantContext, db, audit, jobQueue, timeProvider, approval, "rejected", ct);
-            if (check.Error is not null) return check.Error;
+            if (check.Error is not null) return await CommitAndReturnAsync(transaction, check.Error, ct);
 
             var now = timeProvider.GetUtcNow();
             var note = NormalizeNote(request.Note);
@@ -124,7 +127,7 @@ public static class ApprovalEndpoints
             await db.SaveChangesAsync(ct);
             await jobQueue.EnqueueAsync(check.TenantId, ResumeExecutionJobType, ResumeJobPayload(check.ExecutionId), check.CorrelationId,
                 cancellationToken: ct);
-            return Results.Ok(ToApproval(approval, now));
+            return await CommitAndReturnAsync(transaction, Results.Ok(ToApproval(approval, now)), ct);
         }).RequireAuthorization(AuthorizationPolicies.Approver)
           .Accepts<RejectApprovalRequest>("application/json")
           .Produces<ApprovalResponse>()
@@ -187,6 +190,25 @@ public static class ApprovalEndpoints
 
     private static bool IsTerminal(string status) =>
         status is "Succeeded" or "Failed" or "Abstained" or "Cancelled";
+
+    /// <summary>
+    /// Serializes approve/reject decisions for one approval on PostgreSQL so a duplicate or racing submission can
+    /// update the row, write the decision audit and enqueue the resume job at most once.
+    /// </summary>
+    private static async Task<IDbContextTransaction?> BeginApprovalGuardAsync(TriagentDbContext db, Guid approvalId, CancellationToken ct)
+    {
+        if (!db.Database.IsRelational()) return null;
+        var transaction = await db.Database.BeginTransactionAsync(ct);
+        var lockKey = BitConverter.ToInt64(approvalId.ToByteArray(), 0);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({lockKey})", ct);
+        return transaction;
+    }
+
+    private static async Task<IResult> CommitAndReturnAsync(IDbContextTransaction? transaction, IResult result, CancellationToken ct)
+    {
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        return result;
+    }
 
     private static string? NormalizeNote(string? note)
     {

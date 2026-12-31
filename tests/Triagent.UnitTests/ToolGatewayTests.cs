@@ -964,6 +964,44 @@ public sealed class ToolGatewayTests
     }
 
     [Fact]
+    public async Task Stale_in_progress_record_is_taken_over_after_the_lease_and_reuses_the_same_key()
+    {
+        const string argsJson = """{"ticket_id":"ticket-1","note":"Checked order."}""";
+        var args = Args(argsJson);
+        var argsHash = ApprovalArgsHash.Compute("helpdesk.add_internal_note", args);
+        await using var harness = await Harness.CreateAsync(connectors: [Connector("helpdesk")]);
+        harness.Factory.Responder = (_, _) => Task.FromResult(JsonResponse(
+            """{"id":"ticket-1","externalId":"EXT-1","customerEmail":"alice@example.test","subject":"Where is my order?","status":"Triaging","priority":"Normal","tags":[],"notes":["Checked order."],"replies":[]}"""));
+        harness.Db.IdempotencyRecords.Add(IdempotencyRow("key-stale", "helpdesk.add_internal_note", argsHash, ToolIdempotencyStatuses.InProgress));
+        await harness.Db.SaveChangesAsync();
+        var context = Context(idempotencyKey: "key-stale", stepSeq: null);
+
+        var fresh = await harness.Gateway.ExecuteAsync("helpdesk.add_internal_note", args, context);
+        fresh.Status.ShouldBe(ToolExecutionStatuses.Error);
+        fresh.ErrorCode.ShouldBe(ToolErrorCodes.IdempotencyInProgress);
+        harness.Factory.Calls.ShouldBeEmpty();
+
+        harness.Time.Advance(ToolGateway.InProgressLeaseDuration + TimeSpan.FromSeconds(1));
+        var recovered = await harness.Gateway.ExecuteAsync("helpdesk.add_internal_note", args, context);
+        recovered.Succeeded.ShouldBeTrue();
+        recovered.IdempotentReplay.ShouldBeFalse();
+        harness.Factory.Calls.Count.ShouldBe(1);
+        harness.Factory.LastConnector!.Requests.ShouldHaveSingleItem().Headers!["Idempotency-Key"].ShouldBe("key-stale");
+
+        harness.Db.ChangeTracker.Clear();
+        var record = (await harness.Db.IdempotencyRecords.AsNoTracking().ToListAsync()).ShouldHaveSingleItem();
+        record.Status.ShouldBe(ToolIdempotencyStatuses.Succeeded);
+        record.CreatedAt.ShouldBe(HarnessNow + ToolGateway.InProgressLeaseDuration + TimeSpan.FromSeconds(1));
+        record.CompletedAt.ShouldBe(record.CreatedAt);
+        record.Response.ShouldNotBeNull();
+
+        var replay = await harness.Gateway.ExecuteAsync("helpdesk.add_internal_note", args, context);
+        replay.Succeeded.ShouldBeTrue();
+        replay.IdempotentReplay.ShouldBeTrue();
+        harness.Factory.Calls.Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Write_without_execution_context_or_explicit_key_is_rejected_before_idempotency()
     {
         await using var harness = await Harness.CreateAsync(connectors: [Connector("helpdesk")]);

@@ -1,0 +1,14 @@
+# M5-S01 - Idempotency end-to-end (G8): local check verification
+# UTC timestamp: 2026-12-31 04:41:59Z
+# Commands: ./scripts/check-openapi.ps1 -NoBuild; ./scripts/check-mock-systems-openapi.ps1 -NoBuild; ./scripts/check-tracker.ps1
+# Result: API OpenAPI drift check passed; MockSystems OpenAPI drift check passed; tracker check passed (66 stories match; checked stories are logged; verified gates link to evidence). No public API contract, connector route contract, or web-app files changed in M5-S01 (MockSystems helpdesk/email handlers now read the optional Idempotency-Key header with unchanged routes/response contracts), so the frontend npm block and Compose/Playwright smoke were not rerun.
+# Qualification: gate G8 verification evidence is recorded separately under evidence/G8/ after the clean-build gate run.
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== check-openapi -NoBuild (exit 0) ===
+OpenAPI drift check passed.
+
+=== check-mock-systems-openapi -NoBuild (exit 0) ===
+MockSystems OpenAPI drift check passed.
+
+=== check-tracker (exit 0) ===
+Tracker check passed: 66 stories match; checked stories are logged; verified gates link to evidence.

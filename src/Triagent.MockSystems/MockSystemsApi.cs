@@ -54,15 +54,37 @@ public static class MockSystemsApi
         api.MapGet("/helpdesk/tickets", (string tenant, MockSystemsState state) => TenantExists(tenant, state) ? Results.Ok(state.Tickets(tenant)) : Results.NotFound()).Produces<IReadOnlyList<Ticket>>();
         api.MapPost("/helpdesk/tickets", (string tenant, ImportTicketRequest request, MockSystemsState state) => !TenantExists(tenant, state) ? Results.NotFound() : Results.Ok(state.ImportTicket(tenant, request.ExternalId, request.CustomerEmail, request.Subject))).Produces<Ticket>();
         api.MapGet("/helpdesk/tickets/{id}", (string tenant, string id, MockSystemsState state) => TenantExists(tenant, state) ? state.Tickets(tenant).FirstOrDefault(x => x.Id == id) is { } ticket ? Results.Ok(ticket) : Results.NotFound() : Results.NotFound()).Produces<Ticket>();
-        api.MapPut("/helpdesk/tickets/{id}", (string tenant, string id, UpdateTicketRequest request, MockSystemsState state) => TenantExists(tenant, state) ? state.UpdateTicket(tenant, id, request.Status, request.Priority, request.AddTags) is { } ticket ? Results.Ok(ticket) : Results.NotFound() : Results.NotFound()).Produces<Ticket>();
-        api.MapPost("/helpdesk/tickets/{id}/notes", (string tenant, string id, MessageRequest request, MockSystemsState state) => TenantExists(tenant, state) ? state.AddNote(tenant, id, request.Body) is { } ticket ? Results.Ok(ticket) : Results.NotFound() : Results.NotFound()).Produces<Ticket>();
-        api.MapPost("/helpdesk/tickets/{id}/replies", (string tenant, string id, MessageRequest request, MockSystemsState state) => TenantExists(tenant, state) ? state.AddReply(tenant, id, request.Body) is { } ticket ? Results.Ok(ticket) : Results.NotFound() : Results.NotFound()).Produces<Ticket>();
-        api.MapPost("/email/send", (string tenant, EmailRequest request, MockSystemsState state) => !TenantExists(tenant, state) ? Results.NotFound() : string.IsNullOrWhiteSpace(request.To) || !request.To.EndsWith(".test", StringComparison.OrdinalIgnoreCase) ? Results.BadRequest(new { error = "Only synthetic .test recipients are accepted." }) : Results.Accepted(value: state.SendEmail(tenant, request.To, request.Subject, request.Body))).WithTags("Email").Produces<EmailMessage>(StatusCodes.Status202Accepted);
+        api.MapPut("/helpdesk/tickets/{id}", (string tenant, string id, UpdateTicketRequest request, HttpRequest http, MockSystemsState state) =>
+            !TenantExists(tenant, state) ? Results.NotFound() : HelpdeskWrite(() => state.UpdateTicket(tenant, id, request.Status, request.Priority, request.AddTags, OptionalIdempotencyKey(http)))).Produces<Ticket>();
+        api.MapPost("/helpdesk/tickets/{id}/notes", (string tenant, string id, MessageRequest request, HttpRequest http, MockSystemsState state) =>
+            !TenantExists(tenant, state) ? Results.NotFound() : HelpdeskWrite(() => state.AddNote(tenant, id, request.Body, OptionalIdempotencyKey(http)))).Produces<Ticket>();
+        api.MapPost("/helpdesk/tickets/{id}/replies", (string tenant, string id, MessageRequest request, HttpRequest http, MockSystemsState state) =>
+            !TenantExists(tenant, state) ? Results.NotFound() : HelpdeskWrite(() => state.AddReply(tenant, id, request.Body, OptionalIdempotencyKey(http)))).Produces<Ticket>();
+        api.MapPost("/email/send", (string tenant, EmailRequest request, HttpRequest http, MockSystemsState state) =>
+        {
+            if (!TenantExists(tenant, state)) return Results.NotFound();
+            if (string.IsNullOrWhiteSpace(request.To) || !request.To.EndsWith(".test", StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new { error = "Only synthetic .test recipients are accepted." });
+            try { return Results.Accepted(value: state.SendEmail(tenant, request.To, request.Subject, request.Body, OptionalIdempotencyKey(http))); }
+            catch (ArgumentException exception) { return Results.BadRequest(new { error = exception.Message }); }
+            catch (InvalidOperationException exception) { return Results.UnprocessableEntity(new { error = exception.Message }); }
+        }).WithTags("Email").Produces<EmailMessage>(StatusCodes.Status202Accepted);
         app.MapOpenApi().WithTags("OpenAPI");
         return app;
     }
 
     private static bool TenantExists(string tenant, MockSystemsState state) => state.TenantNames.Contains(tenant, StringComparer.Ordinal);
+    private static string? OptionalIdempotencyKey(HttpRequest request)
+    {
+        var value = request.Headers["Idempotency-Key"].ToString();
+        return string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+    private static IResult HelpdeskWrite(Func<Ticket?> write)
+    {
+        try { return write() is { } ticket ? Results.Ok(ticket) : Results.NotFound(); }
+        catch (ArgumentException exception) { return Results.BadRequest(new { error = exception.Message }); }
+        catch (InvalidOperationException exception) { return Results.UnprocessableEntity(new { error = exception.Message }); }
+    }
     private static IResult BillingWrite(string tenant, string id, string operation, decimal amount, string reasonCode, string? effective, HttpRequest request, MockSystemsState state)
     {
         if (!TenantExists(tenant, state)) return Results.NotFound();

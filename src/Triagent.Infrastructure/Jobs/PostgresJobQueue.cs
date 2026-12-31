@@ -2,6 +2,7 @@ using System.Data;
 using System.Data.Common;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Triagent.Application.Jobs;
 using Triagent.Infrastructure.Persistence;
 
@@ -25,6 +26,7 @@ public sealed class PostgresJobQueue(TriagentDbContext db, TimeProvider timeProv
         try
         {
             await using var command = connection.CreateCommand();
+            command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
             command.CommandText = """
                 INSERT INTO job_queue (id, tenant_id, type, payload, status, run_after, attempts, max_attempts, correlation_id, created_at)
                 VALUES (@id, @tenant_id, @type, CAST(@payload AS jsonb), 'Queued', @run_after, 0, @max_attempts, @correlation_id, @created_at)
