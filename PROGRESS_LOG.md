@@ -469,3 +469,11 @@ Newest entries at the bottom. Never rewrite history; correct mistakes with a new
 - Decisions: G8 marked VERIFIED because the clean-build run of `c3e4917` passed all ten PostgreSQL-backed duplicate/retry/crash scenarios with exactly one MockSystems business effect each (effect counts and `duplicateSuppressed`), including duplicate approval submit, racing approve/reject, double-clicked run/retry, replayed webhooks, connector-failure retry, worker crash after connector success with stale `InProgress` takeover, gateway stored-result replay, provider idempotency for helpdesk/email writes, and concurrent billing writes; gate evidence lives under `evidence/G8/` and the STATUS gate row links it.
 - Blocked/Risks: hosted CI still unavailable and push blocked pending confirmation of the correct Triagent remote (OQ-004). 1 AUTHORED item remains (M0-S04; guard satisfied, 1 <= 5).
 - Next: M5-S02 Fault-injection harness.
+
+## 2026-12-31 05:40 (UTC) - OpenCode - Remote development branch enabled for Triagent
+- Stories: M0-S04 remains `AUTHORED` pending the hosted CI run result; M5-S01/G8 unchanged.
+- Commits: `6b8833a` and earlier Triagent history force-pushed to `origin/development` with owner confirmation (`--force-with-lease`, replacing unrelated TokenGate history on that branch); local `master` renamed to `development` and set to track `origin/development`. Follow-up commit adds `development` to the CI push branch filter and corrects the shared gate-count sentence to 4/10 (G2, G3, G5, G8).
+- Verification: `git ls-remote origin refs/heads/development` resolved to `6b8833a`; `./scripts/check-tracker.ps1` passed after shared README/STATUS edits.
+- Decisions: `development` is the active remote branch; no `main` branch created yet.
+- Blocked/Risks: hosted CI run result is pending for the pushed `development` branch.
+- Next: observe the hosted CI run for M0-S04, then M5-S02 Fault-injection harness.
