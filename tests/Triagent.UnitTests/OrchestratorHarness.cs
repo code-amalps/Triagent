@@ -200,7 +200,8 @@ internal sealed class OrchestratorHarness : IAsyncDisposable
         bool seedPolicies = true,
         ILlmClient? llmClient = null,
         IExecutionEventPublisher? eventPublisher = null,
-        string? ticketExternalId = null)
+        string? ticketExternalId = null,
+        IFaultInjector? faultInjector = null)
     {
         Events = eventPublisher as RecordingExecutionEventPublisher ?? new RecordingExecutionEventPublisher();
         TenantContext = new MutableTestTenantContext(TenantId);
@@ -220,7 +221,7 @@ internal sealed class OrchestratorHarness : IAsyncDisposable
             NullLogger<StructuredLlmService>.Instance);
         var audit = new AuditLogService(Db, Time);
         Orchestrator = new ExecutionOrchestrator(Db, TenantContext, structured, Kb, Tools, audit, Options, Time,
-            NullLogger<ExecutionOrchestrator>.Instance, Events);
+            NullLogger<ExecutionOrchestrator>.Instance, Events, faultInjector: faultInjector);
 
         TenantRow = new Tenant
         {

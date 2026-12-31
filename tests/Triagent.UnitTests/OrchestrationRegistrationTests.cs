@@ -50,6 +50,20 @@ public sealed class OrchestrationRegistrationTests
         options.MaxActionsPerExecution.ShouldBe(2);
     }
 
+    [Fact]
+    public void AddTriagentOrchestration_does_not_register_a_fault_injector_and_the_orchestrator_defaults_to_none()
+    {
+        var services = new ServiceCollection();
+
+        services.AddTriagentOrchestration(Configuration());
+
+        services.ShouldNotContain(descriptor => descriptor.ServiceType == typeof(IFaultInjector));
+        var constructor = typeof(ExecutionOrchestrator).GetConstructors().ShouldHaveSingleItem();
+        var parameter = constructor.GetParameters().Single(candidate => candidate.ParameterType == typeof(IFaultInjector));
+        parameter.HasDefaultValue.ShouldBeTrue();
+        parameter.DefaultValue.ShouldBeNull();
+    }
+
     [Theory]
     [InlineData("Limits:MaxLlmCallsPerExecution", "0")]
     [InlineData("Limits:MaxLlmCallsPerExecution", "6")]

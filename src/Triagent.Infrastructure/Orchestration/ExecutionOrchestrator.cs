@@ -28,7 +28,8 @@ public sealed class ExecutionOrchestrator(
     TimeProvider timeProvider,
     ILogger<ExecutionOrchestrator> logger,
     IExecutionEventPublisher? eventPublisher = null,
-    IExecutionPreparer? preparer = null) : IExecutionOrchestrator
+    IExecutionPreparer? preparer = null,
+    IFaultInjector? faultInjector = null) : IExecutionOrchestrator
 {
     private readonly IExecutionPreparer _preparer = preparer ?? new ExecutionPreparer(db, tenantContext, audit, timeProvider, eventPublisher, null);
 
@@ -115,7 +116,11 @@ public sealed class ExecutionOrchestrator(
             if (execution.Status == ExecutionStatuses.Cancelled) return ToResult(execution);
             execution.StartedAt ??= now;
 
+            // Test/dev-only crash hook (M5-S02); production passes null. Checkpoints sit outside the
+            // ExecuteStepAsync try/catch so a simulated crash propagates instead of becoming a step failure.
+            faultInjector?.OnStepBoundary(execution.Id, step.Kind, FaultBoundary.BeforeStepStart);
             await BeginStepAsync(execution, step, cancellationToken);
+            faultInjector?.OnStepBoundary(execution.Id, step.Kind, FaultBoundary.AfterStepStart);
             var stepStarted = timeProvider.GetTimestamp();
             StepOutcome outcome;
             if (activeMs > maxActiveMs)
@@ -170,6 +175,7 @@ public sealed class ExecutionOrchestrator(
                     break;
             }
             await db.SaveChangesAsync(cancellationToken);
+            faultInjector?.OnStepBoundary(execution.Id, step.Kind, FaultBoundary.AfterStepCompleted);
 
             if (outcome.Action == StepAction.Continue) continue;
 

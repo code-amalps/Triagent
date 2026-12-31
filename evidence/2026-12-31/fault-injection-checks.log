@@ -1,0 +1,27 @@
+# M5-S02 - Fault-injection harness: local check verification
+# UTC timestamp: 2026-12-31 06:47:00Z
+# Commands: ./scripts/check-openapi.ps1 -NoBuild; ./scripts/check-mock-systems-openapi.ps1 -NoBuild; ./scripts/check-tracker.ps1; shared README/STATUS Verification status byte-equality; UTF-8 no-BOM/LF and redaction scans
+# Result: API OpenAPI drift check passed; MockSystems OpenAPI drift check passed; tracker check passed (66 stories match; checked stories are logged; verified gates link to evidence); README and STATUS shared Verification status section byte-identical (17353 characters); changed tracker/evidence files are UTF-8 without BOM and LF; evidence redaction scan clean. No public API contract, connector route contract or web-app files changed in M5-S02, so the frontend npm block and Compose/Playwright smoke were not rerun.
+# Qualification: no release gate status changed in M5-S02; G6 still awaits the M6-S02 eval harness and M3-S09 live-provider smoke still awaits owner opt-in/credentials/spend cap.
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== check-openapi -NoBuild (exit 0) ===
+OpenAPI drift check passed.
+
+=== check-mock-systems-openapi -NoBuild (exit 0) ===
+MockSystems OpenAPI drift check passed.
+
+=== check-tracker (exit 0) ===
+Tracker check passed: 66 stories match; checked stories are logged; verified gates link to evidence.
+
+=== shared README/STATUS Verification status section ===
+shared_section_equal=True readme_len=17353 status_len=17353
+
+=== BOM/LF scan ===
+STATUS.md BOM=False CRLF=False
+README.md BOM=False CRLF=False
+PROGRESS_LOG.md BOM=False CRLF=False
+evidence/2026-12-31/fault-injection-tests.log BOM=False CRLF=False
+evidence/2026-12-31/fault-injection-checks.log BOM=False CRLF=False
+
+=== redaction scan evidence/2026-12-31 ===
+clean

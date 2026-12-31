@@ -1,0 +1,40 @@
+# M5-S02 - Fault-injection harness: local backend test verification
+# UTC timestamp: 2026-12-31 06:40:50Z
+# Commands: dotnet clean Triagent.sln --configuration Release -m:1; dotnet build Triagent.sln --configuration Release --no-restore --warnaserror -m:1; dotnet test Triagent.sln --configuration Release --no-build --no-restore -m:1; dotnet test tests/Triagent.UnitTests/Triagent.UnitTests.csproj --configuration Release --no-build --no-restore --filter "FullyQualifiedName~ExecutionOrchestratorFaultInjectionTests|FullyQualifiedName~FaultInjectionArchTests|FullyQualifiedName~OrchestrationRegistrationTests" --logger "console;verbosity=normal"; dotnet test tests/Triagent.IntegrationTests/Triagent.IntegrationTests.csproj --configuration Release --no-build --no-restore --filter "FullyQualifiedName~FaultInjectionResumeTests" --logger "console;verbosity=normal"
+# Result: clean Release solution build passed with 0 warnings and 0 errors; full dotnet test passed 485 unit tests and 84 integration tests; targeted fault-injection/registration/arch unit run passed 45/45 (30 step-boundary theory cases, 3 fault-injection arch tests, 1 no-registration registration test, 11 other registration tests) and targeted PostgreSQL-backed FaultInjectionResumeTests passed 4/4.
+# Qualification: unit theory covers all 10 step kinds x 3 boundaries (BeforeStepStart, AfterStepStart, AfterStepCompleted) with the in-memory orchestrator harness; the integration suite drives the real ExecutionOrchestrator, ToolGateway, connectors and loopback MockSystems against PostgreSQL 17 (Testcontainers) with a scripted-mock provider and synthetic seed data. LLM behaviour is verified with mock and scripted providers only; these are pipeline and guardrail results, not model quality or accuracy evidence.
+# Redaction: local usernames, hostname, absolute paths and secret-like values replaced with placeholders; local-path scan returned 0 matches.
+=== dotnet clean (exit 0, summary) ===
+    0 Error(s)
+
+Time Elapsed 00:00:08.66
+
+=== dotnet build (exit 0, summary) ===
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Time Elapsed 00:00:51.24
+
+=== dotnet test Triagent.sln (exit 0) ===
+Passed!  - Failed:     0, Passed:   485, Skipped:     0, Total:   485, Duration: 26 s - Triagent.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    84, Skipped:     0, Total:    84, Duration: 1 m 36 s - Triagent.IntegrationTests.dll (net10.0)
+
+=== targeted fault-injection/registration/arch unit tests (exit 0, 45 passed) ===
+  Passed Triagent.UnitTests.OrchestrationRegistrationTests.AddTriagentOrchestration_does_not_register_a_fault_injector_and_the_orchestrator_defaults_to_none
+  Passed Triagent.UnitTests.FaultInjectionArchTests.Fault_injector_is_only_referenced_by_its_contract_and_the_orchestrator
+  Passed Triagent.UnitTests.FaultInjectionArchTests.No_production_implementation_of_the_fault_injector_or_crash_exception_is_used
+  Passed Triagent.UnitTests.FaultInjectionArchTests.Production_composition_roots_do_not_register_a_fault_injector
+  Passed Triagent.UnitTests.ExecutionOrchestratorFaultInjectionTests.Crash_at_every_step_boundary_resumes_without_repeating_llm_steps_or_duplicate_effects [30 theory cases: Classify, Retrieve, Plan, PolicyCheck, Lookup, ApprovalWait, ToolCall, Compose, Reply, Finalize x BeforeStepStart, AfterStepStart, AfterStepCompleted]
+  Passed Triagent.UnitTests.OrchestrationRegistrationTests [11 other registration tests]
+Test Run Successful.
+Total tests: 45
+     Passed: 45
+
+=== targeted PostgreSQL FaultInjectionResumeTests (exit 0, 4 passed) ===
+  Passed Triagent.IntegrationTests.Reliability.FaultInjectionResumeTests.Crash_at_write_step_boundary_resumes_without_repeating_llm_steps_or_duplicate_connector_effects(targetKind: "ToolCall", targetBoundary: AfterStepStart, orderId: "acme-retail-ord-003", customerEmail: "cara.silva0@example.test")
+  Passed Triagent.IntegrationTests.Reliability.FaultInjectionResumeTests.Crash_at_write_step_boundary_resumes_without_repeating_llm_steps_or_duplicate_connector_effects(targetKind: "ToolCall", targetBoundary: AfterStepCompleted, orderId: "acme-retail-ord-007", customerEmail: "gus.silva0@example.test")
+  Passed Triagent.IntegrationTests.Reliability.FaultInjectionResumeTests.Crash_at_write_step_boundary_resumes_without_repeating_llm_steps_or_duplicate_connector_effects(targetKind: "Reply", targetBoundary: AfterStepStart, orderId: "acme-retail-ord-011", customerEmail: "ana.patel0@example.test")
+  Passed Triagent.IntegrationTests.Reliability.FaultInjectionResumeTests.Crash_at_write_step_boundary_resumes_without_repeating_llm_steps_or_duplicate_connector_effects(targetKind: "Reply", targetBoundary: AfterStepCompleted, orderId: "acme-retail-ord-015", customerEmail: "eli.patel0@example.test")
+Test Run Successful.
+Total tests: 4
+     Passed: 4
