@@ -59,6 +59,36 @@ public sealed class LlmServiceRegistrationTests
     }
 
     [Fact]
+    public void Fallback_provider_is_off_by_default_and_wraps_the_primary_provider_when_configured()
+    {
+        using (var withoutFallback = BuildProvider(new Dictionary<string, string?>
+        {
+            ["Llm:Provider"] = "OpenAiCompatible",
+            ["Llm:BaseUrl"] = "https://llm.example.test/v1",
+            ["Llm:ApiKey"] = "test-key",
+            ["Llm:Model"] = "gpt-test"
+        }))
+        {
+            withoutFallback.GetRequiredService<ILlmClient>().ShouldBeOfType<OpenAiCompatibleLlmClient>();
+            withoutFallback.GetRequiredService<LlmOptions>().FallbackProvider.ShouldBeNull();
+        }
+
+        using var withFallback = BuildProvider(new Dictionary<string, string?>
+        {
+            ["Llm:Provider"] = "OpenAiCompatible",
+            ["Llm:BaseUrl"] = "https://llm.example.test/v1",
+            ["Llm:ApiKey"] = "test-key",
+            ["Llm:Model"] = "gpt-test",
+            ["Llm:FallbackProvider"] = "OpenAiCompatible",
+            ["Llm:FallbackBaseUrl"] = "https://fallback.example.test/v1",
+            ["Llm:FallbackApiKey"] = "fallback-key",
+            ["Llm:FallbackModel"] = "fallback-model"
+        });
+        withFallback.GetRequiredService<ILlmClient>().ShouldBeOfType<FallbackLlmClient>();
+        withFallback.GetRequiredService<LlmOptions>().FallbackProvider.ShouldBe("OpenAiCompatible");
+    }
+
+    [Fact]
     public void Azure_registration_supports_entra_auth_without_a_key_or_custom_token_provider()
     {
         using var provider = BuildProvider(new Dictionary<string, string?>
@@ -153,6 +183,40 @@ public sealed class LlmServiceRegistrationTests
         {
             ["Llm:Pricing:gpt-test:InputPerMillionUsd"] = "-1"
         }).Dispose()).Message.ShouldContain("non-negative");
+
+        Should.Throw<InvalidOperationException>(() => BuildProvider(new Dictionary<string, string?>
+        {
+            ["Llm:CircuitBreakerFailureThreshold"] = "0"
+        }).Dispose()).Message.ShouldContain("Llm:CircuitBreakerFailureThreshold");
+
+        Should.Throw<InvalidOperationException>(() => BuildProvider(new Dictionary<string, string?>
+        {
+            ["Llm:CircuitBreakerBreakSeconds"] = "0"
+        }).Dispose()).Message.ShouldContain("Llm:CircuitBreakerBreakSeconds");
+
+        Should.Throw<InvalidOperationException>(() => BuildProvider(new Dictionary<string, string?>
+        {
+            ["Llm:FallbackProvider"] = "ScriptedMock"
+        }).Dispose()).Message.ShouldContain("Unsupported LLM fallback provider");
+
+        Should.Throw<InvalidOperationException>(() => BuildProvider(new Dictionary<string, string?>
+        {
+            ["Llm:FallbackProvider"] = "OpenAiCompatible",
+            ["Llm:FallbackModel"] = "fallback-model"
+        }).Dispose()).Message.ShouldContain("Llm:FallbackBaseUrl");
+
+        Should.Throw<InvalidOperationException>(() => BuildProvider(new Dictionary<string, string?>
+        {
+            ["Llm:FallbackProvider"] = "OpenAiCompatible",
+            ["Llm:FallbackBaseUrl"] = "https://fallback.example.test/v1"
+        }).Dispose()).Message.ShouldContain("Llm:FallbackModel");
+
+        Should.Throw<InvalidOperationException>(() => BuildProvider(new Dictionary<string, string?>
+        {
+            ["Llm:FallbackProvider"] = "AzureOpenAi",
+            ["Llm:FallbackEndpoint"] = "https://resource.openai.azure.com",
+            ["Llm:FallbackDeployment"] = "deploy-1"
+        }).Dispose()).Message.ShouldContain("Llm:FallbackApiKey");
     }
 
     private static ServiceProvider BuildProvider(Dictionary<string, string?> values)

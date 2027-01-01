@@ -690,10 +690,10 @@ public sealed class ExecutionOrchestratorTests
 
         result.Status.ShouldBe(ExecutionStatuses.Failed);
         result.Outcome.ShouldBe(ExecutionOutcomes.Escalated);
-        result.Error.ShouldBe("llm_provider_unavailable");
+        result.Error.ShouldBe("provider_unavailable");
         var steps = await harness.StepsAsync(result.ExecutionId);
         steps[0].Status.ShouldBe(ExecutionStepStatuses.Failed);
-        steps[0].Error.ShouldBe("llm_provider_unavailable");
+        steps[0].Error.ShouldBe("provider_unavailable");
         steps.Skip(1).Take(8).ShouldAllBe(step => step.Status == ExecutionStepStatuses.Skipped);
         steps[9].Status.ShouldBe(ExecutionStepStatuses.Succeeded);
         harness.ScriptedLlm.Requests.Count.ShouldBe(1);
@@ -703,11 +703,13 @@ public sealed class ExecutionOrchestratorTests
         var execution = await harness.ExecutionAsync(result.ExecutionId);
         execution.PromptTokens.ShouldBe(0);
         execution.CompletionTokens.ShouldBe(0);
-        execution.Error.ShouldBe("llm_provider_unavailable");
+        execution.Error.ShouldBe("provider_unavailable");
         var ticket = await harness.Db.Tickets.SingleAsync(row => row.Id == harness.Ticket.Id);
         ticket.Status.ShouldBe(TicketStatuses.Escalated);
         var events = await harness.Db.AuditEvents.Where(row => row.ExecutionId == result.ExecutionId).ToListAsync();
-        events.ShouldContain(row => row.Action == "execution.failed" && row.Reason == "llm_provider_unavailable");
+        events.ShouldContain(row => row.Action == "execution.failed" && row.Reason == "provider_unavailable");
+        var note = harness.Tools.Calls.Single(row => row.Tool == "helpdesk.add_internal_note").Args.GetProperty("note").GetString()!;
+        note.ShouldContain("provider_unavailable");
         harness.Tools.Calls.Select(call => call.Tool).ShouldBe(new[] { "helpdesk.add_internal_note", "helpdesk.update_ticket" });
     }
 

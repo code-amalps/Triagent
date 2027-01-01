@@ -8,6 +8,7 @@ using Triagent.Infrastructure.Jobs;
 using Triagent.Infrastructure.Llm;
 using Triagent.Infrastructure.Orchestration;
 using Triagent.Infrastructure.Persistence;
+using Triagent.Infrastructure.Resilience;
 using Triagent.Infrastructure.Telemetry;
 using Triagent.Infrastructure.Tools;
 
@@ -28,6 +29,9 @@ builder.Services.AddSingleton<IRetryDelayProvider, ExponentialRetryDelayProvider
 builder.Services.AddScoped<IJobProcessor, JobProcessor>();
 builder.Services.AddSingleton<IConnectorDnsResolver, SystemConnectorDnsResolver>();
 builder.Services.AddSingleton<ConnectorAddressGuard>();
+var resilienceOptions = new ResilienceOptions();
+builder.Configuration.GetSection(ResilienceOptions.SectionName).Bind(resilienceOptions);
+builder.Services.AddSingleton(resilienceOptions);
 builder.Services.AddSingleton<IConnectorFactory, ConnectorClientFactory>();
 builder.Services.AddTriagentTools();
 builder.Services.AddTriagentLlm(builder.Configuration);

@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using Microsoft.Extensions.Logging;
 using Triagent.Application.Llm;
 
 namespace Triagent.Infrastructure.Llm;
@@ -12,8 +13,9 @@ public sealed class AzureOpenAiLlmClient(
     HttpClient httpClient,
     LlmOptions options,
     TimeProvider timeProvider,
-    IAzureAccessTokenProvider? tokenProvider = null)
-    : OpenAiChatClientBase(httpClient, options, timeProvider)
+    IAzureAccessTokenProvider? tokenProvider = null,
+    ILogger? logger = null)
+    : OpenAiChatClientBase(httpClient, options, timeProvider, logger)
 {
     public override string Provider => LlmProviders.AzureOpenAi;
 

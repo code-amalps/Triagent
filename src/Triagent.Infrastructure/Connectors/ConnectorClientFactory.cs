@@ -1,8 +1,11 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Triagent.Application.Connectors;
+using Triagent.Infrastructure.Resilience;
 
 namespace Triagent.Infrastructure.Connectors;
 
@@ -32,11 +35,28 @@ public sealed class ConnectorClientFactory : IConnectorFactory
 {
     private readonly IReadOnlyDictionary<string, ConnectorHttpClient> _clients;
     private readonly ConnectorAddressGuard _addressGuard;
+    private readonly ConcurrentDictionary<string, CircuitBreaker> _breakers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly TimeProvider _timeProvider;
+    private readonly ResilienceOptions _resilience;
+    private readonly ILogger<ConnectorClientFactory>? _logger;
 
-    public ConnectorClientFactory(IEnumerable<ConnectorOptions> options, ConnectorAddressGuard addressGuard)
+    public ConnectorClientFactory(IEnumerable<ConnectorOptions> options, ConnectorAddressGuard addressGuard,
+        TimeProvider? timeProvider = null, ResilienceOptions? resilience = null, ILogger<ConnectorClientFactory>? logger = null)
     {
         _addressGuard = addressGuard;
-        _clients = options.ToDictionary(x => x.Name, x => new ConnectorHttpClient(x, CreateClient(x), addressGuard), StringComparer.OrdinalIgnoreCase);
+        _timeProvider = timeProvider ?? TimeProvider.System;
+        _resilience = resilience ?? new ResilienceOptions();
+        _logger = logger;
+        if (_resilience.ConnectorCircuitBreakerFailureThreshold < 1 ||
+            _resilience.ConnectorCircuitBreakerBreakSeconds <= 0 ||
+            _resilience.ConnectorRetryBaseDelayMs < 0)
+            throw new ArgumentOutOfRangeException(nameof(resilience), "Connector resilience settings are invalid.");
+        _clients = options.ToDictionary(x => x.Name, x => new ConnectorHttpClient(
+            x,
+            CreateClient(x),
+            addressGuard,
+            new CircuitBreaker("connector:" + x.Name, new CircuitBreakerOptions(x.CircuitBreakerFailureThreshold, x.BreakDuration), _timeProvider, logger),
+            _timeProvider), StringComparer.OrdinalIgnoreCase);
     }
 
     public IConnector Create(string name)
@@ -47,9 +67,22 @@ public sealed class ConnectorClientFactory : IConnectorFactory
 
     public IConnector Create(string name, Uri baseAddress, TimeSpan timeout, bool allowPrivateNetworks = false, int maxRetries = 0)
     {
-        var options = new ConnectorOptions(name, baseAddress, timeout, allowPrivateNetworks, maxRetries);
+        var options = new ConnectorOptions(
+            name,
+            baseAddress,
+            timeout,
+            allowPrivateNetworks,
+            maxRetries,
+            _resilience.ConnectorCircuitBreakerFailureThreshold,
+            TimeSpan.FromSeconds(_resilience.ConnectorCircuitBreakerBreakSeconds),
+            _resilience.ConnectorRetryBaseDelayMs);
         Validate(options);
-        return new ConnectorHttpClient(options, CreateClient(options), _addressGuard);
+        var breaker = _breakers.GetOrAdd(name, key => new CircuitBreaker(
+            "connector:" + key,
+            new CircuitBreakerOptions(options.CircuitBreakerFailureThreshold, options.BreakDuration),
+            _timeProvider,
+            _logger));
+        return new ConnectorHttpClient(options, CreateClient(options), _addressGuard, breaker, _timeProvider);
     }
 
     public void Dispose()
@@ -65,6 +98,8 @@ public sealed class ConnectorClientFactory : IConnectorFactory
             throw new ArgumentException("Connector base address must be an HTTP(S) origin without user information.", nameof(options));
         if (options.Timeout <= TimeSpan.Zero || options.MaxRetries is < 0 or > 5)
             throw new ArgumentOutOfRangeException(nameof(options), "Connector timeout and retry bounds are invalid.");
+        if (options.CircuitBreakerFailureThreshold < 1 || options.RetryBaseDelayMs < 0 || options.BreakDuration <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(options), "Connector circuit breaker and backoff bounds are invalid.");
     }
 
     private static HttpClient CreateClient(ConnectorOptions options) => new(new SocketsHttpHandler
@@ -96,8 +131,30 @@ public sealed class ConnectorClientFactory : IConnectorFactory
     }) { Timeout = Timeout.InfiniteTimeSpan };
 }
 
-public sealed class ConnectorHttpClient(ConnectorOptions options, HttpClient client, ConnectorAddressGuard addressGuard) : IConnector
+public sealed class ConnectorHttpClient : IConnector
 {
+    private readonly ConnectorOptions options;
+    private readonly HttpClient client;
+    private readonly ConnectorAddressGuard addressGuard;
+    private readonly CircuitBreaker circuitBreaker;
+    private readonly TimeProvider timeProvider;
+
+    public ConnectorHttpClient(ConnectorOptions options, HttpClient client, ConnectorAddressGuard addressGuard,
+        CircuitBreaker? circuitBreaker = null, TimeProvider? timeProvider = null)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(addressGuard);
+        this.options = options;
+        this.client = client;
+        this.addressGuard = addressGuard;
+        this.timeProvider = timeProvider ?? TimeProvider.System;
+        this.circuitBreaker = circuitBreaker ?? new CircuitBreaker(
+            "connector:" + options.Name,
+            new CircuitBreakerOptions(options.CircuitBreakerFailureThreshold, options.BreakDuration),
+            this.timeProvider);
+    }
+
     public string Name => options.Name;
     public void Dispose() => client.Dispose();
 
@@ -112,27 +169,78 @@ public sealed class ConnectorHttpClient(ConnectorOptions options, HttpClient cli
             throw new InvalidOperationException("Connector request cannot change the configured origin.");
         await addressGuard.ValidateAsync(address, options.AllowPrivateNetworks, cancellationToken);
 
-        var retryAllowed = request.Method == HttpMethod.Get || (request.Headers?.Keys.Any(x => string.Equals(x, "Idempotency-Key", StringComparison.OrdinalIgnoreCase)) ?? false);
-        for (var attempt = 0; ; attempt++)
-        {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(options.Timeout);
-            using var message = CreateMessage(request, address);
-            HttpResponseMessage response;
-            try { response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token); }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { throw new TimeoutException($"Connector '{Name}' exceeded its {options.Timeout.TotalMilliseconds:0} ms timeout."); }
-            catch (HttpRequestException) when (retryAllowed && attempt < options.MaxRetries)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(100 * (1 << attempt)), cancellationToken); continue;
-            }
+        if (!circuitBreaker.TryEnter(out var retryAfter))
+            throw new HttpRequestException(
+                $"Connector '{Name}' circuit breaker is open; retry after {Math.Ceiling(retryAfter.TotalSeconds)}s.");
 
-            if (retryAllowed && attempt < options.MaxRetries && IsTransient(response.StatusCode))
+        var recorded = false;
+        try
+        {
+            var retryAllowed = request.Method == HttpMethod.Get || (request.Headers?.Keys.Any(x => string.Equals(x, "Idempotency-Key", StringComparison.OrdinalIgnoreCase)) ?? false);
+            for (var attempt = 0; ; attempt++)
             {
-                response.Dispose();
-                await Task.Delay(TimeSpan.FromMilliseconds(100 * (1 << attempt)), cancellationToken); continue;
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(options.Timeout);
+                using var message = CreateMessage(request, address);
+                HttpResponseMessage response;
+                try
+                {
+                    response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    if (retryAllowed && attempt < options.MaxRetries)
+                    {
+                        await DelayBeforeRetryAsync(attempt, cancellationToken);
+                        continue;
+                    }
+                    circuitBreaker.RecordFailure();
+                    recorded = true;
+                    throw new TimeoutException($"Connector '{Name}' exceeded its {options.Timeout.TotalMilliseconds:0} ms timeout.");
+                }
+                catch (HttpRequestException)
+                {
+                    if (retryAllowed && attempt < options.MaxRetries)
+                    {
+                        await DelayBeforeRetryAsync(attempt, cancellationToken);
+                        continue;
+                    }
+                    circuitBreaker.RecordFailure();
+                    recorded = true;
+                    throw;
+                }
+
+                if (IsTransient(response.StatusCode))
+                {
+                    if (retryAllowed && attempt < options.MaxRetries)
+                    {
+                        response.Dispose();
+                        await DelayBeforeRetryAsync(attempt, cancellationToken);
+                        continue;
+                    }
+                    circuitBreaker.RecordFailure();
+                    recorded = true;
+                    return response;
+                }
+
+                circuitBreaker.RecordSuccess();
+                recorded = true;
+                return response;
             }
-            return response;
         }
+        finally
+        {
+            if (!recorded) circuitBreaker.Abandon();
+        }
+    }
+
+    private async Task DelayBeforeRetryAsync(int attempt, CancellationToken cancellationToken)
+    {
+        if (options.RetryBaseDelayMs <= 0) return;
+        var baseDelayMs = Math.Min(5_000, options.RetryBaseDelayMs * (1 << Math.Min(attempt, 5)));
+        var jitter = 0.5 + Random.Shared.NextDouble();
+        var delayMs = (int)Math.Max(0, baseDelayMs * jitter);
+        await Task.Delay(TimeSpan.FromMilliseconds(delayMs), timeProvider, cancellationToken);
     }
 
     private static HttpRequestMessage CreateMessage(ConnectorRequest request, Uri address)

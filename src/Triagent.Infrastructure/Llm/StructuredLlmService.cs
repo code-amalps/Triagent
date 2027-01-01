@@ -66,6 +66,7 @@ public sealed class StructuredLlmService(
                 return new LlmStructuredResult<T>(false, default, exception.ErrorCode, exception.Message, provider, errorModel, calls);
             }
 
+            var attemptProvider = completion.Provider ?? provider;
             var model = ResolveModel(request, completion.Model);
             var promptTokens = Math.Max(0, completion.PromptTokens);
             var completionTokens = Math.Max(0, completion.CompletionTokens);
@@ -73,23 +74,23 @@ public sealed class StructuredLlmService(
             if (!pricing.PricingConfigured)
                 logger.LogWarning(
                     "LLM pricing not configured for provider {Provider} model {Model}; recording cost 0 (pricing not configured).",
-                    provider, model);
+                    attemptProvider, model);
 
             var (value, validationErrors) = ValidateAndDeserialize<T>(completion.Content, request.ResponseSchema);
             if (validationErrors.Count == 0 && value is not null)
             {
                 var okRecord = await RecordAsync(
-                    request, provider, model, LlmCallStatuses.Ok, promptTokens, completionTokens,
+                    request, attemptProvider, model, LlmCallStatuses.Ok, promptTokens, completionTokens,
                     pricing, Math.Max(0, completion.LatencyMs), promptHash, redactedPrompt, completion.Content, cancellationToken);
                 calls.Add(ToSummary(okRecord));
-                return new LlmStructuredResult<T>(true, value, null, null, provider, model, calls);
+                return new LlmStructuredResult<T>(true, value, null, null, attemptProvider, model, calls);
             }
 
             var errorSummary = validationErrors.Count > 0
                 ? string.Join("; ", validationErrors)
                 : "Output did not match the expected contract.";
             var invalidRecord = await RecordAsync(
-                request, provider, model, LlmCallStatuses.InvalidOutput, promptTokens, completionTokens,
+                request, attemptProvider, model, LlmCallStatuses.InvalidOutput, promptTokens, completionTokens,
                 pricing, Math.Max(0, completion.LatencyMs), promptHash, redactedPrompt, completion.Content, cancellationToken);
             calls.Add(ToSummary(invalidRecord));
 
@@ -103,7 +104,7 @@ public sealed class StructuredLlmService(
                 continue;
             }
 
-            return new LlmStructuredResult<T>(false, default, LlmFailureCodes.InvalidOutput, errorSummary, provider, model, calls);
+            return new LlmStructuredResult<T>(false, default, LlmFailureCodes.InvalidOutput, errorSummary, attemptProvider, model, calls);
         }
 
         throw new InvalidOperationException("The structured LLM retry loop terminated unexpectedly.");

@@ -3,15 +3,19 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 using Triagent.Application.Llm;
+using Triagent.Infrastructure.Resilience;
 
 namespace Triagent.Infrastructure.Llm;
 
 public abstract class OpenAiChatClientBase : ILlmClient
 {
     private readonly HttpClient _httpClient;
+    private readonly CircuitBreaker _circuitBreaker;
 
-    protected OpenAiChatClientBase(HttpClient httpClient, LlmOptions options, TimeProvider timeProvider)
+    protected OpenAiChatClientBase(HttpClient httpClient, LlmOptions options, TimeProvider timeProvider,
+        ILogger? logger = null, CircuitBreaker? circuitBreaker = null)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(options);
@@ -19,6 +23,11 @@ public abstract class OpenAiChatClientBase : ILlmClient
         _httpClient = httpClient;
         Options = options;
         TimeProvider = timeProvider;
+        _circuitBreaker = circuitBreaker ?? new CircuitBreaker(
+            "llm:" + GetType().Name,
+            new CircuitBreakerOptions(options.CircuitBreakerFailureThreshold, TimeSpan.FromSeconds(options.CircuitBreakerBreakSeconds)),
+            timeProvider,
+            logger);
     }
 
     protected LlmOptions Options { get; }
@@ -35,6 +44,45 @@ public abstract class OpenAiChatClientBase : ILlmClient
     public async Task<LlmCompletion> CompleteAsync(LlmRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (!_circuitBreaker.TryEnter(out var retryAfter))
+        {
+            throw new LlmProviderException(
+                LlmFailureCodes.ProviderUnavailable,
+                $"LLM provider '{Provider}' circuit breaker is open; retry after {Math.Ceiling(retryAfter.TotalSeconds)}s.");
+        }
+
+        var recorded = false;
+        try
+        {
+            var completion = await CompleteCoreAsync(request, cancellationToken);
+            _circuitBreaker.RecordSuccess();
+            recorded = true;
+            return completion;
+        }
+        catch (LlmProviderException exception) when (IsCircuitFailure(exception))
+        {
+            _circuitBreaker.RecordFailure();
+            recorded = true;
+            throw;
+        }
+        catch (LlmProviderException)
+        {
+            // The provider answered (for example 401/400 or a malformed body); it is reachable, so close the circuit.
+            _circuitBreaker.RecordSuccess();
+            recorded = true;
+            throw;
+        }
+        finally
+        {
+            if (!recorded) _circuitBreaker.Abandon();
+        }
+    }
+
+    private static bool IsCircuitFailure(LlmProviderException exception) =>
+        exception.ErrorCode is LlmFailureCodes.ProviderUnavailable or LlmFailureCodes.ProviderTimeout;
+
+    private async Task<LlmCompletion> CompleteCoreAsync(LlmRequest request, CancellationToken cancellationToken)
+    {
         var model = RequestedModel(request);
         if (string.IsNullOrWhiteSpace(model))
             throw new LlmProviderException(LlmFailureCodes.ProviderError, $"No model is configured for LLM provider '{Provider}'.");
@@ -130,7 +178,9 @@ public abstract class OpenAiChatClientBase : ILlmClient
     private async Task DelayBeforeRetryAsync(int retryNumber, CancellationToken cancellationToken)
     {
         if (Options.RetryBaseDelayMs <= 0) return;
-        var delayMs = Math.Min(5_000, Options.RetryBaseDelayMs * (1 << Math.Min(retryNumber - 1, 5)));
+        var baseDelayMs = Math.Min(5_000, Options.RetryBaseDelayMs * (1 << Math.Min(retryNumber - 1, 5)));
+        var jitter = 0.75 + (Random.Shared.NextDouble() * 0.5);
+        var delayMs = (int)Math.Max(0, baseDelayMs * jitter);
         await Task.Delay(TimeSpan.FromMilliseconds(delayMs), TimeProvider, cancellationToken);
     }
 

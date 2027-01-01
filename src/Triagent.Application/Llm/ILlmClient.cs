@@ -25,7 +25,8 @@ public sealed record LlmCompletion(
     string Content,
     int PromptTokens,
     int CompletionTokens,
-    int LatencyMs);
+    int LatencyMs,
+    string? Provider = null);
 
 public interface ILlmClient
 {

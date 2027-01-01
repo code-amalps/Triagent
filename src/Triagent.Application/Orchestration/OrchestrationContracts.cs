@@ -95,6 +95,7 @@ public static class ExecutionErrorCodes
 {
     public const string NoDefaultAgent = "no_default_agent";
     public const string LlmInvalidOutput = "llm_invalid_output";
+    public const string ProviderUnavailable = "provider_unavailable";
     public const string LlmLimitCalls = "limit_llm_calls";
     public const string LlmLimitTokens = "limit_tokens";
     public const string LimitTime = "limit_time";

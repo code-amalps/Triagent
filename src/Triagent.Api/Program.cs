@@ -29,6 +29,7 @@ using Triagent.Infrastructure.Auditing;
 using Triagent.Infrastructure.Jobs;
 using Triagent.Infrastructure.Orchestration;
 using Triagent.Infrastructure.Persistence;
+using Triagent.Infrastructure.Resilience;
 using Triagent.Infrastructure.Authentication.Allowlisted;
 using Triagent.Infrastructure.Seeding;
 using Triagent.Infrastructure.Connectors;
@@ -76,6 +77,9 @@ if (!isOpenApiGeneration) builder.Services.AddConnectorCredentialProtection(buil
 else builder.Services.AddSingleton<IConnectorCredentialProtector>(_ => new AesGcmConnectorCredentialProtector(Convert.ToBase64String(new byte[32])));
 builder.Services.AddSingleton<IConnectorDnsResolver, SystemConnectorDnsResolver>();
 builder.Services.AddSingleton<ConnectorAddressGuard>();
+var resilienceOptions = new ResilienceOptions();
+builder.Configuration.GetSection(ResilienceOptions.SectionName).Bind(resilienceOptions);
+builder.Services.AddSingleton(resilienceOptions);
 builder.Services.AddSingleton<IConnectorFactory, ConnectorClientFactory>();
 builder.Services.AddTriagentTools();
 builder.Services.AddSignalR();

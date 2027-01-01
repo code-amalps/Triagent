@@ -109,7 +109,9 @@ sequenceDiagram
 | `Llm__BaseUrl`, `Llm__ApiKey`, `Llm__Model` | OpenAI-compatible provider settings | empty |
 | `Llm__Endpoint`, `Llm__Deployment`, `Llm__ApiVersion`, `Llm__UseEntraAuth` | Azure OpenAI provider settings | empty / `2024-10-21` / `false` |
 | `Llm__UseJsonSchema` | Request `json_schema` structured outputs (falls back to `json_object` if rejected) | `true` |
-| `Llm__MaxRetries`, `Llm__RetryBaseDelayMs`, `Llm__TimeoutSeconds` | Provider retry/backoff/timeout policy | 2 / 200 / 30 |
+| `Llm__MaxRetries`, `Llm__RetryBaseDelayMs`, `Llm__TimeoutSeconds` | Provider retry/backoff/timeout policy (retries only 5xx/408/429, timeouts and transient network errors; jittered exponential backoff) | 2 / 200 / 30 |
+| `Llm__CircuitBreakerFailureThreshold`, `Llm__CircuitBreakerBreakSeconds` | Per-provider LLM circuit breaker: consecutive transient call failures before opening and cooldown before one half-open trial | 5 / 30 |
+| `Llm__FallbackProvider`, `Llm__FallbackBaseUrl`, `Llm__FallbackApiKey`, `Llm__FallbackModel` | Optional fallback provider after transient primary failures (`HeuristicMock` \| `OpenAiCompatible` \| `AzureOpenAi`); Azure uses `Llm__FallbackEndpoint`, `Llm__FallbackDeployment`, `Llm__FallbackApiVersion`, `Llm__FallbackUseEntraAuth` | unset (fallback off) |
 | `Llm__Pricing__<model>__InputPerMillionUsd`, `Llm__Pricing__<model>__OutputPerMillionUsd` | Cost table; unknown models record cost 0 and log `pricing not configured` | empty |
 | `Llm__StorePrompts` | Store redacted prompts/responses in `llm_calls` | `true` Development, `false` otherwise |
 | `Limits__MaxLlmCallsPerExecution` | Hard cap | 5 (3 normal + repairs) |
@@ -118,6 +120,7 @@ sequenceDiagram
 | `Limits__DailyTokenBudgetPerTenant` | Cost guard | 2,000,000 |
 | `Seed__DemoData` | Seed demo tenants/users | `true` Development only |
 | `Connectors__AllowPrivateNetworks` | SSRF guard bypass | `true` in compose, `false` otherwise |
+| `Resilience__ConnectorCircuitBreakerFailureThreshold`, `Resilience__ConnectorCircuitBreakerBreakSeconds`, `Resilience__ConnectorRetryBaseDelayMs` | Per-connector-kind circuit breaker and jittered exponential retry backoff (connector calls cap at 3 total attempts) | 5 / 30 / 100 |
 
 All secrets come from environment/Key Vault, never from committed files.
 
@@ -142,7 +145,7 @@ All secrets come from environment/Key Vault, never from committed files.
 |---|---|
 | Backend | .NET 10 LTS, ASP.NET Core, EF Core 10 + Npgsql, built-in OpenAPI (`Microsoft.AspNetCore.OpenApi`) + Scalar UI, SignalR, built-in rate limiting |
 | Validation / mapping | FluentValidation; **Mapperly** or manual mapping |
-| Resilience | `Microsoft.Extensions.Http.Resilience` (Polly v8) |
+| Resilience | In-repo dependency-free retry/backoff+jitter and circuit breaker (`Infrastructure/Resilience`); `Microsoft.Extensions.Http.Resilience` (Polly v8) remains planned, not yet adopted |
 | Logging/telemetry | Serilog, OpenTelemetry .NET |
 | Frontend | Angular (latest stable at build time), standalone components, signals, Angular Material, Chart.js via ng2-charts, `@microsoft/signalr`, `ng-openapi-gen` for the typed client |
 | Tests | xUnit, **Shouldly**, NSubstitute, Testcontainers (PostgreSQL), Bogus, NetArchTest.Rules, Playwright, k6 (run via Docker) |

@@ -1,0 +1,31 @@
+# M5-S03 - Resilience policies: local backend test verification
+# UTC timestamp: 2027-01-01 07:53:10Z
+# Commands: dotnet clean Triagent.sln --configuration Release -m:1; dotnet build Triagent.sln --configuration Release --no-restore --warnaserror -m:1; dotnet test Triagent.sln --configuration Release --no-build --no-restore -m:1; dotnet test tests/Triagent.UnitTests/Triagent.UnitTests.csproj --configuration Release --no-build --no-restore --filter "FullyQualifiedName~ResilienceTests|FullyQualifiedName~LlmServiceRegistrationTests|FullyQualifiedName~ExecutionOrchestratorTests.Provider_failure_fails_execution_and_escalates" --nologo -v:q; dotnet test tests/Triagent.IntegrationTests/Triagent.IntegrationTests.csproj --configuration Release --no-build --no-restore --filter "FullyQualifiedName~ResilienceFaultTests" --logger "console;verbosity=normal"
+# Result: clean Release solution build passed with 0 warnings and 0 errors; full dotnet test passed 498 unit tests and 86 integration tests; targeted ResilienceTests/LlmServiceRegistrationTests/ExecutionOrchestratorTests.Provider_failure_fails_execution_and_escalates unit run passed 20/20; targeted PostgreSQL-backed Reliability/ResilienceFaultTests passed 2/2.
+# Qualification: unit tests use fake HTTP handlers and a fake TimeProvider (no live LLM endpoint); integration tests use MockSystems loopback /admin/faults outages with the real connector factory, ToolGateway, ExecutionOrchestrator and PostgreSQL 17 (Testcontainers) with a scripted-mock provider and synthetic seed data. LLM behaviour is verified with mock, scripted and fake-handler providers only; these are pipeline, resilience and guardrail results, not model quality or accuracy evidence.
+# Redaction: local usernames, hostname, absolute paths and secret-like values removed; no real endpoint credentials are present.
+=== dotnet clean (exit 0, summary) ===
+    0 Error(s)
+
+Time Elapsed 00:00:08.66
+
+=== dotnet build (exit 0, summary) ===
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:01:02.53
+
+=== dotnet test solution (exit 0, summary) ===
+Passed!  - Failed:     0, Passed:   498, Skipped:     0, Total:   498, Duration: 53 s - Triagent.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    86, Skipped:     0, Total:    86, Duration: 2 m 12 s - Triagent.IntegrationTests.dll (net10.0)
+
+=== targeted unit run (exit 0, summary) ===
+Passed!  - Failed:     0, Passed:    20, Skipped:     0, Total:    20, Duration: 7 s - Triagent.UnitTests.dll (net10.0)
+
+=== targeted integration run ResilienceFaultTests (exit 0, summary) ===
+Test Run Successful.
+Total tests: 2
+     Passed: 2
+
+Total time: 29.2966 Seconds

@@ -1052,6 +1052,9 @@ public sealed class ExecutionOrchestrator(
             if (string.Equals(result.FailureCode, LlmFailureCodes.InvalidOutput, StringComparison.Ordinal))
                 return LlmCallOutcome<T>.Failed(StepOutcome.Fail(ExecutionErrorCodes.LlmInvalidOutput,
                     "The LLM output remained invalid after the permitted repair attempts."));
+            if (string.Equals(result.FailureCode, LlmFailureCodes.ProviderUnavailable, StringComparison.Ordinal))
+                return LlmCallOutcome<T>.Failed(StepOutcome.Fail(ExecutionErrorCodes.ProviderUnavailable,
+                    "The LLM provider is unavailable."));
             var code = "llm_" + (string.IsNullOrWhiteSpace(result.FailureCode) ? "provider_error" : result.FailureCode);
             return LlmCallOutcome<T>.Failed(StepOutcome.Fail(code, "The LLM provider call failed."));
         }

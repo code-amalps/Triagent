@@ -19,6 +19,16 @@ public sealed class LlmOptions
     public int MaxRetries { get; set; } = 2;
     public int RetryBaseDelayMs { get; set; } = 200;
     public int TimeoutSeconds { get; set; } = 30;
+    public int CircuitBreakerFailureThreshold { get; set; } = 5;
+    public int CircuitBreakerBreakSeconds { get; set; } = 30;
+    public string? FallbackProvider { get; set; }
+    public string? FallbackBaseUrl { get; set; }
+    public string? FallbackApiKey { get; set; }
+    public string? FallbackModel { get; set; }
+    public string? FallbackEndpoint { get; set; }
+    public string? FallbackDeployment { get; set; }
+    public string? FallbackApiVersion { get; set; }
+    public bool FallbackUseEntraAuth { get; set; }
     public Dictionary<string, LlmModelPrice> Pricing { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public TimeSpan Timeout => TimeSpan.FromSeconds(TimeoutSeconds > 0 ? TimeoutSeconds : 30);
