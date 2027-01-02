@@ -40,7 +40,9 @@ Headers (all optional for the gateway to use):
 
 ## 4. Failure behaviour
 
-Timeouts, retries (max 2 on 5xx/timeouts), circuit breaker. If the gateway is down: executions escalate with an internal note (`provider_unavailable`); optional fallback provider via `Llm__FallbackProvider` (documented, off by default). Triagent writes its own `llm_calls` rows regardless of gateway logging, so the two systems can be cross-checked.
+Timeouts, retries (max 2 on 5xx/timeouts), circuit breaker. If the gateway is down: executions escalate with an internal note (`provider_unavailable`); optional fallback provider via `Llm__FallbackProvider` (documented, off by default). Triagent writes its own `llm_calls` rows regardless of gateway logging, so the two systems can be cross-checked; an HTTP retry inside the provider client is one billable call and records one `llm_calls` row/cost, never one per retry.
+
+**Fallback provider data flow:** when `Llm__FallbackProvider` is enabled, the fallback receives the *same* request content as the primary provider — the agent system prompt, the ticket-derived user payload (ticket subject/body, classification, lookup/customer/order/subscription fields, KB excerpts for the given purpose) and the `X-Correlation-Id`, `X-Triagent-Tenant`, `X-Triagent-Execution-Id`, `X-Triagent-Step`, `X-Triagent-Purpose` and prompt-version headers. Ticket content therefore leaves to a second provider; confirm that provider's data-processing terms before enabling fallback. Fallback is only attempted after transient primary failures (`provider_unavailable`/`provider_timeout`); non-transient errors and invalid output are never masked. **Circuit breaker state is per process:** it is kept in memory in the API or worker process that created the client, is not shared across replicas, and resets on restart.
 
 ## 5. Verification plan (when the gateway is ready)
 

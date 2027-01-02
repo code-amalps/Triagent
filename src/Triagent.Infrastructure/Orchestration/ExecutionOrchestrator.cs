@@ -75,6 +75,62 @@ public sealed class ExecutionOrchestrator(
     public Task<ExecutionRunResult> ResumeAsync(Guid executionId, CancellationToken cancellationToken = default) =>
         RunInternalAsync(executionId, cancellationToken);
 
+    public async Task<ExecutionRunResult?> FindByTicketAsync(Guid ticketId, string correlationId, CancellationToken cancellationToken = default)
+    {
+        RequireTenantId();
+        var execution = await db.Executions.AsNoTracking()
+            .Where(row => row.TicketId == ticketId && row.CorrelationId == correlationId)
+            .OrderByDescending(row => row.CreatedAt).ThenByDescending(row => row.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        return execution is null ? null : ToResult(execution);
+    }
+
+    public async Task<ExecutionRunResult> ReplayAsync(Guid executionId, CancellationToken cancellationToken = default)
+    {
+        RequireTenantId();
+        var execution = await db.Executions.SingleOrDefaultAsync(row => row.Id == executionId, cancellationToken)
+            ?? throw new InvalidOperationException("Execution not found for the current tenant.");
+        if (execution.Status != ExecutionStatuses.Failed)
+            return await RunInternalAsync(executionId, cancellationToken);
+
+        var steps = await db.ExecutionSteps.Where(row => row.ExecutionId == executionId).OrderBy(row => row.Seq).ToListAsync(cancellationToken);
+        if (steps.Count != ExecutionStepKinds.All.Count || !steps.Select(step => step.Kind).SequenceEqual(ExecutionStepKinds.All, StringComparer.Ordinal))
+            throw new InvalidOperationException("Execution steps are incomplete or out of order.");
+
+        var now = timeProvider.GetUtcNow();
+        var resetSteps = new List<object>();
+        foreach (var step in steps)
+        {
+            // Succeeded steps stay recorded and are not re-run. The failed step (with any partial output, such as
+            // completed tool-call results), skipped trailing steps and the terminal Finalize step are reset.
+            var shouldReset = step.Kind == ExecutionStepKinds.Finalize
+                ? step.Status is ExecutionStepStatuses.Succeeded or ExecutionStepStatuses.Failed or ExecutionStepStatuses.Running
+                : step.Status is ExecutionStepStatuses.Failed or ExecutionStepStatuses.Skipped or ExecutionStepStatuses.Running;
+            if (!shouldReset) continue;
+            resetSteps.Add(new { kind = step.Kind, seq = step.Seq, previousStatus = step.Status });
+            step.Status = ExecutionStepStatuses.Pending;
+            step.Error = null;
+            step.StartedAt = null;
+            step.EndedAt = null;
+            step.LatencyMs = null;
+        }
+
+        var ticket = await db.Tickets.SingleOrDefaultAsync(row => row.Id == execution.TicketId, cancellationToken);
+        if (ticket is not null)
+        {
+            ticket.Status = TicketStatusTriaging;
+            ticket.UpdatedAt = now;
+        }
+        execution.Status = ExecutionStatuses.Queued;
+        execution.Outcome = ExecutionOutcomes.None;
+        execution.Error = null;
+        execution.CompletedAt = null;
+        audit.Write(new AuditWriteRequest(AuditActorType.System, OrchestratorActor, "execution.replayed", "execution", execution.Id.ToString(),
+            execution.CorrelationId, execution.Id, Summary: Summary(new { previousStatus = ExecutionStatuses.Failed, resetSteps })));
+        await db.SaveChangesAsync(cancellationToken);
+        return await RunInternalAsync(executionId, cancellationToken);
+    }
+
     private async Task<ExecutionRunResult> RunInternalAsync(Guid executionId, CancellationToken cancellationToken)
     {
         RequireTenantId();
@@ -946,7 +1002,11 @@ public sealed class ExecutionOrchestrator(
     {
         try
         {
-            var result = await InvokeGatewayAsync(execution, toolName, args, phase, stepSeq, policy, cancellationToken);
+            // Housekeeping writes always carry an explicit deterministic key derived from the original execution,
+            // step, tool and arguments, so a retry or replay of the same terminal path can never duplicate the write.
+            var argsHash = ApprovalArgsHash.Compute(toolName, args);
+            var idempotencyKey = ToolGateway.ComputeIdempotencyKey(execution.TenantId, execution.Id, stepSeq, toolName, argsHash);
+            var result = await InvokeGatewayAsync(execution, toolName, args, phase, stepSeq, policy, cancellationToken, idempotencyKey);
             return new Dictionary<string, object?> { ["tool"] = toolName, ["status"] = result.Status, ["errorCode"] = result.ErrorCode };
         }
         catch (OperationCanceledException)

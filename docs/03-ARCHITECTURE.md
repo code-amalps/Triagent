@@ -85,7 +85,7 @@ sequenceDiagram
 | Tenant context | Resolve tenant from JWT claim `tid`; set ambient tenant for requests and jobs | Never from request body/query |
 | Auth | Dev JWT issuer + OIDC-ready validation | ADR-0007 |
 | Audit service | Append-only events | DB trigger blocks UPDATE/DELETE |
-| Job queue | `job_queue` table, `FOR UPDATE SKIP LOCKED`, lock expiry + heartbeat, backoff, dead-letter | `IJobQueue` allows a Service Bus adapter later |
+| Job queue | `job_queue` table, `FOR UPDATE SKIP LOCKED`, lock expiry + heartbeat, backoff, dead-letter, bounded replay | `IJobQueue` allows a Service Bus adapter later |
 | Orchestrator | Deterministic state machine over persisted steps; resumable | `06` |
 | LLM adapter | `ILlmClient`; providers: HeuristicMock, ScriptedMock, OpenAiCompatible, AzureOpenAi | `12` |
 | Tool registry | Code-defined tools: schema, risk, connector | `06` §4 |
@@ -96,7 +96,7 @@ sequenceDiagram
 | Realtime | SignalR hub `/hubs/executions` | events `ExecutionUpdated`, `ApprovalRequested` |
 | Telemetry | Serilog (JSON) + OpenTelemetry traces/metrics | correlation ID as baggage |
 
-`PostgresJobQueue` claims due jobs atomically with `FOR UPDATE SKIP LOCKED`, stores an expiring worker lease, and increments the attempt count. A worker heartbeats long-running leases and can complete or fail only a still-owned lease. Failures use capped exponential backoff with jitter; exhausted jobs and max-attempt expired leases move to `DeadLetter`. A reclaimed expired lease increments attempts so concurrent workers cannot process the same unexpired claim.
+`PostgresJobQueue` claims due jobs atomically with `FOR UPDATE SKIP LOCKED`, stores an expiring worker lease, and increments the attempt count. A worker heartbeats long-running leases and can complete or fail only a still-owned lease. Failures use capped exponential backoff with jitter; exhausted jobs and max-attempt expired leases move to `DeadLetter`. A reclaimed expired lease increments attempts so concurrent workers cannot process the same unexpired claim. Admin endpoints `GET /admin/jobs` (status filter, pagination, includes dead-letter rows) and `POST /admin/jobs/{id}/replay` (only `DeadLetter`/`Failed`, bounded by `max_replays`, audited as `job.replayed`) back the Admin Jobs page; replays requeue the job, attach the original execution, and resume from persisted step outputs and deterministic idempotency keys so completed write actions and recorded LLM costs are never repeated.
 
 ## 5. Configuration (representative keys)
 
@@ -121,6 +121,8 @@ sequenceDiagram
 | `Seed__DemoData` | Seed demo tenants/users | `true` Development only |
 | `Connectors__AllowPrivateNetworks` | SSRF guard bypass | `true` in compose, `false` otherwise |
 | `Resilience__ConnectorCircuitBreakerFailureThreshold`, `Resilience__ConnectorCircuitBreakerBreakSeconds`, `Resilience__ConnectorRetryBaseDelayMs` | Per-connector-kind circuit breaker and jittered exponential retry backoff (connector calls cap at 3 total attempts) | 5 / 30 / 100 |
+
+Resilience state is **per process**: circuit breaker state lives in memory in the API or worker process that created the client, is not shared across replicas, and resets on restart. The optional fallback provider (`Llm__FallbackProvider`, off by default) receives the **same request content** as the primary provider — system prompt, ticket-derived user payload (ticket subject/body, classification, customer/order fields, KB excerpts) and correlation/tenant/execution/purpose headers — so enabling it sends ticket content to a second provider; confirm its data-processing terms first. LLM provider HTTP retries record a single `llm_calls` row and cost per logical call.
 
 All secrets come from environment/Key Vault, never from committed files.
 

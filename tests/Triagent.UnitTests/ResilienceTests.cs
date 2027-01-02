@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Shouldly;
 using Triagent.Application.Connectors;
@@ -8,6 +9,7 @@ using Triagent.Application.Orchestration;
 using Triagent.Infrastructure.Connectors;
 using Triagent.Infrastructure.Llm;
 using Triagent.Infrastructure.Resilience;
+using Triagent.Worker;
 using Xunit;
 
 namespace Triagent.UnitTests;
@@ -70,6 +72,111 @@ public sealed class ResilienceTests
         breaker.TryEnter(out _).ShouldBeTrue();
         breaker.Abandon();
         breaker.TryEnter(out _).ShouldBeTrue("an abandoned trial releases the half-open permit");
+    }
+
+    [Fact]
+    public async Task Circuit_breaker_half_open_admits_exactly_one_concurrent_probe()
+    {
+        var time = new RecordingResilienceTimeProvider(Start);
+        var breaker = new CircuitBreaker("llm:concurrent", new CircuitBreakerOptions(1, TimeSpan.FromSeconds(30)), time);
+        breaker.TryEnter(out _).ShouldBeTrue();
+        breaker.RecordFailure();
+        breaker.State.ShouldBe(CircuitState.Open);
+
+        time.Advance(TimeSpan.FromSeconds(30));
+        const int callers = 16;
+        using var barrier = new Barrier(callers);
+        var tasks = Enumerable.Range(0, callers).Select(index => Task.Run(() =>
+        {
+            barrier.SignalAndWait(TimeSpan.FromSeconds(10));
+            return breaker.TryEnter(out _);
+        })).ToArray();
+        var admitted = await Task.WhenAll(tasks);
+        admitted.Count(entered => entered).ShouldBe(1, "exactly one concurrent call may be admitted as the half-open probe");
+
+        // The in-flight probe failed: the breaker reopens for a full cooldown and admits nothing.
+        breaker.RecordFailure();
+        breaker.State.ShouldBe(CircuitState.Open);
+        breaker.TryEnter(out var retryAfter).ShouldBeFalse();
+        retryAfter.ShouldBe(TimeSpan.FromSeconds(30));
+
+        // After the next cooldown one probe is admitted again; success closes the circuit.
+        time.Advance(TimeSpan.FromSeconds(30));
+        breaker.TryEnter(out _).ShouldBeTrue();
+        breaker.TryEnter(out _).ShouldBeFalse();
+        breaker.RecordSuccess();
+        breaker.State.ShouldBe(CircuitState.Closed);
+    }
+
+    [Fact]
+    public void Retry_budgets_are_bounded_and_worker_heartbeat_renewal_is_validated()
+    {
+        var llmDefault = RetryBudget.WorstCaseLlmCall(OpenAiOptions(maxRetries: 2, baseDelayMs: 200, timeoutSeconds: 30));
+        // 4 attempts (initial + 2 retries + schema fallback) * 30s timeout + max jittered backoff (250ms + 500ms).
+        llmDefault.ShouldBe(TimeSpan.FromSeconds(120) + TimeSpan.FromMilliseconds(750));
+        llmDefault.ShouldBeGreaterThan(WorkerLeasePolicy.Default.LeaseDuration,
+            "the default worst-case LLM call exceeds one 2m lease, so the worker must renew the lease by heartbeat");
+        WorkerLeasePolicy.Default.RenewsLeaseBeforeExpiry.ShouldBeTrue();
+        WorkerLeasePolicy.Default.HeartbeatInterval.ShouldBeLessThan(WorkerLeasePolicy.Default.LeaseDuration);
+
+        var connectorDefault = RetryBudget.WorstCaseConnectorCall(new ConnectorOptions(
+            "crm", new Uri("https://connector.example.test/"), TimeSpan.FromSeconds(10), MaxRetries: 2, RetryBaseDelayMs: 100));
+        // 3 attempts * 10s timeout + max jittered backoff (150ms + 300ms).
+        connectorDefault.ShouldBe(TimeSpan.FromSeconds(30) + TimeSpan.FromMilliseconds(450));
+        connectorDefault.ShouldBeLessThan(TimeSpan.FromHours(1));
+
+        Should.Throw<InvalidOperationException>(() => WorkerLeasePolicy.Validate(
+            new WorkerLeasePolicy(TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1))))
+            .Message.ShouldContain("shorter than the lease duration");
+        Should.Throw<InvalidOperationException>(() => WorkerLeasePolicy.Validate(
+            new WorkerLeasePolicy(TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(1))))
+            .Message.ShouldContain("shorter than the lease duration");
+        WorkerLeasePolicy.Validate(new WorkerLeasePolicy(TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(1)))
+            .RenewsLeaseBeforeExpiry.ShouldBeTrue();
+        Should.Throw<InvalidOperationException>(() => WorkerLeasePolicy.Validate(
+            new WorkerLeasePolicy(TimeSpan.FromHours(2), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1))))
+            .Message.ShouldContain("no longer than one hour");
+        Should.Throw<InvalidOperationException>(() => WorkerLeasePolicy.Validate(
+            new WorkerLeasePolicy(TimeSpan.FromMinutes(2), TimeSpan.Zero, TimeSpan.FromSeconds(1))))
+            .Message.ShouldContain("heartbeat interval must be positive");
+
+        var configured = WorkerLeasePolicy.FromConfiguration(new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Worker:LeaseSeconds"] = "90", ["Worker:HeartbeatSeconds"] = "20", ["Worker:PollSeconds"] = "2" }).Build());
+        configured.LeaseDuration.ShouldBe(TimeSpan.FromSeconds(90));
+        configured.HeartbeatInterval.ShouldBe(TimeSpan.FromSeconds(20));
+        configured.PollInterval.ShouldBe(TimeSpan.FromSeconds(2));
+
+        var invalidConfiguration = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Worker:LeaseSeconds"] = "120", ["Worker:HeartbeatSeconds"] = "90" }).Build();
+        Should.Throw<InvalidOperationException>(() => WorkerLeasePolicy.FromConfiguration(invalidConfiguration))
+            .Message.ShouldContain("shorter than the lease duration");
+        var zeroHeartbeat = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Worker:HeartbeatSeconds"] = "0" }).Build();
+        Should.Throw<InvalidOperationException>(() => WorkerLeasePolicy.FromConfiguration(zeroHeartbeat))
+            .Message.ShouldContain("between 1 and 86400");
+    }
+
+    [Fact]
+    public async Task Structured_service_records_one_llm_call_and_cost_when_an_http_retry_succeeds()
+    {
+        var handler = new RecordingHttpHandler()
+            .EnqueueStatus(HttpStatusCode.ServiceUnavailable, """{"error":"down"}""")
+            .EnqueueJson(LlmTestHelpers.OpenAiResponse(LlmTestHelpers.ValidClassificationJson, promptTokens: 10, completionTokens: 5));
+        var options = OpenAiOptions(maxRetries: 1, baseDelayMs: 0);
+        options.Pricing["gpt-test"] = new LlmModelPrice { InputPerMillionUsd = 1_000_000m, OutputPerMillionUsd = 2_000_000m };
+        var client = new OpenAiCompatibleLlmClient(new HttpClient(handler), options, TimeProvider.System);
+        var recorder = new RecordingLlmCallRecorder();
+        var service = LlmTestHelpers.CreateService(client, recorder, options);
+
+        var result = await service.CompleteAsync<LlmClassification>(LlmTestHelpers.ClassificationRequest());
+
+        result.Success.ShouldBeTrue();
+        handler.Requests.Count.ShouldBe(2, "the transient HTTP failure was retried once inside the provider client");
+        var record = recorder.Records.ShouldHaveSingleItem("a retried HTTP call is one billable LLM call, never two cost records");
+        record.Status.ShouldBe(LlmCallStatuses.Ok);
+        record.PromptTokens.ShouldBe(10);
+        record.CompletionTokens.ShouldBe(5);
+        record.CostUsd.ShouldBe(20m);
     }
 
     [Fact]
@@ -335,13 +442,13 @@ public sealed class ResilienceTests
         events.ShouldContain(row => row.Action == "execution.failed" && row.Reason == "provider_unavailable");
     }
 
-    private static LlmOptions OpenAiOptions(int maxRetries = 0, int baseDelayMs = 0, int threshold = 5, int breakSeconds = 30) => new()
+    private static LlmOptions OpenAiOptions(int maxRetries = 0, int baseDelayMs = 0, int threshold = 5, int breakSeconds = 30, int timeoutSeconds = 5) => new()
     {
         Provider = LlmProviders.OpenAiCompatible,
         BaseUrl = "https://llm.example.test/v1/",
         ApiKey = "test-key",
         Model = "gpt-test",
-        TimeoutSeconds = 5,
+        TimeoutSeconds = timeoutSeconds,
         MaxRetries = maxRetries,
         RetryBaseDelayMs = baseDelayMs,
         CircuitBreakerFailureThreshold = threshold,

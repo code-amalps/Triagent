@@ -90,8 +90,8 @@ Webhook JSON body: `{ "externalId": "helpdesk-ticket-123", "subject": "...", "bo
 | GET | `/audit-events/export?format=csv` | V | same filters |
 | GET | `/analytics/summary?from=&to=` | V | counts by outcome, rates, latency p50/p95, tokens, cost, blocked actions |
 | GET | `/analytics/timeseries?metric=&interval=` | V | |
-| GET | `/admin/jobs?status=` | Ad | includes dead-letter |
-| POST | `/admin/jobs/{id}/replay` | Ad | only DeadLetter/Failed; audited |
+| GET | `/admin/jobs?status=&page=&pageSize=` | Ad | Admin; tenant-scoped newest-first; status validated; includes dead-letter |
+| POST | `/admin/jobs/{id}/replay` | Ad | Admin; only DeadLetter/Failed; requeues for replay up to `max_replays` (409 at limit); audited as `job.replayed` |
 | GET | `/health/live`, `/health/ready` | anon | ready checks DB + migrations |
 
 ### Realtime

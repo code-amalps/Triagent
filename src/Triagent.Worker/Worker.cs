@@ -6,13 +6,29 @@ using Triagent.Infrastructure.Telemetry;
 
 namespace Triagent.Worker;
 
-public sealed class Worker(IServiceScopeFactory scopeFactory, ILogger<Worker> logger, TimeProvider timeProvider,
-    TriagentTelemetry telemetry) : BackgroundService
+public sealed class Worker : BackgroundService
 {
-    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(30);
+    private readonly IServiceScopeFactory scopeFactory;
+    private readonly ILogger<Worker> logger;
+    private readonly TimeProvider timeProvider;
+    private readonly TriagentTelemetry telemetry;
+    private readonly TimeSpan LeaseDuration;
+    private readonly TimeSpan PollInterval;
+    private readonly TimeSpan HeartbeatInterval;
     private readonly string workerId = $"worker-{Guid.CreateVersion7():N}";
+
+    public Worker(IServiceScopeFactory scopeFactory, ILogger<Worker> logger, TimeProvider timeProvider,
+        TriagentTelemetry telemetry, WorkerLeasePolicy? leasePolicy = null)
+    {
+        this.scopeFactory = scopeFactory;
+        this.logger = logger;
+        this.timeProvider = timeProvider;
+        this.telemetry = telemetry;
+        var policy = WorkerLeasePolicy.Validate(leasePolicy ?? WorkerLeasePolicy.Default);
+        LeaseDuration = policy.LeaseDuration;
+        HeartbeatInterval = policy.HeartbeatInterval;
+        PollInterval = policy.PollInterval;
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

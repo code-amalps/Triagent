@@ -156,6 +156,16 @@ public interface IExecutionOrchestrator
     Task<ExecutionRunResult> RunAsync(Guid executionId, CancellationToken cancellationToken = default);
 
     Task<ExecutionRunResult> ResumeAsync(Guid executionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Finds the most recent execution already created for a ticket and correlation id, if any.</summary>
+    Task<ExecutionRunResult?> FindByTicketAsync(Guid ticketId, string correlationId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Replays an execution from its recorded step results and idempotency keys: a Failed execution is reset
+    /// from its failed step (completed steps and completed write actions are preserved), while non-Failed
+    /// statuses behave like <see cref="RunAsync"/>.
+    /// </summary>
+    Task<ExecutionRunResult> ReplayAsync(Guid executionId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

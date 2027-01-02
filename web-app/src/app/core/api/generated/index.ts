@@ -7,6 +7,7 @@ export { RequestBuilder } from './request-builder';
 export type { StrictHttpResponse } from './strict-http-response';
 export { Api } from './api';
 
+export type { AdminJobResponse } from './models/admin-job-response';
 export type { AgentRequest } from './models/agent-request';
 export type { AgentResponse } from './models/agent-response';
 export type { ApprovalDetailResponse } from './models/approval-detail-response';
@@ -31,6 +32,7 @@ export type { LlmCallsSummaryResponse } from './models/llm-calls-summary-respons
 export type { LlmCallSummaryResponse } from './models/llm-call-summary-response';
 export type { LoginRequest } from './models/login-request';
 export type { LoginResponse } from './models/login-response';
+export type { PageResultOfAdminJobResponse } from './models/page-result-of-admin-job-response';
 export type { PageResultOfAgentResponse } from './models/page-result-of-agent-response';
 export type { PageResultOfApprovalResponse } from './models/page-result-of-approval-response';
 export type { PageResultOfExecutionResponse } from './models/page-result-of-execution-response';
@@ -130,6 +132,10 @@ export type { ApprovalsIdApprovePost$Params as ApprovalsIdApprovePost$Params } f
 export { approvalsIdApprovePost as approvalsIdApprovePost } from './fn/triagent-api/approvals-id-approve-post';
 export type { ApprovalsIdRejectPost$Params as ApprovalsIdRejectPost$Params } from './fn/triagent-api/approvals-id-reject-post';
 export { approvalsIdRejectPost as approvalsIdRejectPost } from './fn/triagent-api/approvals-id-reject-post';
+export type { AdminJobsGet$Params as AdminJobsGet$Params } from './fn/triagent-api/admin-jobs-get';
+export { adminJobsGet as adminJobsGet } from './fn/triagent-api/admin-jobs-get';
+export type { AdminJobsIdReplayPost$Params as AdminJobsIdReplayPost$Params } from './fn/triagent-api/admin-jobs-id-replay-post';
+export { adminJobsIdReplayPost as adminJobsIdReplayPost } from './fn/triagent-api/admin-jobs-id-replay-post';
 export type { ConnectorsGet$Params as ConnectorsGet$Params } from './fn/triagent-api/connectors-get';
 export { connectorsGet as connectorsGet } from './fn/triagent-api/connectors-get';
 export type { ConnectorsPost$Params as ConnectorsPost$Params } from './fn/triagent-api/connectors-post';

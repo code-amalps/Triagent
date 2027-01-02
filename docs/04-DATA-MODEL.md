@@ -46,8 +46,10 @@ Trigger `audit_events_no_mutation` raises on UPDATE/DELETE. Index `(tenant_id, o
 `id, tenant_id, key text, tool_name, args_hash, status (InProgress|Succeeded|Failed), response jsonb null, created_at, completed_at` — unique `(tenant_id, key)`.
 
 ### job_queue
-`id, tenant_id, type (RunExecution|ResumeExecution|ExpireApprovals|Other), payload jsonb, status (Queued|Running|Succeeded|Failed|DeadLetter), run_after timestamptz, attempts int, max_attempts int (5), locked_by text null, locked_until timestamptz null, last_error text null, correlation_id, created_at, completed_at, dead_lettered_at`
+`id, tenant_id, type (RunExecution|ResumeExecution|ExpireApprovals|Other), payload jsonb, status (Queued|Running|Succeeded|Failed|DeadLetter), run_after timestamptz, attempts int, max_attempts int (5), replay_count int (0), max_replays int (3), last_replay_at timestamptz null, execution_id uuid null (FK executions(id) ON DELETE SET NULL), locked_by text null, locked_until timestamptz null, last_error text null, correlation_id, created_at, completed_at, dead_lettered_at`
+Index `(tenant_id, status, created_at desc)`, `(execution_id)`; checks `replay_count >= 0 AND replay_count <= max_replays` and `max_replays BETWEEN 1 AND 20`.
 Claim query: `... WHERE status='Queued' AND run_after <= now() ORDER BY run_after FOR UPDATE SKIP LOCKED LIMIT n`; also reclaim `Running` rows with `locked_until < now()`.
+Replay (Admin, `DeadLetter` or `Failed` only, up to `max_replays`): resets `status='Queued'`, `attempts=0`, `run_after=now()`, clears locks/`completed_at`/`dead_lettered_at`, increments `replay_count`, sets `last_replay_at`, and preserves `last_error`, `correlation_id` and `execution_id` (attached by the worker so a replay resumes the same execution, recorded step results and idempotency keys instead of starting a new run).
 
 ### llm_calls
 `id, tenant_id, execution_id, step_id, purpose (classify|plan|compose|eval), provider, model, prompt_version, prompt_tokens, completion_tokens, cost_usd, latency_ms, status (Ok|InvalidOutput|Error), prompt_redacted_hash, prompt_text null, response_text null, created_at`

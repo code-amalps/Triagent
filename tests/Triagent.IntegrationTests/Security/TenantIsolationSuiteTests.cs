@@ -170,7 +170,8 @@ public sealed class TenantIsolationSuiteTests
             ["/tickets/{id}"] = tenantATicketId,
             ["/executions/{id}"] = tenantAExecutionId,
             ["/approvals/{id}"] = tenantAApprovalId,
-            ["/connectors/{id}"] = tenantAConnectorId
+            ["/connectors/{id}"] = tenantAConnectorId,
+            ["/admin/jobs/{id}"] = Guid.CreateVersion7()
         };
         var allTenantAIds = tenantAIds.Values.Append(tenantA.Id).Append(tenantAAuditId).ToArray();
         var before = await SnapshotTenantAsync(dbOptions, tenantScope, tenantA.Id);
@@ -440,6 +441,16 @@ public sealed class TenantIsolationSuiteTests
                     valid.StatusCode.ShouldBe(HttpStatusCode.Accepted, $"{operation} response: {validBody}");
                     validBody.ShouldContain("TENANT-B-WEBHOOK-001");
                     AssertNoTenantAData(validBody, allTenantAIds, operation);
+                    break;
+                }
+                case "GET /admin/jobs":
+                {
+                    using var response = await clientB.GetAsync("/admin/jobs?status=DeadLetter");
+                    var body = await response.Content.ReadAsStringAsync();
+                    response.StatusCode.ShouldBe(HttpStatusCode.OK, $"{operation} response: {body}");
+                    using var document = JsonDocument.Parse(body);
+                    document.RootElement.GetProperty("total").GetInt32().ShouldBe(0);
+                    AssertNoTenantAData(body, allTenantAIds, operation);
                     break;
                 }
                 default:
@@ -1198,6 +1209,15 @@ internal sealed class IsolationRecordingJobQueue : IJobQueue
 
     public Task<JobFailureResult?> FailAsync(Guid jobId, string workerId, string safeErrorCode, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("The isolation API host records jobs only.");
+
+    public Task<JobPage> ListAsync(Guid tenantId, string? status, int page, int pageSize, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new JobPage([], 0, page, pageSize));
+
+    public Task<JobReplayResult> ReplayAsync(Guid tenantId, Guid jobId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(JobReplayResult.NotFound());
+
+    public Task<bool> AttachExecutionAsync(Guid jobId, Guid tenantId, Guid executionId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(false);
 }
 
 internal sealed class IsolationPublicDnsResolver : IConnectorDnsResolver
@@ -1257,6 +1277,15 @@ internal sealed class IsolationRecordingOrchestrator(ITenantContext tenantContex
     public Task<ExecutionRunResult> ResumeAsync(Guid executionId, CancellationToken cancellationToken = default)
     {
         calls.Calls.Add(("ResumeAsync", executionId, tenantContext.TenantId));
+        return Task.FromResult(Result(executionId, Guid.Empty));
+    }
+
+    public Task<ExecutionRunResult?> FindByTicketAsync(Guid ticketId, string correlationId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<ExecutionRunResult?>(null);
+
+    public Task<ExecutionRunResult> ReplayAsync(Guid executionId, CancellationToken cancellationToken = default)
+    {
+        calls.Calls.Add(("ReplayAsync", executionId, tenantContext.TenantId));
         return Task.FromResult(Result(executionId, Guid.Empty));
     }
 

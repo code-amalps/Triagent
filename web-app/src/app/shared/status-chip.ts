@@ -6,7 +6,7 @@ const tones: Readonly<Record<string, StatusTone>> = {
   Enabled: 'good', Active: 'good', Resolved: 'good', Succeeded: 'good', Approved: 'good', Completed: 'good', Sent: 'good',
   AwaitingApproval: 'warning', Triaging: 'warning', Paused: 'warning', Abstained: 'warning', Pending: 'warning',
   Queued: 'warning', Expired: 'warning', Reconnecting: 'warning',
-  Inactive: 'danger', Escalated: 'danger', Failed: 'danger', Rejected: 'danger',
+  Inactive: 'danger', Escalated: 'danger', Failed: 'danger', DeadLetter: 'danger', Rejected: 'danger',
   Running: 'info', New: 'info', Connecting: 'info',
   Cancelled: 'neutral', Skipped: 'neutral', Superseded: 'neutral', None: 'neutral', Disconnected: 'neutral',
 };

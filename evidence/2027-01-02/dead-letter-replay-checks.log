@@ -1,0 +1,29 @@
+# M5-S04 - Dead-letter and replay (+ M5-S03 hardening): local check verification
+# UTC timestamp: 2027-01-02 06:25:30Z
+# Commands: ./scripts/check-openapi.ps1 -NoBuild; ./scripts/check-mock-systems-openapi.ps1 -NoBuild; ./scripts/check-tracker.ps1; cd web-app; npm run api:gen; npm test; npm run build; npm audit --audit-level=high; shared README/STATUS Verification status byte-equality; UTF-8 no-BOM/LF and redaction scans
+# Result: API OpenAPI drift check passed; MockSystems OpenAPI drift check passed; tracker check passed (66 stories match; checked stories are logged; verified gates link to evidence); web-app typed client regenerated for /admin/jobs and /admin/jobs/{id}/replay, npm test passed 65 tests across 13 files (8 new AdminJobsPage tests), production build succeeded (initial bundle 369.46 kB, lazy admin-jobs-page 15.23 kB raw / 4.54 kB transfer), npm audit found 0 vulnerabilities; README and STATUS shared Verification status section byte-identical (22406 characters); all changed/new tracker, source and evidence files are UTF-8 without BOM and LF; evidence redaction scan clean. Compose/Playwright smoke was not rerun because no runtime Compose behaviour, connector contract or E2E flow changed; only the new Admin jobs page was verified by Angular unit tests and build.
+# Qualification: no release gate status changed in M5-S04; G6 still awaits the M6-S02 eval harness and M3-S09 live-provider smoke still awaits owner opt-in/credentials/spend cap. LLM behaviour is verified with mock and scripted providers only; frontend tests use HttpTestingController fakes.
+# Redaction: local usernames, hostname, absolute paths and secret-like values removed; no real endpoint credentials are present.
+=== check-openapi -NoBuild (exit 0) ===
+OpenAPI drift check passed.
+
+=== check-mock-systems-openapi -NoBuild (exit 0) ===
+MockSystems OpenAPI drift check passed.
+
+=== check-tracker (exit 0) ===
+Tracker check passed: 66 stories match; checked stories are logged; verified gates link to evidence.
+
+=== web-app api:gen / build / test / audit (exit 0) ===
+api:gen: regenerated typed client including admin-jobs-get, admin-jobs-id-replay-post, AdminJobResponse and PageResultOfAdminJobResponse.
+npm test: Test Files 13 passed (13); Tests 65 passed (65).
+npm run build: Application bundle generation complete. Initial total 369.46 kB | 93.69 kB transfer. Lazy chunk admin-jobs-page 15.23 kB raw | 4.54 kB transfer.
+npm audit --audit-level=high: found 0 vulnerabilities.
+
+=== shared README/STATUS Verification status section ===
+shared_section_equal=True readme_len=22406 status_len=22406
+
+=== BOM/LF scan ===
+all changed/new source, tracker and evidence files are UTF-8 without BOM and LF (50 files checked, including generated migration/designer/snapshot, generated Angular client, README.md, STATUS.md, PROGRESS_LOG.md and evidence/2027-01-02 logs)
+
+=== redaction scan evidence/2027-01-02 ===
+clean

@@ -54,6 +54,7 @@ public sealed class PostgresJobQueue(TriagentDbContext db, TimeProvider timeProv
         try
         {
             await using var command = connection.CreateCommand();
+            command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
             command.CommandText = """
                 WITH expired AS (
                     SELECT id FROM job_queue
@@ -75,9 +76,9 @@ public sealed class PostgresJobQueue(TriagentDbContext db, TimeProvider timeProv
                     locked_until = @locked_until, attempts = job.attempts + 1
                 FROM candidate WHERE job.id = candidate.id
                 RETURNING job.id, job.tenant_id, job.type, job.payload::text, job.correlation_id,
-                    job.attempts, job.max_attempts, job.locked_until
+                    job.attempts, job.max_attempts, job.locked_until, job.replay_count
                 )
-                SELECT id, tenant_id, type, payload, correlation_id, attempts, max_attempts, locked_until FROM claimed;
+                SELECT id, tenant_id, type, payload, correlation_id, attempts, max_attempts, locked_until, replay_count FROM claimed;
                 """;
             Add(command, "now", now, DbType.DateTimeOffset);
             Add(command, "worker_id", workerId, DbType.String);
@@ -85,7 +86,7 @@ public sealed class PostgresJobQueue(TriagentDbContext db, TimeProvider timeProv
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             if (!await reader.ReadAsync(cancellationToken)) return null;
             return new JobLease(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3),
-                reader.GetString(4), reader.GetInt32(5), reader.GetInt32(6), reader.GetFieldValue<DateTimeOffset>(7));
+                reader.GetString(4), reader.GetInt32(5), reader.GetInt32(6), reader.GetFieldValue<DateTimeOffset>(7), reader.GetInt32(8));
         }
         finally { if (openedHere) await connection.CloseAsync(); }
     }
@@ -147,7 +148,7 @@ public sealed class PostgresJobQueue(TriagentDbContext db, TimeProvider timeProv
                     dead_lettered_at = CASE WHEN @dead_lettered THEN @now ELSE NULL END
                 WHERE id = @id
                 """;
-            Add(update, "status", deadLettered ? "DeadLetter" : "Queued", DbType.String);
+            Add(update, "status", deadLettered ? JobQueueStatuses.DeadLetter : JobQueueStatuses.Queued, DbType.String);
             Add(update, "run_after", retryAt, DbType.DateTimeOffset);
             Add(update, "error_code", safeErrorCode, DbType.String);
             Add(update, "dead_lettered", deadLettered, DbType.Boolean);
@@ -160,6 +161,193 @@ public sealed class PostgresJobQueue(TriagentDbContext db, TimeProvider timeProv
         finally { if (openedHere) await connection.CloseAsync(); }
     }
 
+    public async Task<JobPage> ListAsync(Guid tenantId, string? status, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        if (tenantId == Guid.Empty) throw new ArgumentException("A job tenant id is required.", nameof(tenantId));
+        if (status is not null && !JobQueueStatuses.All.Contains(status, StringComparer.Ordinal))
+            throw new ArgumentException("The job status filter is not supported.", nameof(status));
+        if (page < 1) throw new ArgumentOutOfRangeException(nameof(page));
+        if (pageSize is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(pageSize));
+        if (page > int.MaxValue / pageSize) throw new ArgumentOutOfRangeException(nameof(page));
+
+        var connection = db.Database.GetDbConnection();
+        var openedHere = await OpenAsync(connection, cancellationToken);
+        try
+        {
+            var transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+            var filter = status is null ? "" : "\n    AND status = @status";
+            int total;
+            await using (var count = connection.CreateCommand())
+            {
+                count.Transaction = transaction;
+                count.CommandText = "SELECT COUNT(*) FROM job_queue WHERE tenant_id = @tenant_id" + filter;
+                Add(count, "tenant_id", tenantId, DbType.Guid);
+                if (status is not null) Add(count, "status", status, DbType.String);
+                total = Convert.ToInt32(await count.ExecuteScalarAsync(cancellationToken));
+            }
+
+            var items = new List<JobRecord>();
+            await using (var select = connection.CreateCommand())
+            {
+                select.Transaction = transaction;
+                select.CommandText = """
+                    SELECT id, type, status, execution_id, correlation_id, attempts, max_attempts, replay_count, max_replays,
+                        run_after, created_at, completed_at, dead_lettered_at, last_replay_at, locked_until, last_error
+                    FROM job_queue
+                    WHERE tenant_id = @tenant_id
+                    """ + filter + """
+
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT @limit OFFSET @offset
+                    """;
+                Add(select, "tenant_id", tenantId, DbType.Guid);
+                if (status is not null) Add(select, "status", status, DbType.String);
+                Add(select, "limit", pageSize, DbType.Int32);
+                Add(select, "offset", (page - 1) * pageSize, DbType.Int32);
+                await using var reader = await select.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken)) items.Add(ReadJobRecord(reader));
+            }
+            return new JobPage(items, total, page, pageSize);
+        }
+        finally { if (openedHere) await connection.CloseAsync(); }
+    }
+
+    public async Task<JobReplayResult> ReplayAsync(Guid tenantId, Guid jobId, CancellationToken cancellationToken = default)
+    {
+        if (tenantId == Guid.Empty) throw new ArgumentException("A job tenant id is required.", nameof(tenantId));
+        if (jobId == Guid.Empty) throw new ArgumentException("A job id is required.", nameof(jobId));
+
+        var connection = db.Database.GetDbConnection();
+        var openedHere = await OpenAsync(connection, cancellationToken);
+        DbTransaction? localTransaction = null;
+        try
+        {
+            var activeTransaction = db.Database.CurrentTransaction?.GetDbTransaction();
+            if (activeTransaction is null)
+            {
+                localTransaction = await connection.BeginTransactionAsync(cancellationToken);
+                activeTransaction = localTransaction;
+            }
+
+            JobRecord? current;
+            await using (var select = connection.CreateCommand())
+            {
+                select.Transaction = activeTransaction;
+                select.CommandText = """
+                    SELECT id, type, status, execution_id, correlation_id, attempts, max_attempts, replay_count, max_replays,
+                        run_after, created_at, completed_at, dead_lettered_at, last_replay_at, locked_until, last_error
+                    FROM job_queue
+                    WHERE id = @id AND tenant_id = @tenant_id
+                    FOR UPDATE
+                    """;
+                Add(select, "id", jobId, DbType.Guid);
+                Add(select, "tenant_id", tenantId, DbType.Guid);
+                await using (var reader = await select.ExecuteReaderAsync(cancellationToken))
+                {
+                    current = await reader.ReadAsync(cancellationToken) ? ReadJobRecord(reader) : null;
+                }
+            }
+            if (current is null)
+            {
+                if (localTransaction is not null) await localTransaction.CommitAsync(cancellationToken);
+                return JobReplayResult.NotFound();
+            }
+
+            if (!JobQueueStatuses.Replayable.Contains(current.Status, StringComparer.Ordinal))
+            {
+                if (localTransaction is not null) await localTransaction.CommitAsync(cancellationToken);
+                return new JobReplayResult(JobReplayOutcome.InvalidState, current, current.Status, current.Attempts,
+                    current.ReplayCount, current.LastError, current.DeadLetteredAt);
+            }
+
+            if (current.ReplayCount >= current.MaxReplays)
+            {
+                if (localTransaction is not null) await localTransaction.CommitAsync(cancellationToken);
+                return new JobReplayResult(JobReplayOutcome.ReplayLimitReached, current, current.Status, current.Attempts,
+                    current.ReplayCount, current.LastError, current.DeadLetteredAt);
+            }
+
+            var now = timeProvider.GetUtcNow();
+            await using (var update = connection.CreateCommand())
+            {
+                update.Transaction = activeTransaction;
+                update.CommandText = """
+                    UPDATE job_queue SET status = 'Queued', attempts = 0, run_after = @now, locked_by = NULL,
+                        locked_until = NULL, completed_at = NULL, dead_lettered_at = NULL,
+                        replay_count = replay_count + 1, last_replay_at = @now
+                    WHERE id = @id AND tenant_id = @tenant_id
+                    """;
+                Add(update, "now", now, DbType.DateTimeOffset);
+                Add(update, "id", jobId, DbType.Guid);
+                Add(update, "tenant_id", tenantId, DbType.Guid);
+                await update.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            if (localTransaction is not null) await localTransaction.CommitAsync(cancellationToken);
+            var replayed = current with
+            {
+                Status = JobQueueStatuses.Queued,
+                Attempts = 0,
+                ReplayCount = current.ReplayCount + 1,
+                RunAfter = now,
+                CompletedAt = null,
+                DeadLetteredAt = null,
+                LastReplayAt = now,
+                LockedUntil = null
+            };
+            return new JobReplayResult(JobReplayOutcome.Replayed, replayed, current.Status, current.Attempts,
+                current.ReplayCount, current.LastError, current.DeadLetteredAt);
+        }
+        finally
+        {
+            if (localTransaction is not null) await localTransaction.DisposeAsync();
+            if (openedHere) await connection.CloseAsync();
+        }
+    }
+
+    public async Task<bool> AttachExecutionAsync(Guid jobId, Guid tenantId, Guid executionId, CancellationToken cancellationToken = default)
+    {
+        if (jobId == Guid.Empty) throw new ArgumentException("A job id is required.", nameof(jobId));
+        if (tenantId == Guid.Empty) throw new ArgumentException("A job tenant id is required.", nameof(tenantId));
+        if (executionId == Guid.Empty) throw new ArgumentException("An execution id is required.", nameof(executionId));
+
+        var connection = db.Database.GetDbConnection();
+        var openedHere = await OpenAsync(connection, cancellationToken);
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+            command.CommandText = """
+                UPDATE job_queue SET execution_id = @execution_id
+                WHERE id = @id AND tenant_id = @tenant_id
+                    AND EXISTS (SELECT 1 FROM executions WHERE id = @execution_id AND tenant_id = @tenant_id)
+                """;
+            Add(command, "execution_id", executionId, DbType.Guid);
+            Add(command, "id", jobId, DbType.Guid);
+            Add(command, "tenant_id", tenantId, DbType.Guid);
+            return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
+        }
+        finally { if (openedHere) await connection.CloseAsync(); }
+    }
+
+    private static JobRecord ReadJobRecord(DbDataReader reader) => new(
+        reader.GetGuid(0),
+        reader.GetString(1),
+        reader.GetString(2),
+        reader.IsDBNull(3) ? null : reader.GetGuid(3),
+        reader.GetString(4),
+        reader.GetInt32(5),
+        reader.GetInt32(6),
+        reader.GetInt32(7),
+        reader.GetInt32(8),
+        reader.GetFieldValue<DateTimeOffset>(9),
+        reader.GetFieldValue<DateTimeOffset>(10),
+        reader.IsDBNull(11) ? null : reader.GetFieldValue<DateTimeOffset>(11),
+        reader.IsDBNull(12) ? null : reader.GetFieldValue<DateTimeOffset>(12),
+        reader.IsDBNull(13) ? null : reader.GetFieldValue<DateTimeOffset>(13),
+        reader.IsDBNull(14) ? null : reader.GetFieldValue<DateTimeOffset>(14),
+        reader.IsDBNull(15) ? null : reader.GetString(15));
+
     private async Task<int> ExecuteOwnershipUpdateAsync(string sql, Guid jobId, string workerId, DateTimeOffset now,
         DateTimeOffset value, CancellationToken cancellationToken)
     {
@@ -169,6 +357,7 @@ public sealed class PostgresJobQueue(TriagentDbContext db, TimeProvider timeProv
         try
         {
             await using var command = connection.CreateCommand();
+            command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
             command.CommandText = sql;
             Add(command, "id", jobId, DbType.Guid);
             Add(command, "worker_id", workerId, DbType.String);
@@ -205,6 +394,6 @@ public sealed class PostgresJobQueue(TriagentDbContext db, TimeProvider timeProv
     private static void ValidateWorker(string workerId)
     {
         if (string.IsNullOrWhiteSpace(workerId) || workerId.Length > 120)
-            throw new ArgumentException("A worker id of 1–120 characters is required.", nameof(workerId));
+            throw new ArgumentException("A worker id of 1-120 characters is required.", nameof(workerId));
     }
 }

@@ -157,6 +157,111 @@ public sealed class ExecutionJobHandlerTests
         unknown.JobType.ShouldBe("Other");
     }
 
+    [Theory]
+    [InlineData(1, 0, false)]
+    [InlineData(2, 0, true)]
+    [InlineData(1, 1, true)]
+    public async Task Run_handler_replays_an_existing_execution_when_the_job_is_replayed_or_retried(
+        int attempt, int replayCount, bool replayed)
+    {
+        var orchestrator = new RecordingOrchestrator();
+        var queue = new RecordingJobQueue();
+        var handler = new RunExecutionJobHandler(orchestrator, NullLogger<RunExecutionJobHandler>.Instance, queue);
+        var job = Job("RunExecution", $$"""{"executionId":"{{ExecutionId}}"}""", "corr-replay", attempt, replayCount);
+
+        await handler.HandleAsync(job, CancellationToken.None);
+
+        if (replayed)
+        {
+            orchestrator.Replays.ShouldHaveSingleItem().ExecutionId.ShouldBe(ExecutionId);
+            orchestrator.Runs.ShouldBeEmpty();
+        }
+        else
+        {
+            orchestrator.Runs.ShouldHaveSingleItem().ExecutionId.ShouldBe(ExecutionId);
+            orchestrator.Replays.ShouldBeEmpty();
+        }
+        orchestrator.Starts.ShouldBeEmpty();
+        orchestrator.Resumes.ShouldBeEmpty();
+        queue.Attachments.ShouldAllBe(item => item.JobId == job.Id && item.TenantId == TenantId && item.ExecutionId == ExecutionId);
+        queue.Attachments.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Run_handler_resolves_an_existing_ticket_execution_and_replays_or_resumes_it_instead_of_starting_again()
+    {
+        var orchestrator = new RecordingOrchestrator { ExistingByTicket = new ExecutionRunResult(ExecutionId, TicketId, ExecutionStatuses.Failed, ExecutionOutcomes.Escalated, false) };
+        var queue = new RecordingJobQueue();
+        var handler = new RunExecutionJobHandler(orchestrator, NullLogger<RunExecutionJobHandler>.Instance, queue);
+
+        await handler.HandleAsync(Job("RunExecution", $$"""{"ticketId":"{{TicketId}}","initiatedByUserId":"{{UserId}}"}""", "corr-existing"), CancellationToken.None);
+        orchestrator.Runs.ShouldHaveSingleItem().ExecutionId.ShouldBe(ExecutionId);
+        orchestrator.Starts.ShouldBeEmpty();
+        orchestrator.Replays.ShouldBeEmpty();
+
+        await handler.HandleAsync(Job("RunExecution", $$"""{"ticketId":"{{TicketId}}"}""", "corr-existing", attempt: 1, replayCount: 1), CancellationToken.None);
+        orchestrator.Replays.ShouldHaveSingleItem().ExecutionId.ShouldBe(ExecutionId);
+        orchestrator.Starts.ShouldBeEmpty();
+        queue.Attachments.Count.ShouldBe(2);
+        queue.Attachments.ShouldAllBe(item => item.TenantId == TenantId && item.ExecutionId == ExecutionId);
+    }
+
+    [Theory]
+    [InlineData(1, 0, false)]
+    [InlineData(2, 0, true)]
+    [InlineData(1, 1, true)]
+    public async Task Resume_handler_replays_a_replayed_or_retried_job_and_attaches_the_execution(
+        int attempt, int replayCount, bool replayed)
+    {
+        var orchestrator = new RecordingOrchestrator();
+        var queue = new RecordingJobQueue();
+        var handler = new ResumeExecutionJobHandler(orchestrator, NullLogger<ResumeExecutionJobHandler>.Instance, queue);
+        var job = Job("ResumeExecution", $$"""{"executionId":"{{ExecutionId}}"}""", "corr-resume", attempt, replayCount);
+
+        await handler.HandleAsync(job, CancellationToken.None);
+
+        if (replayed)
+        {
+            orchestrator.Replays.ShouldHaveSingleItem().ExecutionId.ShouldBe(ExecutionId);
+            orchestrator.Resumes.ShouldBeEmpty();
+        }
+        else
+        {
+            orchestrator.Resumes.ShouldHaveSingleItem().ExecutionId.ShouldBe(ExecutionId);
+            orchestrator.Replays.ShouldBeEmpty();
+        }
+        orchestrator.Starts.ShouldBeEmpty();
+        orchestrator.Runs.ShouldBeEmpty();
+        queue.Attachments.Count.ShouldBe(2);
+        queue.Attachments.ShouldAllBe(item => item.JobId == job.Id && item.TenantId == TenantId && item.ExecutionId == ExecutionId);
+    }
+
+    private sealed class RecordingJobQueue : IJobQueue
+    {
+        public List<(Guid JobId, Guid TenantId, Guid ExecutionId)> Attachments { get; } = [];
+
+        public Task<Guid> EnqueueAsync(Guid tenantId, string type, string payloadJson, string correlationId,
+            int maxAttempts = 5, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<JobLease?> ClaimNextAsync(string workerId, TimeSpan leaseDuration, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<bool> HeartbeatAsync(Guid jobId, string workerId, TimeSpan leaseDuration, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<bool> CompleteAsync(Guid jobId, string workerId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<JobFailureResult?> FailAsync(Guid jobId, string workerId, string safeErrorCode, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<JobPage> ListAsync(Guid tenantId, string? status, int page, int pageSize, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<JobReplayResult> ReplayAsync(Guid tenantId, Guid jobId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<bool> AttachExecutionAsync(Guid jobId, Guid tenantId, Guid executionId, CancellationToken cancellationToken = default)
+        {
+            Attachments.Add((jobId, tenantId, executionId));
+            return Task.FromResult(true);
+        }
+    }
+
     private sealed class RecordingExpiryHandler : IJobHandler
     {
         public string JobType => ExpireApprovalsJobHandler.Type;
@@ -169,15 +274,17 @@ public sealed class ExecutionJobHandlerTests
         }
     }
 
-    private static JobLease Job(string type, string payloadJson, string correlationId) =>
-        new(Guid.Parse("cccccccc-1111-4111-8111-cccccccccccc"), TenantId, type, payloadJson, correlationId, 1, 5,
-            DateTimeOffset.Parse("2026-12-23T00:00:00Z"));
+    private static JobLease Job(string type, string payloadJson, string correlationId, int attempt = 1, int replayCount = 0) =>
+        new(Guid.Parse("cccccccc-1111-4111-8111-cccccccccccc"), TenantId, type, payloadJson, correlationId, attempt, 5,
+            DateTimeOffset.Parse("2026-12-23T00:00:00Z"), replayCount);
 
     private sealed class RecordingOrchestrator : IExecutionOrchestrator
     {
         public List<(Guid TicketId, string? CorrelationId, Guid? InitiatedByUserId, CancellationToken CancellationToken)> Starts { get; } = [];
         public List<(Guid ExecutionId, CancellationToken CancellationToken)> Runs { get; } = [];
         public List<(Guid ExecutionId, CancellationToken CancellationToken)> Resumes { get; } = [];
+        public List<(Guid ExecutionId, CancellationToken CancellationToken)> Replays { get; } = [];
+        public ExecutionRunResult? ExistingByTicket { get; set; }
 
         public Task<ExecutionRunResult> PrepareAsync(Guid ticketId, string? correlationId = null, Guid? initiatedByUserId = null,
             Guid? agentId = null, CancellationToken cancellationToken = default) => Task.FromResult(Result());
@@ -198,6 +305,15 @@ public sealed class ExecutionJobHandlerTests
         public Task<ExecutionRunResult> ResumeAsync(Guid executionId, CancellationToken cancellationToken = default)
         {
             Resumes.Add((executionId, cancellationToken));
+            return Task.FromResult(Result());
+        }
+
+        public Task<ExecutionRunResult?> FindByTicketAsync(Guid ticketId, string correlationId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(ExistingByTicket);
+
+        public Task<ExecutionRunResult> ReplayAsync(Guid executionId, CancellationToken cancellationToken = default)
+        {
+            Replays.Add((executionId, cancellationToken));
             return Task.FromResult(Result());
         }
 

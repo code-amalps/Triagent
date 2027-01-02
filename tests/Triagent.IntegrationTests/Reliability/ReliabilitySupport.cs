@@ -185,6 +185,7 @@ public sealed class ReliabilityApiHost : IAsyncDisposable
         app.UseAuthorization();
         app.MapApprovalEndpoints();
         app.MapExecutionEndpoints();
+        app.MapAdminJobEndpoints();
         app.MapWebhookEndpoints();
         await app.StartAsync();
         return new ReliabilityApiHost(app, time);

@@ -104,6 +104,8 @@ public sealed class AuthorizationTests
         AuthorizationPolicyFor(endpoints, "GET", "/approvals/{id:guid}").ShouldBe(AuthorizationPolicies.Approver);
         AuthorizationPolicyFor(endpoints, "POST", "/approvals/{id:guid}/approve").ShouldBe(AuthorizationPolicies.Approver);
         AuthorizationPolicyFor(endpoints, "POST", "/approvals/{id:guid}/reject").ShouldBe(AuthorizationPolicies.Approver);
+        AuthorizationPolicyFor(endpoints, "GET", "/admin/jobs").ShouldBe(AuthorizationPolicies.Admin);
+        AuthorizationPolicyFor(endpoints, "POST", "/admin/jobs/{id:guid}/replay").ShouldBe(AuthorizationPolicies.Admin);
         AuthorizationPolicyFor(endpoints, "POST", "/tickets/{id:guid}/run").ShouldBe(AuthorizationPolicies.Operator);
         var hub = endpoints.SingleOrDefault(endpoint => endpoint.RoutePattern.RawText == "/hubs/executions");
         hub.ShouldNotBeNull();

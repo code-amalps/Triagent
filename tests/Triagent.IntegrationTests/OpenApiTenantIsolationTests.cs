@@ -276,5 +276,14 @@ public sealed class OpenApiTenantIsolationTests
 
         public Task<Triagent.Application.Jobs.JobFailureResult?> FailAsync(Guid jobId, string workerId, string safeErrorCode,
             CancellationToken cancellationToken = default) => throw new NotSupportedException("This isolation probe does not fail jobs.");
+
+        public Task<Triagent.Application.Jobs.JobPage> ListAsync(Guid tenantId, string? status, int page, int pageSize,
+            CancellationToken cancellationToken = default) => Task.FromResult(new Triagent.Application.Jobs.JobPage([], 0, page, pageSize));
+
+        public Task<Triagent.Application.Jobs.JobReplayResult> ReplayAsync(Guid tenantId, Guid jobId,
+            CancellationToken cancellationToken = default) => Task.FromResult(Triagent.Application.Jobs.JobReplayResult.NotFound());
+
+        public Task<bool> AttachExecutionAsync(Guid jobId, Guid tenantId, Guid executionId,
+            CancellationToken cancellationToken = default) => Task.FromResult(false);
     }
 }

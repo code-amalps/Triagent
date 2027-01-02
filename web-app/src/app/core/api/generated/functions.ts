@@ -75,6 +75,10 @@ export type { ApprovalsIdApprovePost$Params as ApprovalsIdApprovePost$Params } f
 export { approvalsIdApprovePost as approvalsIdApprovePost } from './fn/triagent-api/approvals-id-approve-post';
 export type { ApprovalsIdRejectPost$Params as ApprovalsIdRejectPost$Params } from './fn/triagent-api/approvals-id-reject-post';
 export { approvalsIdRejectPost as approvalsIdRejectPost } from './fn/triagent-api/approvals-id-reject-post';
+export type { AdminJobsGet$Params as AdminJobsGet$Params } from './fn/triagent-api/admin-jobs-get';
+export { adminJobsGet as adminJobsGet } from './fn/triagent-api/admin-jobs-get';
+export type { AdminJobsIdReplayPost$Params as AdminJobsIdReplayPost$Params } from './fn/triagent-api/admin-jobs-id-replay-post';
+export { adminJobsIdReplayPost as adminJobsIdReplayPost } from './fn/triagent-api/admin-jobs-id-replay-post';
 export type { ConnectorsGet$Params as ConnectorsGet$Params } from './fn/triagent-api/connectors-get';
 export { connectorsGet as connectorsGet } from './fn/triagent-api/connectors-get';
 export type { ConnectorsPost$Params as ConnectorsPost$Params } from './fn/triagent-api/connectors-post';

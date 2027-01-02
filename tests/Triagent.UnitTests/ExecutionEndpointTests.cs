@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
@@ -681,6 +681,15 @@ internal sealed class RecordingJobQueue : IJobQueue
 
     public Task<JobFailureResult?> FailAsync(Guid jobId, string workerId, string safeErrorCode, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
+
+    public Task<JobPage> ListAsync(Guid tenantId, string? status, int page, int pageSize, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new JobPage([], 0, page, pageSize));
+
+    public Task<JobReplayResult> ReplayAsync(Guid tenantId, Guid jobId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(JobReplayResult.NotFound());
+
+    public Task<bool> AttachExecutionAsync(Guid jobId, Guid tenantId, Guid executionId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
 }
 
 internal sealed record RecordedExecutionUpdated(Guid TenantId, Guid ExecutionId, string Status, string Outcome);

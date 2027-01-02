@@ -1,0 +1,29 @@
+# M5-S04 - Dead-letter and replay (+ M5-S03 hardening): local backend test verification
+# UTC timestamp: 2027-01-02 06:22:10Z
+# Commands: dotnet clean Triagent.sln --configuration Release -m:1; dotnet build Triagent.sln --configuration Release --no-restore --warnaserror -m:1; dotnet test Triagent.sln --configuration Release --no-build --no-restore -m:1; dotnet test tests/Triagent.UnitTests/Triagent.UnitTests.csproj --configuration Release --no-build --no-restore --nologo --filter "FullyQualifiedName~ResilienceTests|FullyQualifiedName~ExecutionJobHandlerTests|FullyQualifiedName~AuthorizationTests"; dotnet test tests/Triagent.IntegrationTests/Triagent.IntegrationTests.csproj --configuration Release --no-build --no-restore --filter "FullyQualifiedName~DeadLetterReplayTests|FullyQualifiedName~JobQueueTests" --logger "console;verbosity=normal"
+# Result: clean Release solution build passed with 0 warnings and 0 errors; full dotnet test passed 508 unit tests and 90 integration tests; targeted ResilienceTests/ExecutionJobHandlerTests/AuthorizationTests unit run passed 54/54; targeted PostgreSQL-backed JobQueueTests/DeadLetterReplayTests passed 5/5.
+# Qualification: unit tests use fake clocks/HTTP handlers and in-memory fakes (no live LLM endpoint); integration tests use PostgreSQL 17 (Testcontainers), the real PostgresJobQueue/orchestrator/ToolGateway stack and MockSystems loopback with scripted-mock and synthetic seed data. LLM behaviour is verified with mock and scripted providers only; these are pipeline, replay and guardrail results, not model quality or accuracy evidence.
+# Redaction: local usernames, hostname, absolute paths and secret-like values removed; no real endpoint credentials are present.
+=== dotnet clean (exit 0, summary) ===
+    0 Error(s)
+
+Time Elapsed 00:00:08.34
+
+=== dotnet build (exit 0, summary) ===
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:47.02
+
+=== dotnet test solution (exit 0, summary) ===
+Passed!  - Failed:     0, Passed:   508, Skipped:     0, Total:   508, Duration: 26 s - Triagent.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    90, Skipped:     0, Total:    90, Duration: 1 m 50 s - Triagent.IntegrationTests.dll (net10.0)
+
+=== targeted unit run ResilienceTests/ExecutionJobHandlerTests/AuthorizationTests (exit 0, summary) ===
+Passed!  - Failed:     0, Passed:    54, Skipped:     0, Total:    54, Duration: 29 s - Triagent.UnitTests.dll (net10.0)
+
+=== targeted integration run DeadLetterReplayTests/JobQueueTests (exit 0, summary) ===
+Test Run Successful.
+Total tests: 5
+     Passed: 5
