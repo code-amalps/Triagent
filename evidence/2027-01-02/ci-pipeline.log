@@ -1,0 +1,65 @@
+# M5-S04 - Dead-letter and replay: hosted GitHub Actions verification
+# UTC timestamp: 2027-01-02 06:30:00Z
+# Commit: 180de6ac54dfaf176105ac1fe9540bc381117852 (development)
+# Workflow: .github/workflows/ci.yml (CI)
+# Run: https://github.com/code-amalps/Triagent/actions/runs/53259734426
+# Commands: git push origin development; GitHub Actions CI workflow (Build Compose images; Secret scan; Backend build and test; Frontend build and dependency audit)
+# Result: completed success on 2027-01-02T06:23:31Z to 2027-01-02T06:25:27Z; all four jobs passed. Backend: Release build with --warnaserror, OpenAPI and MockSystems OpenAPI drift checks, 508 unit + 90 integration tests (Testcontainers PostgreSQL 17), tracker check, license allowlist and vulnerable-package scan all passed. Frontend: typed client generated from committed OpenAPI (50 models, 1 service), production build initial total 369.46 kB / 93.69 kB transfer, 65 tests across 13 files passed, npm audit found 0 vulnerabilities. Secret scan and Compose image build jobs passed.
+# Qualification: hosted integration tests use PostgreSQL 17 Testcontainers, MockSystems loopback and mock/scripted LLM providers with synthetic seed data; no live LLM provider call was made. LLM behaviour is verified with mock and scripted providers only; these are pipeline, replay and guardrail results, not model quality or accuracy evidence.
+# Redaction: local usernames, hostname, absolute paths and secret-like values excluded; local-path scan returned 0 matches.
+
+=== run metadata (exit 0) ===
+status: completed
+conclusion: success
+headBranch: development
+headSha: 180de6ac54dfaf176105ac1fe9540bc381117852
+createdAt: 2027-01-02T06:23:31Z
+updatedAt: 2027-01-02T06:25:27Z
+url: https://github.com/code-amalps/Triagent/actions/runs/53259734426
+
+=== Build Compose images (success, job 164935761090) ===
+https://github.com/code-amalps/Triagent/actions/runs/53259734426/job/164935761090
+- Build images (docker compose --file deploy/docker-compose.yml build): success
+- Complete job: success
+
+=== Secret scan (success, job 164935760854) ===
+https://github.com/code-amalps/Triagent/actions/runs/53259734426/job/164935760854
+- Run actions/checkout@v4: success
+- Run gitleaks/gitleaks-action@v2: success
+- Complete job: success
+
+=== Backend build and test (success, job 164935761115) ===
+https://github.com/code-amalps/Triagent/actions/runs/53259734426/job/164935761115
+- Restore (dotnet restore Triagent.sln --ignore-failed-sources -m:1): success
+- Build (dotnet build Triagent.sln --configuration Release --no-restore --warnaserror -m:1): success
+  Build succeeded.
+      0 Warning(s)
+      0 Error(s)
+- Check OpenAPI drift (./scripts/check-openapi.ps1 -NoBuild): success
+  OpenAPI drift check passed.
+- Check MockSystems OpenAPI drift (./scripts/check-mock-systems-openapi.ps1 -NoBuild): success
+  MockSystems OpenAPI drift check passed.
+- Unit and Testcontainers integration tests (dotnet test Triagent.sln --configuration Release --no-build --no-restore -m:1): success
+  Passed!  - Failed:     0, Passed:   508, Skipped:     0, Total:   508 - Triagent.UnitTests.dll (net10.0)
+  Passed!  - Failed:     0, Passed:    90, Skipped:     0, Total:    90 - Triagent.IntegrationTests.dll (net10.0)
+- Check tracker integrity (./scripts/check-tracker.ps1): success
+  Tracker check passed: 66 stories match; checked stories are logged; verified gates link to evidence.
+- Check package licenses (./scripts/check-licenses.ps1): success
+  No unapproved NuGet package licenses found.
+  All package licenses are in the allowlist.
+- Scan vulnerable packages: success (no vulnerable packages in any project)
+- Complete job: success
+
+=== Frontend build and dependency audit (success, job 164935761074) ===
+https://github.com/code-amalps/Triagent/actions/runs/53259734426/job/164935761074
+- Install (npm ci --ignore-scripts --no-audit --no-fund): success
+- Generate typed API client (npm run api:gen): success
+  Generation from ../docs/openapi/triagent.v1.json finished with 50 models and 1 services.
+- Build (npm run build): success
+  Application bundle generation complete. Initial total 369.46 kB | 93.69 kB transfer.
+- Test (npm test): success
+  Test Files  13 passed (13)
+       Tests  65 passed (65)
+- Audit dependencies (npm audit --audit-level=high): success
+  found 0 vulnerabilities
+- Complete job: success
